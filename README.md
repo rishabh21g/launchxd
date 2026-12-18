@@ -279,7 +279,7 @@ Issues and pull requests are welcome. Keep changes focused, and run the checks a
 
 ## Support the project
 
-LaunchXd is free and open source, and it's built by one person. If it saves you an afternoon in After Effects, consider supporting it:
+LaunchXd is free and open source, and it's built by one person, [rishabh21g](https://github.com/rishabh21g). If it saves you an afternoon in After Effects, consider supporting it:
 
 <p>
   <a href="https://buymeachai.ezee.li/rishabh21g"><img src="https://img.shields.io/badge/Buy%20me%20a%20chai-%E2%98%95-F7DC6F?style=for-the-badge" alt="Buy me a chai"></a>
@@ -292,4 +292,4 @@ LaunchXd is free and open source, and it's built by one person. If it saves you 
 
 ## License
 
-[MIT](LICENSE) © 2026 rishabh21g. The Studio sound catalog links to recordings under their own terms. Check the license for each recording and include any required credits with your film.
+[MIT](LICENSE) © 2026 [rishabh21g](https://github.com/rishabh21g). The Studio sound catalog links to recordings under their own terms. Check the license for each recording and include any required credits with your film.
