@@ -20,10 +20,20 @@ _drafts/
 /launchxd-studio.skill
 
 # Local film projects, Python environments and media (CI rejects audio/video in git)
-/films/
+/films/*
+# The Context.dev film's source is committed; its renders, work files, audio, music and the
+# private reference screenshots of the site stay local.
+!/films/contextdev/
+/films/contextdev/out/
+/films/contextdev/work/
+/films/contextdev/brand/ref/
+/films/contextdev/audio/fx/
+/films/contextdev/assets/music/
 .venv/
 venv/
 *.mp3
 *.wav
 *.mov
 *.m4a
+/films/contextdev/assets/.last-search.json
+/films/contextdev/assets/fonts/*/*Italic*
