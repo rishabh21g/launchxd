@@ -1,0 +1,219 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-dark.png">
+    <img src="assets/brand/lockup-light.png" alt="LaunchXd" height="96">
+  </picture>
+</p>
+
+<p align="center">
+  <strong>Motion design for coding agents.</strong><br>
+  Give your agent a brief. Get back a finished launch film <em>and the code to change it</em>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/actions/workflows/ci.yml"><img src="https://github.com/rishabh21g/launchxd/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="https://buymeachai.ezee.li/rishabh21g"><img src="https://img.shields.io/badge/Buy%20me%20a%20chai-%E2%98%95-F7DC6F" alt="Buy me a chai"></a>
+  <a href="https://github.com/sponsors/rishabh21g"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-EA4AAA?logo=githubsponsors&logoColor=white" alt="GitHub Sponsors"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#set-up-rendering">Set up rendering</a> ·
+  <a href="#write-a-brief">Write a brief</a> ·
+  <a href="#repository-layout">Layout</a> ·
+  <a href="#support-the-project">Support</a>
+</p>
+
+---
+
+## What is LaunchXd?
+
+LaunchXd is a skill pack that teaches coding agents like Claude Code and Codex to *think like a motion designer*. You use it for launch films, feature demos, product updates and visual explainers.
+
+It gives the agent three things.
+
+| | What the agent gets |
+| --- | --- |
+| **Direction** | Rules of the craft. Get to the point in the first two seconds. Keep one line to read. Make the film work on mute. Use one visual rule. Prove the claim with one connected example. |
+| **Tools** | A Python compositor for effects, kinetic lettering, sound and music matching, beat grids and a mixer. There is also a Remotion (React) kit with a motion library. |
+| **Review** | Pace checks, a timed script rehearsal, side-by-side comparison and export checks, so the agent can review its own cut before you see it. |
+
+The default output is 1920 × 1080 at 60 fps, with music, sound design and editable source.
+
+There are two skills in this repository.
+
+- **[`launchxd-studio`](skills/launchxd-studio/SKILL.md)** is for new films. It works with any renderer: Python and Skia, WebGL, native editors and others.
+- **[`launchxd`](skills/launchxd/SKILL.md)** is the Remotion kit. Use it for existing LaunchXd projects and React or Remotion video requests.
+
+## Quick start
+
+Pick **one** install method.
+
+### Standalone skill (any agent that supports skills)
+
+```sh
+npx skills add rishabh21g/launchxd --skill launchxd-studio
+```
+
+Or copy [`skills/launchxd-studio`](skills/launchxd-studio) into your agent's skills directory. Keep the folder name and its contents intact.
+
+### Claude Code plugin
+
+Run these inside Claude Code, one at a time:
+
+```text
+/plugin marketplace add rishabh21g/launchxd
+/plugin install launchxd@launchxd
+```
+
+### Codex CLI plugin
+
+```sh
+codex plugin marketplace add rishabh21g/launchxd
+codex plugin add launchxd@launchxd
+```
+
+Both plugins include Studio and the Remotion kit. For new films, ask your agent to use **LaunchXd Studio**.
+
+## Set up rendering
+
+The direction guides work with any renderer. The bundled tools need these:
+
+| Tool | Version | Used for |
+| --- | --- | --- |
+| Python | 3.10+ (3.12 recommended) | Studio compositor, lettering, mixer, review |
+| FFmpeg + ffprobe | with `libx264` | encoding and review |
+| Node.js | 22+ | the Remotion kit only |
+
+**1. Install FFmpeg.**
+
+```sh
+brew install ffmpeg              # macOS
+sudo apt-get install ffmpeg      # Debian / Ubuntu
+```
+
+**2. Create a Python environment in your film project**, not inside the skill folder.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install numpy scipy skia-python uharfbuzz opencv-python-headless
+```
+
+> With [uv](https://docs.astral.sh/uv/): `uv venv -p 3.12 .venv && uv pip install numpy scipy skia-python uharfbuzz opencv-python-headless`
+
+**3. Optional: install the Remotion kit.**
+
+```sh
+cd skills/launchxd/kit
+npm ci
+npx tsc --noEmit
+```
+
+**4. Check that everything works.** From a checkout of this repository, render the effects reel and run the pace review:
+
+```sh
+python skills/launchxd-studio/scripts/fx_preview.py --sheet out/FX.png --movie out/FX.mp4
+python skills/launchxd-studio/scripts/tempo.py out/FX.mp4 --out out/pace.json --tail 1
+```
+
+Both commands write to `out/` in the current directory. Git ignores that folder.
+
+## Write a brief
+
+Talk to your agent the way you would talk to a motion designer.
+
+> Use $launchxd-studio to make a 20-second feature film for our translator. Show how the same invitation changes when you write to a friend instead of a new client. Deliver the movie with music, sound effects, credits and editable source.
+
+> Use $launchxd-studio to explain why we don't see a solar eclipse every month. Show me what the Moon's shadow does. Make the answer clear without sound.
+
+> Use $launchxd-studio to make a launch film for our page editor. Use the river in our brochure to show how the new text wrap works.
+
+**Tips**
+
+- **Duration and format:** state them if you need something other than 1920 × 1080, 60 fps and a running time the agent picks.
+- **References:** point the agent at a specific moment to study. It compares timing and movement in your local files but builds original artwork.
+- **Real products:** the agent checks real docs, assets and the current UI. Keep secrets and personal data out of frame.
+
+### What you get back
+
+1. A playable master, for example `out/MyProduct.mp4`: H.264 Rec.709 with AAC 48 kHz, loudness-checked.
+2. Editable source and rebuild commands. To change a line of copy, edit it and re-render.
+3. A script and shot list, a credits sheet for any licensed music, and review notes.
+
+## Examples
+
+| Example | Try this |
+| --- | --- |
+| [**Jump**](examples/jump) | Change `ink = "Cobalt"` to `ink = "Coral"` in `ink.py`. Render one frame, then watch the word jump and scatter ink. |
+| [**Loop**](examples/loop) | A seamless four-second loop. |
+
+```sh
+python examples/jump/ink.py --frame 270          # one still
+python examples/jump/ink.py --output out/Jump.mp4  # five seconds at 60 fps
+```
+
+## What Studio covers
+
+| Creative decision | Where Studio helps |
+| --- | --- |
+| What should move first? | [Launch direction](skills/launchxd-studio/references/launch.md) and a [timed script rehearsal](skills/launchxd-studio/references/tools.md#play-the-words-before-there-is-a-movie) |
+| What stays in place through a cut? | [Lettering and motion](skills/launchxd-studio/references/type-and-vfx.md) with measured baselines, outlines and spacing |
+| How does one shot become another? | [Eight compositing effects](skills/launchxd-studio/references/effects.md) with runnable examples, masks and timing |
+| Which score fits the picture? | [A local listening room](skills/launchxd-studio/references/tools.md#listen-against-one-picture) for level-matched track switching |
+| Where does the edit slow down? | [Pace review](skills/launchxd-studio/references/effects.md#review-the-weak-seconds), [side-by-side playback](skills/launchxd-studio/references/tools.md#compare-two-moments) and [export checks](skills/launchxd-studio/references/tools.md#review-a-delivered-file) |
+
+## Repository layout
+
+```text
+launchxd/
+├── skills/
+│   ├── launchxd-studio/      # the Studio skill: SKILL.md, references/, scripts/
+│   └── launchxd/             # the Remotion kit skill: SKILL.md, references/, kit/
+├── examples/
+│   ├── jump/                 # editable kinetic-type example
+│   └── loop/                 # seamless loop example
+├── evals/                    # tests for Studio, delivery and the examples
+├── assets/brand/             # LaunchXd mark, lockups and avatar
+├── .claude-plugin/           # Claude Code plugin + marketplace manifests
+├── .agents/plugins/          # Codex marketplace manifest
+├── plugin.json               # cross-agent plugin manifest
+└── .github/                  # CI and funding
+```
+
+Your own film projects, renders, music and `.venv` folders stay **out of git**. `.gitignore` covers `films/`, `out/` and media files, and CI fails if any audio or video is committed.
+
+## Contributing
+
+```sh
+git clone https://github.com/rishabh21g/launchxd.git
+cd launchxd
+python3 -m venv .venv && source .venv/bin/activate
+python -m pip install numpy scipy skia-python uharfbuzz opencv-python-headless
+
+python evals/studio.py                       # test an isolated copy of Studio
+python -m unittest discover -s evals         # test the editable examples
+(cd skills/launchxd/kit && npm ci && npx tsc --noEmit)   # Remotion kit
+```
+
+Add `--pack launchxd-studio.zip` to `evals/studio.py` to save the tested folder as a package. CI runs all of these checks on every push, plus the manifest, line-ending and "no media in git" checks.
+
+Issues and pull requests are welcome. Keep changes focused, and run the checks above before you open a PR.
+
+## Support the project
+
+LaunchXd is free and open source, and it's built by one person. If it saves you an afternoon in After Effects, consider supporting it:
+
+<p>
+  <a href="https://buymeachai.ezee.li/rishabh21g"><img src="https://img.shields.io/badge/Buy%20me%20a%20chai-%E2%98%95-F7DC6F?style=for-the-badge" alt="Buy me a chai"></a>
+  <a href="https://github.com/sponsors/rishabh21g"><img src="https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+</p>
+
+- ☕ **[Buy me a chai](https://buymeachai.ezee.li/rishabh21g)**: a one-off thank-you
+- ❤️ **[GitHub Sponsors](https://github.com/sponsors/rishabh21g)**: recurring support
+- ⭐ **Star the repo**: it helps other people find it
+
+## License
+
+[MIT](LICENSE) © 2026 rishabh21g. The Studio sound catalog links to recordings under their own terms. Check the license for each recording and include any required credits with your film.

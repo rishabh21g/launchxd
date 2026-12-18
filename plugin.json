@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "launchxd",
+  "version": "0.1.0",
+  "description": "Make launch films, product updates and visual explainers with a coding agent. Includes LaunchXd Studio for original motion design, music, sound effects and review, plus the LaunchXd Remotion kit for existing projects.",
+  "author": {
+    "name": "rishabh",
+    "url": "https://github.com/rishabh21g"
+  },
+  "homepage": "https://github.com/rishabh21g/launchxd",
+  "repository": "https://github.com/rishabh21g/launchxd",
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "motion-design",
+    "launch-video",
+    "remotion",
+    "animation",
+    "interface-animation",
+    "sound-design",
+    "music"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "LaunchXd",
+        "shortDescription": "Create launch films, product updates and visual explainers.",
+        "longDescription": "Give LaunchXd Studio a brief. Turn it into a script, motion design, music and sound effects, then review the finished video and keep the editable source. The plugin also includes the LaunchXd Remotion kit for existing projects.",
+        "developerName": "rishabh",
+        "category": "Productivity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://github.com/rishabh21g/launchxd",
+        "defaultPrompt": [
+          "Use LaunchXd Studio to make a launch video for this app.",
+          "Use LaunchXd Studio to turn the latest release notes into a short update.",
+          "Use LaunchXd Studio to show why solar eclipses are rare."
+        ],
+        "brandColor": "#FF5B2E",
+        "composerIcon": "./assets/brand/mark-512.png",
+        "logo": "./assets/brand/avatar.png"
+      }
+    }
+  }
+}
