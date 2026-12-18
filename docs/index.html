@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LaunchXd · Motion design for coding agents</title>
+  <meta name="description" content="LaunchXd is a skill pack that teaches coding agents like Claude Code and Codex to think like a motion designer. Give your agent a brief, get back a finished launch film and the code to change it.">
+  <meta property="og:title" content="LaunchXd · Motion design for coding agents">
+  <meta property="og:description" content="Give your agent a brief. Get back a finished launch film and the code to change it.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/rishabh21g/launchxd/main/assets/brand/x-header.png">
+  <meta property="og:url" content="https://rishabh21g.github.io/launchxd/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M15 6 A9 9 0 0 1 24 15 V76 H85 A9 9 0 0 1 85 94 H15 A9 9 0 0 1 6 85 V15 A9 9 0 0 1 15 6 Z' fill='%230D1012'/%3E%3Cpath d='M35 65 L45.5 54.5' stroke='%236A4CFF' stroke-width='8' stroke-linecap='round' fill='none'/%3E%3Cpolygon points='41.97,33.99 66.01,58.03 78.03,21.97' fill='%23FF5B2E' stroke='%23FF5B2E' stroke-width='7' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #0D1012;
+      --paper: #FCFDFE;
+      --flare: #FF5B2E;
+      --violet: #6A4CFF;
+
+      --bg: var(--paper);
+      --surface: #F2F4F7;
+      --border: #E2E6EC;
+      --text: var(--ink);
+      --muted: #5A626C;
+      --corner: var(--ink);
+      --code-bg: #0D1012;
+      --code-text: #E8ECF1;
+      --shadow: 0 1px 2px rgba(13, 16, 18, .06), 0 8px 24px rgba(13, 16, 18, .06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: var(--ink);
+        --surface: #161A1E;
+        --border: #262C33;
+        --text: #ECEFF3;
+        --muted: #9AA3AD;
+        --corner: var(--paper);
+        --code-bg: #161A1E;
+        --code-text: #E8ECF1;
+        --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .3);
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: var(--ink);
+      --surface: #161A1E;
+      --border: #262C33;
+      --text: #ECEFF3;
+      --muted: #9AA3AD;
+      --corner: var(--paper);
+      --code-bg: #161A1E;
+      --code-text: #E8ECF1;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .3);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    img { max-width: 100%; height: auto; display: block; }
+    code, pre { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+    @media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+    /* Header */
+    header.top {
+      position: sticky; top: 0; z-index: 10;
+      background: color-mix(in srgb, var(--bg) 85%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .brand svg { width: 28px; height: 28px; }
+    .brand span { font: 700 20px/1 "Space Grotesk", sans-serif; letter-spacing: -0.035em; }
+    nav.links { display: flex; align-items: center; gap: 20px; font-size: 14px; }
+    nav.links a { text-decoration: none; color: var(--muted); }
+    nav.links a:hover { color: var(--text); }
+    nav.links .hide-sm { display: none; }
+    @media (min-width: 720px) { nav.links .hide-sm { display: inline; } }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 16px; border-radius: 10px;
+      font-weight: 600; font-size: 14px; text-decoration: none;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    }
+    .btn:hover { border-color: var(--muted); }
+    .btn.primary { background: var(--flare); border-color: var(--flare); color: #fff; }
+    .btn.primary:hover { filter: brightness(1.05); }
+    .btn svg { width: 16px; height: 16px; }
+
+    /* Hero */
+    .hero { padding-top: 72px; padding-bottom: 40px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 500; color: var(--muted);
+      border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px;
+    }
+    .eyebrow i { width: 8px; height: 8px; border-radius: 50%; background: var(--violet); }
+    h1, h2, h3 { font-family: "Space Grotesk", sans-serif; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
+    h1 { font-size: clamp(40px, 7vw, 72px); margin: 20px 0 16px; font-weight: 700; }
+    h1 em { font-style: normal; color: var(--flare); }
+    .lede { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 620px; margin: 0 0 28px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .cta > * { min-width: 0; }
+    .install {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--code-bg); color: var(--code-text);
+      border-radius: 10px; padding: 10px 10px 10px 16px; font-size: 14px;
+      max-width: 100%; border: 1px solid var(--border);
+      min-width: 0;
+    }
+    .install code { white-space: nowrap; overflow-x: auto; min-width: 0; flex: 1 1 auto; scrollbar-width: none; }
+    .install code::-webkit-scrollbar { display: none; }
+    .install .dollar { color: var(--flare); user-select: none; }
+    .copy {
+      flex: none; border: 0; border-radius: 6px; cursor: pointer;
+      background: rgba(255, 255, 255, .08); color: var(--code-text);
+      font: 500 12px Inter, sans-serif; padding: 6px 10px;
+    }
+    .copy:hover { background: rgba(255, 255, 255, .16); }
+
+    /* Sections */
+    section { padding: 56px 0; border-top: 1px solid var(--border); }
+    .section-head { margin-bottom: 28px; }
+    .section-head h2 { font-size: clamp(28px, 4vw, 40px); margin-bottom: 10px; }
+    .section-head p { color: var(--muted); margin: 0; max-width: 640px; }
+    .kicker { font: 500 13px "JetBrains Mono", monospace; color: var(--violet); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; }
+
+    /* Showcase */
+    .film { border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--surface); }
+    .film a { display: block; position: relative; }
+    .film .play {
+      position: absolute; left: 16px; bottom: 16px;
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(13, 16, 18, .78); color: #fff; backdrop-filter: blur(6px);
+      padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    }
+    .film .play svg { width: 14px; height: 14px; }
+    .film-caption { margin: 14px 0 0; color: var(--muted); font-size: 15px; }
+
+    /* Embed */
+    .board {
+      border-radius: 16px; overflow: hidden; border: 1px solid var(--border);
+      box-shadow: var(--shadow); background: #121212;
+    }
+    .board iframe { display: block; width: 100%; height: 600px; border: 0; }
+    @media (min-width: 720px) { .board iframe { height: 720px; } }
+    .board-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+    .board-foot a { color: var(--violet); font-weight: 600; text-decoration: none; }
+    .board-foot a:hover { text-decoration: underline; }
+
+    /* Cards */
+    .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 720px) { .grid.three { grid-template-columns: repeat(3, 1fr); } .grid.two { grid-template-columns: repeat(2, 1fr); } }
+    .card { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; padding: 22px; }
+    .card h3 { font-size: 20px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+    .card p { margin: 0; color: var(--muted); font-size: 15px; }
+    .card code { font-size: 13px; }
+    .icon {
+      flex: none; width: 34px; height: 34px; border-radius: 9px;
+      display: inline-grid; place-items: center;
+      background: color-mix(in srgb, var(--violet) 14%, transparent); color: var(--violet);
+    }
+    .icon.flare { background: color-mix(in srgb, var(--flare) 14%, transparent); color: var(--flare); }
+    .icon svg { width: 18px; height: 18px; }
+
+    /* Install tabs */
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .tab {
+      border: 1px solid var(--border); background: transparent; color: var(--muted);
+      border-radius: 999px; padding: 6px 14px; font: 500 14px Inter, sans-serif; cursor: pointer;
+    }
+    .tab[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+    pre.block {
+      margin: 0; background: var(--code-bg); color: var(--code-text);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px 20px; font-size: 14px; line-height: 1.7; overflow-x: auto;
+    }
+    pre.block .c { color: #7D8793; }
+    .panel[hidden] { display: none; }
+
+    /* Stack */
+    .stack { display: grid; gap: 10px; grid-template-columns: 1fr; }
+    @media (min-width: 720px) { .stack { grid-template-columns: repeat(2, 1fr); } }
+    .layer { display: flex; gap: 14px; align-items: flex-start; border: 1px solid var(--border); border-radius: 12px; padding: 16px; background: var(--surface); }
+    .layer b { display: block; font-size: 15px; }
+    .layer span { color: var(--muted); font-size: 14px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { font: 500 12px "JetBrains Mono", monospace; border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; color: var(--text); background: var(--bg); }
+
+    footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
+    footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
+    footer a { text-decoration: none; }
+    footer a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#" aria-label="LaunchXd home">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M15 6 A9 9 0 0 1 24 15 V76 H85 A9 9 0 0 1 85 94 H15 A9 9 0 0 1 6 85 V15 A9 9 0 0 1 15 6 Z" fill="var(--corner)"/><path d="M35 65 L45.5 54.5" stroke="#6A4CFF" stroke-width="8" stroke-linecap="round" fill="none"/><polygon points="41.97,33.99 66.01,58.03 78.03,21.97" fill="#FF5B2E" stroke="#FF5B2E" stroke-width="7" stroke-linejoin="round"/></svg>
+        <span>LaunchXd</span>
+      </a>
+      <nav class="links" aria-label="Sections">
+        <a class="hide-sm" href="#showcase">Showcase</a>
+        <a class="hide-sm" href="#how-it-works">How it works</a>
+        <a class="hide-sm" href="#install">Install</a>
+        <a class="hide-sm" href="#stack">Tech stack</a>
+        <a class="btn" href="https://github.com/rishabh21g/launchxd">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          GitHub
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <span class="eyebrow"><i></i>Skill pack for Claude Code and Codex</span>
+      <h1>Motion design for <em>coding agents</em>.</h1>
+      <p class="lede">Give your agent a brief. Get back a finished launch film and the code to change it: 1920 × 1080 at 60 fps, with music, sound design and editable source.</p>
+      <div class="cta">
+        <div class="install">
+          <span class="dollar">$</span>
+          <code id="hero-cmd">npx skills add rishabh21g/launchxd --skill launchxd-studio</code>
+          <button class="copy" type="button" data-copy="hero-cmd">Copy</button>
+        </div>
+        <a class="btn" href="#how-it-works">See how it works</a>
+      </div>
+    </div>
+
+    <section id="showcase">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">Showcase</div>
+          <h2>GoDraw: “One sentence”</h2>
+          <p>An 18-second launch film a coding agent made from one brief with LaunchXd Studio: script, motion design, sound design, mix and review.</p>
+        </div>
+        <div class="film">
+          <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.1.0/GoDraw-OneSentence.mp4">
+            <img src="https://raw.githubusercontent.com/rishabh21g/launchxd/main/assets/showcase/godraw-one-sentence.webp" alt="GoDraw launch film: a typed sentence turns into a hand-drawn diagram, a schema becomes SQL, teammates talk it through on the board, and a yellow marker becomes the godraw underline" loading="lazy" width="1920" height="1080">
+            <span class="play"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>Watch with sound (MP4, 1080p60)</span>
+          </a>
+        </div>
+        <p class="film-caption">One visual idea carries the whole film: <strong>the sentence becomes the drawing.</strong></p>
+      </div>
+    </section>
+
+    <section id="how-it-works">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">How it works</div>
+          <h2>From a one-line brief to a finished film</h2>
+          <p>LaunchXd doesn't run on its own. It's a set of instructions and tools that your coding agent reads and then follows. Pan and zoom the board, or hover a step to see what it does.</p>
+        </div>
+        <div class="board">
+          <iframe src="https://www.godraw.online/p/launchxd-2a8e00f6?embed=1" title="LaunchXd flow on GoDraw" loading="lazy" allowfullscreen></iframe>
+        </div>
+        <div class="board-foot">
+          <span>Interactive board made with GoDraw</span>
+          <a href="https://www.godraw.online/p/launchxd-2a8e00f6">Open the board in a new tab →</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="skills">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">Inside the repository</div>
+          <h2>Three skills, one craft</h2>
+          <p>Each skill gives the agent direction, tools and a way to review its own cut before you see it.</p>
+        </div>
+        <div class="grid three">
+          <div class="card">
+            <h3><span class="icon flare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4"/></svg></span>launchxd-studio</h3>
+            <p>For new films. Works with any renderer: Python and Skia, WebGL, native editors and others.</p>
+          </div>
+          <div class="card">
+            <h3><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span>launchxd</h3>
+            <p>The Remotion kit, for existing LaunchXd projects and React or Remotion video requests.</p>
+          </div>
+          <div class="card">
+            <h3><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>launchxd-assets</h3>
+            <p>Downloads fonts, icons, brand marks, photos, sound and music from open collections, and writes the credits.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">Quick start</div>
+          <h2>Install it in your agent</h2>
+          <p>Pick one install method. For new films, ask your agent to use <strong>LaunchXd Studio</strong>.</p>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Install method">
+          <button class="tab" role="tab" aria-selected="true" aria-controls="p-skills" id="t-skills">Any agent with skills</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-claude" id="t-claude">Claude Code</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="p-codex" id="t-codex">Codex CLI</button>
+        </div>
+        <div class="panel" role="tabpanel" id="p-skills" aria-labelledby="t-skills">
+<pre class="block"><code>npx skills add rishabh21g/launchxd --skill launchxd-studio
+<span class="c"># optional: open-licence fonts, icons, logos, photos and sound</span>
+npx skills add rishabh21g/launchxd --skill launchxd-assets</code></pre>
+        </div>
+        <div class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden>
+<pre class="block"><code><span class="c"># run inside Claude Code, one at a time</span>
+/plugin marketplace add rishabh21g/launchxd
+/plugin install launchxd@launchxd</code></pre>
+        </div>
+        <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex" hidden>
+<pre class="block"><code>codex plugin marketplace add rishabh21g/launchxd
+codex plugin add launchxd@launchxd</code></pre>
+        </div>
+
+        <div class="grid two" style="margin-top:16px">
+          <div class="card">
+            <h3>Then write a brief</h3>
+            <p>“Use $launchxd-studio to make a 20-second feature film for our translator. Show how the same invitation changes when you write to a friend instead of a new client.”</p>
+          </div>
+          <div class="card">
+            <h3>What you get back</h3>
+            <p>A loudness-checked master (H.264, AAC 48 kHz), editable source with rebuild commands, a script and shot list, and credits for any licensed music.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="stack">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">Tech stack</div>
+          <h2>What it's built with</h2>
+        </div>
+        <div class="stack">
+          <div class="layer"><span class="icon flare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg></span><div><b>Studio compositor</b><span>Frames, effects, kinetic type, mixer, beat grids</span><div class="chips"><span class="chip">Python 3.12</span><span class="chip">skia-python</span><span class="chip">NumPy</span><span class="chip">SciPy</span></div></div></div>
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l6-16 6 16M6.5 14h7M17 20h4"/></svg></span><div><b>Lettering</b><span>Measured shaping, baselines and spacing</span><div class="chips"><span class="chip">uharfbuzz</span></div></div></div>
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg></span><div><b>Review</b><span>Pace checks, export checks, side-by-side study</span><div class="chips"><span class="chip">OpenCV</span><span class="chip">FFmpeg</span><span class="chip">ffprobe</span></div></div></div>
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg></span><div><b>Remotion kit</b><span>React-based films and a motion library</span><div class="chips"><span class="chip">Remotion 4</span><span class="chip">React 19</span><span class="chip">TypeScript</span><span class="chip">Three.js</span><span class="chip">Node 22</span></div></div></div>
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></span><div><b>Assets</b><span>Open-licence downloads with a licence record</span><div class="chips"><span class="chip">Python stdlib</span></div></div></div>
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span><div><b>Agents and CI</b><span>Plugin installs, evals, type checks, no media in git</span><div class="chips"><span class="chip">Claude Code</span><span class="chip">Codex CLI</span><span class="chip">GitHub Actions</span></div></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>MIT licensed · Made for coding agents</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/rishabh21g/launchxd">GitHub</a>
+        <a href="https://github.com/rishabh21g/launchxd#readme">README</a>
+        <a href="https://buymeachai.ezee.li/rishabh21g">Buy me a chai</a>
+        <a href="https://github.com/sponsors/rishabh21g">Sponsor</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = document.getElementById(btn.dataset.copy).textContent;
+        var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); };
+        if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done, function () {}); }
+      });
+    });
+    var tabs = document.querySelectorAll('.tab');
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        tabs.forEach(function (t) {
+          var on = t === tab;
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        });
+      });
+    });
+  </script>
+</body>
+</html>
