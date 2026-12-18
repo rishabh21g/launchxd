@@ -84,56 +84,9 @@ There are three skills in this repository.
 
 LaunchXd doesn't run on its own. It's a set of instructions and tools that your coding agent reads and then follows.
 
-<p align="center">
-  <a href="https://www.godraw.online/p/launchxd-2a8e00f6">
-    <img src="assets/how-it-works/launchxd-flow.webp" alt="LaunchXd flow: you write a brief, the agent loads the skill and picks Studio (Python + Skia) or the Remotion kit, then plans, gathers assets, scores, builds, self-reviews (looping back to build when it needs work) and delivers the film" width="440">
-  </a>
-</p>
+<iframe src="https://www.godraw.online/p/launchxd-2a8e00f6?embed=1" width="100%" height="600" style="border:0;border-radius:12px" allowfullscreen></iframe>
 
-<p align="center">
-  <a href="https://www.godraw.online/p/launchxd-2a8e00f6"><img src="https://img.shields.io/badge/Open%20the%20interactive%20board-GoDraw-111111?style=for-the-badge" alt="Open the interactive LaunchXd board on GoDraw"></a>
-</p>
-
-<details>
-<summary><strong>View the flow as a text diagram</strong></summary>
-
-```mermaid
-flowchart TD
-    brief(["✍️ <b>You write a brief</b><br/><i>“make a 20s launch film for my product”</i>"])
-    load["🤖 <b>Agent loads the skill</b><br/>SKILL.md"]
-    pick{"🧭 Which skill?"}
-    studio["🎬 <b>launchxd-studio</b><br/>Python + Skia"]
-    remotion["⚛️ <b>launchxd</b><br/>Remotion kit"]
-
-    plan["📐 <b>1 · Plan</b><br/>one clear sentence · show something in 2s<br/>one visual rule · works on mute"]
-    gather["📦 <b>2 · Gather</b> <i>(launchxd-assets)</i><br/>fonts · icons · logos · photos · sound<br/>open licences → CREDITS.md"]
-    score["🎵 <b>3 · Score</b><br/>sound.py · rhythm.py · listen.py<br/>pick music → find beats → sync cuts"]
-    build["🛠️ <b>4 · Build</b><br/>motion.py · fx.py · kinetic.py · lettering.py · stage.py<br/>frames → FFmpeg → .mp4"]
-    review{"🔍 <b>5 · Self-review</b><br/>tempo.py · review.py · study.py<br/>slow seconds? loudness? colour?"}
-    deliver(["🚀 <b>6 · Deliver</b><br/>MyProduct.mp4 · editable source<br/>script · shot list · credits"])
-
-    brief --> load --> pick
-    pick -- "new film" --> studio
-    pick -- "React / existing project" --> remotion
-    studio --> plan
-    remotion --> plan
-    plan --> gather --> score --> build --> review
-    review -- "❌ needs work" --> build
-    review -- "✅ looks good" --> deliver
-
-    classDef you fill:#FFF4C2,stroke:#E0B400,color:#1a1a1a
-    classDef agent fill:#E8EEFF,stroke:#4C6FFF,color:#1a1a1a
-    classDef step fill:#F4F4F5,stroke:#A1A1AA,color:#1a1a1a
-    classDef check fill:#FFE8E8,stroke:#E5484D,color:#1a1a1a
-    classDef done fill:#E3F9E5,stroke:#30A46C,color:#1a1a1a
-    class brief you
-    class load,pick,studio,remotion agent
-    class plan,gather,score,build step
-    class review check
-    class deliver done
-```
-
-</details>
+<p align="center"><a href="https://www.godraw.online/p/launchxd-2a8e00f6"><strong>Open the interactive board on GoDraw →</strong></a></p>
 
 - **`SKILL.md` and `references/`** tell the agent what makes a good film.
 - **`scripts/*.py`** (or the Remotion `kit/`) give it the tools to build one.
