@@ -23,7 +23,7 @@ _drafts/
 /launchxd-studio.skill
 
 # Local film projects, Python environments and media (CI rejects audio/video in git)
-films/
+/films/
 .venv/
 venv/
 *.mp3
