@@ -345,6 +345,6 @@ jobs:
           python -c "import cv2"
           python evals/studio.py --pack "$RUNNER_TEMP/verified.zip"
 
-      - name: Check the editable examples
+      - name: Unit tests (asset downloader and plugins)
         run: python -m unittest discover -s evals
 

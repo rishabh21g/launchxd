@@ -13,11 +13,8 @@ out/
 # working drafts: merged into references/ and the library before a release, never committed
 _drafts/
 
-# Local films, timing rehearsals and downloads from the launch examples
+# Local films, timing rehearsals and downloads
 /*.mp4
-/examples/loop/*.mp4
-/examples/jump/*.mp4
-/examples/jump/*-[0-9][0-9][0-9].png
 /*-[0-9][0-9][0-9].png
 /launchxd-studio.zip
 /launchxd-studio.skill

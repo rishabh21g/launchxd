@@ -231,18 +231,6 @@ Talk to your agent the way you would talk to a motion designer.
 2. Editable source and rebuild commands. To change a line of copy, edit it and re-render.
 3. A script and shot list, a credits sheet for any licensed music, and review notes.
 
-## Examples
-
-| Example | Try this |
-| --- | --- |
-| [**Jump**](examples/jump) | Change `ink = "Cobalt"` to `ink = "Coral"` in `ink.py`. Render one frame, then watch the word jump and scatter ink. |
-| [**Loop**](examples/loop) | A seamless four-second loop. |
-
-```sh
-python examples/jump/ink.py --frame 270          # one still
-python examples/jump/ink.py --output out/Jump.mp4  # five seconds at 60 fps
-```
-
 ## What Studio covers
 
 | Creative decision | Where Studio helps |
@@ -261,10 +249,8 @@ launchxd/
 │   ├── launchxd-studio/      # the Studio skill: SKILL.md, references/, scripts/
 │   ├── launchxd/             # the Remotion kit skill: SKILL.md, references/, kit/
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
-├── examples/
-│   ├── jump/                 # editable kinetic-type example
-│   └── loop/                 # seamless loop example
-├── evals/                    # tests for Studio, assets, delivery and the examples
+├── docs/                     # GitHub Pages site (rishabh21g.github.io/launchxd)
+├── evals/                    # tests for Studio, the asset downloader and the plugins
 ├── assets/brand/             # LaunchXd mark, lockups and avatar
 ├── .claude-plugin/           # Claude Code plugin + marketplace manifests
 ├── .agents/plugins/          # Codex marketplace manifest
@@ -283,7 +269,7 @@ python3 -m venv .venv && source .venv/bin/activate
 python -m pip install numpy scipy skia-python uharfbuzz opencv-python-headless
 
 python evals/studio.py                       # test an isolated copy of Studio
-python -m unittest discover -s evals         # test the examples and the asset downloader (offline)
+python -m unittest discover -s evals         # test the asset downloader and plugin manifests (offline)
 (cd skills/launchxd/kit && npm ci && npx tsc --noEmit)   # Remotion kit
 ```
 
