@@ -93,6 +93,7 @@ LaunchXd doesn't run on its own. It's a set of instructions and tools that your 
 - **`scripts/*.py`** (or the Remotion `kit/`) give it the tools to build one.
 - **`launchxd-assets`** fetches any real files the film needs, under licences that let you publish it.
 - **`tempo.py` and `review.py`** let the agent check its own cut before you see it.
+- **`voice.py`** voices the script with female or male voices, tones from calm to energetic and arcs such as a ramp-up, and gives the picture its cue times.
 - **Your agent** does the work. LaunchXd teaches it how.
 
 ## Tech stack

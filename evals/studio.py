@@ -40,6 +40,7 @@ FILES = (
     "scripts/stage.py",
     "scripts/study.py",
     "scripts/tempo.py",
+    "scripts/voice.py",
 )
 
 
@@ -451,6 +452,38 @@ def exercise(root, font):
     content = (root / "rehearsal" / "index.html").read_text(encoding="utf-8")
     assert "<bogus>" not in content and r"\u003cbogus>" in content and str(root) not in content
     assert "/*SCRIPT_DATA*/" not in content
+
+    print("Checking voice tones, arcs and timing")
+    import voice
+    assert "ramp" in cli("voice.py", "tones") and "usage" in cli("voice.py", "--help").lower()
+    assert voice.arc_levels("ramp", 3) == [0.0, 0.5, 1.0] and voice.arc_levels("ramp-down", 2) == [1.0, 0.0]
+    assert voice.arc_levels("punch", 4) == [1.0, 0.55, 0.55, 1.0] and voice.arc_levels("build", 1) == [1.0]
+    assert voice.split_phrases("Type one sentence, watch it draw. Ship it!") == [
+        "Type one sentence,", "watch it draw.", "Ship it!"]
+    rows = voice.plan([voice.Phrase("Blank board, one sentence, a diagram.")], voice.tone("energetic"), "ramp")
+    assert [round(d.rate, 2) for _, d, _ in rows] == [0.9, 1.01, 1.12]
+    assert voice.plan([voice.Phrase("a"), voice.Phrase("b", tone="hype")], voice.tone("calm"), "ramp")[1][2] is None
+    assert "asetrate" in voice.chain(voice.tone("hype")) and "asetrate" not in voice.chain(voice.tone("neutral"))
+    fake = {"Samantha": "en_US", "Daniel": "en_GB", "Karen": "en_AU"}
+    assert voice.pick_voice("say", "female", available=fake) == "Samantha"
+    assert voice.pick_voice("say", "male", "gb", available=fake) == "Daniel"
+    try:
+        voice.pick_voice("say", "male", "au", available=fake)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("No male Australian voice is installed")
+    rows = voice.plan([voice.Phrase("One."), voice.Phrase("Two.", at=0.5)], voice.tone("calm"))
+    try:
+        voice.layout([voice.RATE, voice.RATE], rows)
+    except ValueError as ex:
+        assert "before the last phrase" in str(ex)
+    else:
+        raise AssertionError("Overlapping phrases must fail")
+    script = root / "vo.txt"
+    script.write_text("# draft\nEvery board starts blank.\n@4.5 This is it.\n", encoding="utf-8")
+    assert [(x.text, x.at) for x in voice.parse_script(script)] == [
+        ("Every board starts blank.", None), ("This is it.", 4.5)]
 
     print("Checking the offline catalog and the lettering tools")
     for name in ("listen.py", "sound.py", "rhythm.py", "lettering.py", "review.py", "study.py"):

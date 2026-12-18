@@ -249,6 +249,35 @@ def tilt_art(canvas, source_size, area, box, opacity=1.0):
 
 Keep the same bounds for both draws. Apply an antialiased edge or rounded clip once to the finished group. For transparent sources, interpolate the two premultiplied samples in one shader and composite once. For a steep angle, use GPU derivatives and anisotropic filtering across the surface. Keep controls, live text and pointers separate and draw them at final resolution.
 
+## Voice the script
+
+Use a voice-over only when the brief asks for one or leaves sound open. A recorded voice the user supplies always wins. `voice.py` gives a synthetic draft, or a final when the brief allows one. Choose a **gender** (`female` or `male`, or an exact `--voice`), a **tone** and an **arc**. It writes mono 48 kHz WAV at −16 LUFS and −1.5 dBTP, plus a `.cues.json` file with each phrase's start and end, so the picture can follow the voice.
+
+| Tone | Pace | Use it for |
+| --- | --- | --- |
+| `calm` | 0.90× | a quiet explainer, a premium or AI product told slowly |
+| `warm` | 0.95× | a friendly product, onboarding, a personal tool |
+| `confident` | 1.00× | the default launch read: firm and unhurried |
+| `energetic` | 1.12× | a feature drop, a fast cut, a consumer launch |
+| `hype` | 1.18× | an event-style announcement over a big score |
+| `playful` | 1.06× | a maker or creative tool, a light brand |
+| `serious` | 0.92× | a documentary or data story |
+| `intimate` | 0.88× | a close, soft line over a sparse bed |
+| `neutral` | 1.00× | a reference read for timing |
+
+An arc moves the energy across the phrases, from `--floor` (default `calm`) up to the tone. `ramp` starts calm and builds to the tone on the last phrase. Use it for a launch that opens on the problem and lands on the name. `ramp-down` starts at the tone and settles. `punch` opens and closes strong. `swell` peaks in the middle. Lines of a script are phrases. A single line is split at its punctuation, so give a ramped line commas.
+
+```sh
+python <S>/voice.py tones
+python <S>/voice.py voices --gender male
+python <S>/voice.py audition "Draw it in one sentence." --tones calm,confident,energetic --genders female,male --out work/takes
+python <S>/voice.py read script.txt --gender female --tone energetic --arc ramp --fps 60 --out audio/vo.wav
+```
+
+In `script.txt`, write one phrase per line. `@6.0 This is godraw.` starts that line at 6.0 s, and an earlier phrase that would overlap it is an error. A `.json` script takes `{"lines": [{"text": "…", "at": 6.0, "tone": "hype", "pause": 0.2}]}`. A line's own `tone` overrides the arc. Listen to the `audition` takes against the same picture before choosing.
+
+The default engine is `say` on macOS. It is offline, and the Premium and Enhanced voices from System Settings › Accessibility › Spoken Content sound best. On Linux, `espeak-ng` works offline but sounds robotic, so use it for timing only. `--engine openai` follows the tone most closely. It uses gpt-4o-mini-tts, needs `OPENAI_API_KEY` and sends the script to OpenAI, so ask first. Every engine goes through the same pitch, EQ and compression chain. Mix the bed 8–12 dB under the voice. Cut the picture to the cue times. Credit the voice as synthetic and name the engine and voice.
+
 ## Render and mix
 
 Build a custom `scene(t, frame)` that returns an RGB NumPy array of shape (1080, 1920, 3) and dtype uint8. Render positions at t in seconds. Use frame for stepped data, one-frame impacts, signs and shot choice. For example, `frame >= press` stays constant across every exposure sample. Raster renditions should have proper alpha handling and anti-aliased edges. Keep text sharp on holds.
