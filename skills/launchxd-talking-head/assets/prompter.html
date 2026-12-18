@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teleprompter</title>
+<style>
+  :root { --bg: #0b0b0c; --ink: #f4f4f5; --dim: #6b6b72; --accent: #ff5b2e; --panel: #17171a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+  #setup { max-width: 860px; margin: 0 auto; padding: 32px 16px; display: grid; gap: 14px; }
+  h1 { font-weight: 500; font-size: 22px; margin: 0; }
+  p { color: #b4b4bb; margin: 0; line-height: 1.5; }
+  textarea { width: 100%; min-height: 46vh; background: var(--panel); color: var(--ink); border: 1px solid #2a2a2f;
+    border-radius: 10px; padding: 14px; font: 18px/1.5 inherit; resize: vertical; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  label { display: flex; gap: 8px; align-items: center; color: #c9c9cf; font-size: 15px; }
+  input[type=range] { width: 160px; }
+  button { background: var(--ink); color: #000; border: 0; border-radius: 999px; padding: 10px 20px;
+    font: 500 15px inherit; cursor: pointer; }
+  #stage { position: fixed; inset: 0; display: none; overflow: hidden; }
+  #track { position: absolute; left: 0; right: 0; padding: 0 9vw; will-change: transform; }
+  .line { font-size: var(--size, 64px); line-height: 1.25; margin: 0 0 0.7em; color: var(--dim); transition: color .2s; }
+  .line.now { color: var(--ink); }
+  .line .tag { display: block; font-size: 0.32em; letter-spacing: .04em; color: var(--accent); margin-bottom: .2em; }
+  #eye { position: fixed; left: 0; right: 0; top: 30%; height: 2px; background: linear-gradient(90deg, transparent, #ff5b2e55, transparent); }
+  #hud { position: fixed; right: 16px; bottom: 12px; color: var(--dim); font-size: 13px; }
+  .mirror #track { transform-origin: center; }
+</style>
+</head>
+<body>
+<section id="setup">
+  <h1>Teleprompter</h1>
+  <p>Paste the script, one sentence per line. Read a line, pause for a beat, then the next. If you slip,
+    pause and say the whole sentence again: the cut keeps the last take. Lines starting with <code>#</code>
+    are shown as a small cue above the next line (for example <code># smile, look at the lens</code>).</p>
+  <textarea id="text" spellcheck="false"></textarea>
+  <div class="row">
+    <label>Words a minute <input id="wpm" type="range" min="100" max="220" value="155"><span id="wpmv">155</span></label>
+    <label>Size <input id="size" type="range" min="36" max="120" value="64"></label>
+    <label><input id="mirror" type="checkbox"> Mirror (beam-splitter glass)</label>
+    <button id="go">Start (space)</button>
+  </div>
+  <p>Space starts and pauses. Arrow keys nudge. R restarts. Escape returns here. Keep the lines short and the
+    device close to the lens so your eyes stay on it.</p>
+</section>
+<div id="stage"><div id="track"></div><div id="eye"></div><div id="hud"></div></div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  $("text").value = store.get("prompter.text") ||
+    "# look at the lens, smile\nHi, I'm Sam, and I build tools for video.\nToday we're shipping talking-head films.\nIt cuts your recording, adds captions, and animates every idea.\nTry it this week.";
+  $("wpm").value = store.get("prompter.wpm") || 155;
+  $("size").value = store.get("prompter.size") || 64;
+  $("wpmv").textContent = $("wpm").value;
+  $("wpm").oninput = () => { $("wpmv").textContent = $("wpm").value; store.set("prompter.wpm", $("wpm").value); };
+  $("size").oninput = () => store.set("prompter.size", $("size").value);
+
+  let playing = false, y = 0, last = 0, lines = [], words = 0, raf = 0;
+  const track = $("track"), stage = $("stage");
+
+  function build() {
+    store.set("prompter.text", $("text").value);
+    track.innerHTML = "";
+    lines = [];
+    words = 0;
+    let cue = "";
+    for (const raw of $("text").value.split(/\n+/)) {
+      const t = raw.trim();
+      if (!t) continue;
+      if (t.startsWith("#")) { cue = t.replace(/^#+\s*/, ""); continue; }
+      const el = document.createElement("div");
+      el.className = "line";
+      if (cue) { const c = document.createElement("span"); c.className = "tag"; c.textContent = cue; el.appendChild(c); cue = ""; }
+      el.appendChild(document.createTextNode(t));
+      track.appendChild(el);
+      lines.push(el);
+      words += t.split(/\s+/).length;
+    }
+    track.style.setProperty("--size", $("size").value + "px");
+    stage.classList.toggle("mirror", $("mirror").checked);
+    y = innerHeight * 0.3;
+  }
+  function speed() {
+    // pixels a second so the text moves at the chosen words a minute, with a pause per line
+    const h = track.scrollHeight || 1;
+    const secs = words / ($("wpm").value / 60) + lines.length * 0.6;
+    return h / secs;
+  }
+  function draw() {
+    const m = $("mirror").checked ? " scaleX(-1)" : "";
+    track.style.transform = `translateY(${y}px)${m}`;
+    const eye = innerHeight * 0.3;
+    let now = null;
+    for (const el of lines) {
+      const top = el.offsetTop + y;
+      if (top <= eye + 4) now = el;
+    }
+    lines.forEach((el) => el.classList.toggle("now", el === now));
+    const left = Math.max(0, (track.scrollHeight + y - innerHeight * 0.3) / speed());
+    $("hud").textContent = `${playing ? "▶" : "❚❚"}  ${$("wpm").value} wpm  ·  about ${Math.round(left)} s left`;
+  }
+  function tick(ts) {
+    if (playing) { y -= speed() * Math.min(0.05, (ts - last) / 1000); }
+    last = ts;
+    draw();
+    raf = requestAnimationFrame(tick);
+  }
+  function start() {
+    build();
+    $("setup").style.display = "none";
+    stage.style.display = "block";
+    playing = false;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame((ts) => { last = ts; tick(ts); });
+  }
+  $("go").onclick = start;
+  addEventListener("keydown", (e) => {
+    if (stage.style.display !== "block") {
+      if (e.code === "Space" && document.activeElement !== $("text")) { e.preventDefault(); start(); }
+      return;
+    }
+    if (e.code === "Space") { e.preventDefault(); playing = !playing; }
+    if (e.code === "ArrowUp") y += 60;
+    if (e.code === "ArrowDown") y -= 60;
+    if (e.key === "r" || e.key === "R") { y = innerHeight * 0.3; playing = false; }
+    if (e.key === "Escape") { playing = false; stage.style.display = "none"; $("setup").style.display = "grid"; cancelAnimationFrame(raf); }
+  });
+})();
+</script>
+</body>
+</html>

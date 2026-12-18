@@ -1,0 +1,4 @@
+interface:
+  display_name: "LaunchXd Talking Head"
+  short_description: "Cut, caption and animate a talking-head video, or script and record one"
+  default_prompt: "Use $launchxd-talking-head to turn my recording into a tight founder announcement with captions, cards and animated cutaways."

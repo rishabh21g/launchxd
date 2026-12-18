@@ -25,6 +25,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#set-up-rendering">Set up rendering</a> ·
   <a href="#write-a-brief">Write a brief</a> ·
+  <a href="#talking-head-videos">Talking head</a> ·
   <a href="#repository-layout">Layout</a> ·
   <a href="#support-the-project">Support</a>
 </p>
@@ -33,7 +34,7 @@
 
 ## What is LaunchXd?
 
-LaunchXd is a skill pack that teaches coding agents like Claude Code and Codex to *think like a motion designer*. You use it for launch films, feature demos, product updates and visual explainers.
+LaunchXd is a skill pack that teaches coding agents like Claude Code and Codex to *think like a motion designer*. You use it for launch films, feature demos, product updates, visual explainers and talking-head videos.
 
 It gives the agent three things.
 
@@ -123,10 +124,11 @@ This is an unofficial concept, not an OpenAI production, and it is not affiliate
 
 ## Inside the repository
 
-There are three skills in this repository.
+There are four skills in this repository.
 
 - **[`launchxd-studio`](skills/launchxd-studio/SKILL.md)** is for new films. It works with any renderer: Python and Skia, WebGL, native editors and others.
 - **[`launchxd`](skills/launchxd/SKILL.md)** is the Remotion kit. Use it for existing LaunchXd projects and React or Remotion video requests.
+- **[`launchxd-talking-head`](skills/launchxd-talking-head/SKILL.md)** makes talking-head videos: a founder announcement, a launch or an explainer told to camera. It starts from raw footage, a finished video or nothing at all (a script, a teleprompter and a shot list). It cuts the recording tight, times captions and cards to the words, and builds animated cutaways, punch-ins and the mix.
 - **[`launchxd-assets`](skills/launchxd-assets/SKILL.md)** downloads the fonts, icons, brand marks, photos, sound effects, music, textures and HDRIs a film needs from open collections. It keeps a licence record and writes the credits. It uses only the Python standard library.
 
 ## How it works
@@ -174,13 +176,14 @@ LaunchXd doesn't run on its own. It's a set of instructions and tools that your 
 | 🔤 **Lettering** | uharfbuzz | measured shaping, baselines and spacing |
 | 🔍 **Review** | OpenCV · FFmpeg / ffprobe | pace checks, export checks, side-by-side study |
 | ⚛️ **Remotion kit** | Remotion 4 · React 19 · TypeScript · Three.js | React-based films and motion library |
+| 🗣️ **Talking head** | whisper.cpp · FFmpeg · skia-python | word-timed transcripts, tight cuts, captions, cards and cutaways |
 | 📦 **Assets** | Python standard library | open-licence downloads with a licence record |
 | 🤖 **Agents** | Claude Code · Codex CLI · `npx skills` | plugin and skill installs |
 | ✅ **CI** | GitHub Actions | evals, type checks, manifests, no-media-in-git |
 
 ## Quick start
 
-One command installs all three skills into Claude Code, Codex, Cursor and every other agent it detects:
+One command installs all four skills into Claude Code, Codex, Cursor and every other agent it detects:
 
 ```sh
 npx launchxd
@@ -202,6 +205,12 @@ To let the agent download open-licence fonts, icons, logos, photos and sound as 
 
 ```sh
 npx skills add rishabh21g/launchxd --skill launchxd-assets
+```
+
+For videos of a person talking to camera, add the talking-head skill:
+
+```sh
+npx skills add rishabh21g/launchxd --skill launchxd-talking-head
 ```
 
 ### Claude Code plugin
@@ -276,6 +285,8 @@ Talk to your agent the way you would talk to a motion designer.
 
 > Use $launchxd-studio to make a launch film for our page editor. Use the river in our brochure to show how the new text wrap works.
 
+> Use $launchxd-talking-head to turn footage/take.mp4 into a 45-second announcement of our seed round. Stay on my face for the personal lines and cut away for the numbers and the product.
+
 **Tips**
 
 - **Duration and format:** state them if you need something other than 1920 × 1080, 60 fps and a running time the agent picks.
@@ -298,6 +309,37 @@ Talk to your agent the way you would talk to a motion designer.
 | Which score fits the picture? | [A local listening room](skills/launchxd-studio/references/tools.md#listen-against-one-picture) for level-matched track switching |
 | Where does the edit slow down? | [Pace review](skills/launchxd-studio/references/effects.md#review-the-weak-seconds), [side-by-side playback](skills/launchxd-studio/references/tools.md#compare-two-moments) and [export checks](skills/launchxd-studio/references/tools.md#review-a-delivered-file) |
 
+## Talking-head videos
+
+`launchxd-talking-head` makes films of a person talking to camera: a founder announcement, a launch, an explainer, an update or a story. It was studied from a real founder announcement. The face carries who, why, belief and thanks. The pictures carry the numbers, lists, mechanisms and the product. The voice never stops, and the picture changes with each new thought.
+
+**Start from wherever you are.**
+
+| You have | What the skill does |
+| --- | --- |
+| **Raw footage** | It transcribes the take, finds the story in what was said and cuts out fillers, retakes, false starts and dead air. Then it builds the animation on the cut. |
+| **A finished video** | It keeps the edit as it is and adds the layers: word-timed captions, words beside the speaker, number and logo cards, and cutaways. |
+| **Nothing yet** | It writes a founder-style script and loads it into a [teleprompter](skills/launchxd-talking-head/assets/prompter.html) that runs in your browser. It also gives you a shot list for framing, light and sound. Without a camera, it makes a voice-only film with a portrait or cutaways. |
+
+**How a film is built**
+
+1. **Find the story.** `transcribe.py` writes a word-timed transcript on your machine with whisper.cpp. The agent writes the one sentence a viewer should repeat, then picks an arc: announcement, launch, explainer, origin story or update. See [story.md](skills/launchxd-talking-head/references/story.md).
+2. **Cut it tight.** `cut.py` turns the paper edit into a cut. Each boundary sits where the voice actually starts and stops, aligned to the frame grid. A fluent edit lands at 190–230 words a minute.
+3. **Plan beats, then pictures.** Each sentence gets one job and one picture: on camera, on camera with a card, or a cutaway. Something new arrives every 2–3 seconds. See [edit-grammar.md](skills/launchxd-talking-head/references/edit-grammar.md).
+4. **Build it.** `compose.py` renders `edit.json`: shots and punch-ins, captions, names, counters, logo chips, insets, freezes, list and title cutaways, and custom Skia scenes. Every card lands on its spoken word. See [compose.md](skills/launchxd-talking-head/references/compose.md).
+5. **Mix and review.** The voice stays clean and the music bed ducks under it. The mix is normalised to −14 LUFS with a −1 dBTP peak ceiling. Then the agent reviews the export muted at phone width, at speed and against the facts.
+
+**Extra setup.** Besides FFmpeg, NumPy and skia-python, transcription needs whisper.cpp (`brew install whisper-cpp`) or `pip install faster-whisper`. The first run downloads a 148 MB speech model, and everything after that runs offline.
+
+```sh
+python skills/launchxd-talking-head/scripts/transcribe.py footage/take.mp4 --out work/words.json --text
+python skills/launchxd-talking-head/scripts/cut.py work/words.json --out work/cut.json --render work/rough.mp4
+python skills/launchxd-talking-head/scripts/compose.py edit.json --plan
+python skills/launchxd-talking-head/scripts/compose.py edit.json --out out/film.mp4
+```
+
+Never make a real person's likeness say anything without their consent. Label synthetic voices and reconstructed screens.
+
 ## Repository layout
 
 ```text
@@ -305,10 +347,11 @@ launchxd/
 ├── skills/
 │   ├── launchxd-studio/      # the Studio skill: SKILL.md, references/, scripts/
 │   ├── launchxd/             # the Remotion kit skill: SKILL.md, references/, kit/
+│   ├── launchxd-talking-head/ # talking-head films: SKILL.md, references/, scripts/, assets/prompter.html
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
 ├── cli/                      # the `npx launchxd` installer published to npm
 ├── docs/                     # GitHub Pages site (rishabh21g.github.io/launchxd)
-├── evals/                    # tests for Studio, the asset downloader and the plugins
+├── evals/                    # tests for Studio, talking head, the asset downloader and the plugins
 ├── assets/brand/             # LaunchXd mark, lockups and avatar
 ├── .claude-plugin/           # Claude Code plugin + marketplace manifests
 ├── .agents/plugins/          # Codex marketplace manifest

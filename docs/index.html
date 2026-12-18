@@ -238,6 +238,7 @@
       <nav class="links" aria-label="Sections">
         <a class="hide-sm" href="#showcase">Showcase</a>
         <a class="hide-sm" href="#how-it-works">How it works</a>
+        <a class="hide-sm" href="#talking-head">Talking head</a>
         <a class="hide-sm" href="#install">Install</a>
         <a class="hide-sm" href="#stack">Tech stack</a>
         <a class="btn" href="https://github.com/rishabh21g/launchxd">
@@ -330,10 +331,10 @@
       <div class="wrap">
         <div class="section-head">
           <div class="kicker">Inside the repository</div>
-          <h2>Three skills, one craft</h2>
+          <h2>Four skills, one craft</h2>
           <p>Each skill gives the agent direction, tools and a way to review its own cut before you see it.</p>
         </div>
-        <div class="grid three">
+        <div class="grid two">
           <div class="card">
             <h3><span class="icon flare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4"/></svg></span>launchxd-studio</h3>
             <p>For new films. Works with any renderer: Python and Skia, WebGL, native editors and others.</p>
@@ -345,6 +346,50 @@
           <div class="card">
             <h3><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>launchxd-assets</h3>
             <p>Downloads fonts, icons, brand marks, photos, sound and music from open collections, and writes the credits.</p>
+          </div>
+          <div class="card">
+            <h3><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/><path d="M19 4.5c1 .9 1.6 2.1 1.6 3.5S20 10.6 19 11.5"/></svg></span>launchxd-talking-head</h3>
+            <p>Talking-head videos from footage or from nothing: tight cuts, word-timed captions, cards and animated cutaways.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="talking-head">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="kicker">Talking head</div>
+          <h2>A person on camera, cut tight and animated</h2>
+          <p>Founder announcements, launches, explainers and updates told to camera. The face carries who, why, belief and thanks. The pictures make every claim concrete: numbers, lists, mechanisms and the product.</p>
+        </div>
+        <div class="grid three">
+          <div class="card">
+            <h3>From raw footage</h3>
+            <p>It transcribes the take, finds the story and cuts out fillers, retakes and dead air. Then it builds captions, cards and cutaways on the cut.</p>
+          </div>
+          <div class="card">
+            <h3>From a finished video</h3>
+            <p>It keeps the edit as it is and adds the layers: word-timed captions, words beside the speaker, number and logo cards, and cutaways.</p>
+          </div>
+          <div class="card">
+            <h3>From nothing</h3>
+            <p>It writes the script, loads it into a teleprompter in your browser and gives you a shot list for framing, light and sound. No camera? It makes a voice-only version.</p>
+          </div>
+        </div>
+        <div class="stack" style="margin-top:16px">
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span><div><b>1. Find the story</b><span>A word-timed transcript made on your machine, read as a paper edit around one sentence</span><div class="chips"><span class="chip">transcribe.py</span><span class="chip">whisper.cpp</span></div></div></div>
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg></span><div><b>2. Cut it tight</b><span>Every boundary sits where the voice starts and stops, at 190–230 words a minute</span><div class="chips"><span class="chip">cut.py</span></div></div></div>
+          <div class="layer"><span class="icon flare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg></span><div><b>3. Build it</b><span>Punch-ins, captions, names, counters, logo chips and cutaways, each landing on its spoken word</span><div class="chips"><span class="chip">compose.py</span><span class="chip">skia-python</span></div></div></div>
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span><div><b>4. Mix and review</b><span>The voice stays clean, the music ducks under it, and the mix lands at −14 LUFS. Then the agent checks it muted, at speed and against the facts</span><div class="chips"><span class="chip">FFmpeg</span><span class="chip">review.py</span></div></div></div>
+        </div>
+        <div class="grid two" style="margin-top:16px">
+          <div class="card">
+            <h3>Ask for it</h3>
+            <p>“Use $launchxd-talking-head to turn footage/take.mp4 into a 45-second announcement of our seed round. Stay on my face for the personal lines and cut away for the numbers and the product.”</p>
+          </div>
+          <div class="card">
+            <h3>What you get back</h3>
+            <p>A loudness-checked film with word-timed captions, the editable <code>edit.json</code> and <code>cut.json</code>, the commands to re-render, and the credits.</p>
           </div>
         </div>
       </div>
@@ -363,12 +408,14 @@
           <button class="tab" role="tab" aria-selected="false" aria-controls="p-codex" id="t-codex">Codex CLI</button>
         </div>
         <div class="panel" role="tabpanel" id="p-skills" aria-labelledby="t-skills">
-<pre class="block"><code><span class="c"># all three skills, for every agent on this machine it detects</span>
+<pre class="block"><code><span class="c"># all four skills, for every agent on this machine it detects</span>
 npx launchxd
 <span class="c"># the same, without the npm wrapper</span>
 npx skills add rishabh21g/launchxd --all
 <span class="c"># or only Studio</span>
-npx skills add rishabh21g/launchxd --skill launchxd-studio</code></pre>
+npx skills add rishabh21g/launchxd --skill launchxd-studio
+<span class="c"># or only the talking-head skill</span>
+npx skills add rishabh21g/launchxd --skill launchxd-talking-head</code></pre>
         </div>
         <div class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden>
 <pre class="block"><code><span class="c"># run inside Claude Code, one at a time</span>
@@ -404,6 +451,7 @@ codex plugin add launchxd@launchxd</code></pre>
           <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l6-16 6 16M6.5 14h7M17 20h4"/></svg></span><div><b>Lettering</b><span>Measured shaping, baselines and spacing</span><div class="chips"><span class="chip">uharfbuzz</span></div></div></div>
           <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg></span><div><b>Review</b><span>Pace checks, export checks, side-by-side study</span><div class="chips"><span class="chip">OpenCV</span><span class="chip">FFmpeg</span><span class="chip">ffprobe</span></div></div></div>
           <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg></span><div><b>Remotion kit</b><span>React-based films and a motion library</span><div class="chips"><span class="chip">Remotion 4</span><span class="chip">React 19</span><span class="chip">TypeScript</span><span class="chip">Three.js</span><span class="chip">Node 22</span></div></div></div>
+          <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/></svg></span><div><b>Talking head</b><span>Word-timed transcripts, tight cuts, captions, cards and cutaways</span><div class="chips"><span class="chip">whisper.cpp</span><span class="chip">FFmpeg</span><span class="chip">skia-python</span><span class="chip">NumPy</span></div></div></div>
           <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg></span><div><b>Assets</b><span>Open-licence downloads with a licence record</span><div class="chips"><span class="chip">Python stdlib</span></div></div></div>
           <div class="layer"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></span><div><b>Agents and CI</b><span>Plugin installs, evals, type checks, no media in git</span><div class="chips"><span class="chip">Claude Code</span><span class="chip">Codex CLI</span><span class="chip">GitHub Actions</span></div></div></div>
         </div>
