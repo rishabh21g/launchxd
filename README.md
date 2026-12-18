@@ -20,6 +20,7 @@
 <p align="center">
   <a href="#showcase">Showcase</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#tech-stack">Tech stack</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#set-up-rendering">Set up rendering</a> ·
   <a href="#write-a-brief">Write a brief</a> ·
@@ -83,76 +84,96 @@ There are three skills in this repository.
 
 LaunchXd doesn't run on its own. It's a set of instructions and tools that your coding agent reads and then follows.
 
-```text
-                 ┌──────────────────────────┐
-                 │  YOU: write a brief      │
-                 │ "make a 20s launch film  │
-                 │  for my product"         │
-                 └────────────┬─────────────┘
-                              ▼
-                 ┌──────────────────────────┐
-                 │  AGENT loads the skill   │
-                 │  (SKILL.md)              │
-                 └────────────┬─────────────┘
-                              ▼
-                 ┌──────────────────────────┐
-                 │  Which skill?            │
-                 └──────┬────────────┬──────┘
-                 new    │            │  React / existing
-                 film   ▼            ▼  LaunchXd project
-        ┌──────────────────┐  ┌──────────────────┐
-        │ launchxd-studio  │  │ launchxd         │
-        │ (Python + Skia)  │  │ (Remotion kit)   │
-        └────────┬─────────┘  └────────┬─────────┘
-                 └──────────┬──────────┘
-                            ▼
-  ┌──────────────────────────────────────────────────┐
-  │ 1. PLAN (references/*.md = the rules of the craft)│
-  │    • write one clear sentence                    │
-  │    • first 2 seconds must show something         │
-  │    • pick one visual rule                        │
-  │    • must make sense on mute                     │
-  └──────────────────────┬───────────────────────────┘
-                         ▼
-  ┌──────────────────────────────────────────────────┐
-  │ 2. GATHER (launchxd-assets, only if needed)      │
-  │    • fonts, icons, logos, photos, sounds         │
-  │    • open licences only  →  CREDITS.md           │
-  └──────────────────────┬───────────────────────────┘
-                         ▼
-  ┌──────────────────────────────────────────────────┐
-  │ 3. SCORE (sound.py, rhythm.py, listen.py)        │
-  │    • pick music  →  find the beats               │
-  │    • line the cuts and sound effects up to them  │
-  └──────────────────────┬───────────────────────────┘
-                         ▼
-  ┌──────────────────────────────────────────────────┐
-  │ 4. BUILD (motion.py, fx.py, kinetic.py,          │
-  │           lettering.py, stage.py)                │
-  │    • animate the text, effects and transitions   │
-  │    • render frames → FFmpeg → .mp4               │
-  └──────────────────────┬───────────────────────────┘
-                         ▼
-  ┌──────────────────────────────────────────────────┐
-  │ 5. SELF-REVIEW (tempo.py, review.py, study.py)   │
-  │    • any slow or boring seconds?                 │
-  │    • loudness, color, frame count OK?            │
-  └──────────┬───────────────────────────┬───────────┘
-        bad  │                           │ good
-             ▼                           ▼
-     ┌───────────────┐        ┌──────────────────────┐
-     │ go back to    │        │ 6. DELIVER           │
-     │ step 4 and    │        │  • MyProduct.mp4     │
-     │ fix it        │        │  • editable source   │
-     └───────────────┘        │  • script + credits  │
-                              └──────────────────────┘
+<p align="center">
+  <a href="https://www.godraw.online/p/launchxd-2a8e00f6">
+    <img src="assets/how-it-works/launchxd-flow.webp" alt="LaunchXd flow: you write a brief, the agent loads the skill and picks Studio (Python + Skia) or the Remotion kit, then plans, gathers assets, scores, builds, self-reviews (looping back to build when it needs work) and delivers the film" width="440">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://www.godraw.online/p/launchxd-2a8e00f6"><img src="https://img.shields.io/badge/Open%20the%20interactive%20board-GoDraw-111111?style=for-the-badge" alt="Open the interactive LaunchXd board on GoDraw"></a>
+</p>
+
+<details>
+<summary><strong>View the flow as a text diagram</strong></summary>
+
+```mermaid
+flowchart TD
+    brief(["✍️ <b>You write a brief</b><br/><i>“make a 20s launch film for my product”</i>"])
+    load["🤖 <b>Agent loads the skill</b><br/>SKILL.md"]
+    pick{"🧭 Which skill?"}
+    studio["🎬 <b>launchxd-studio</b><br/>Python + Skia"]
+    remotion["⚛️ <b>launchxd</b><br/>Remotion kit"]
+
+    plan["📐 <b>1 · Plan</b><br/>one clear sentence · show something in 2s<br/>one visual rule · works on mute"]
+    gather["📦 <b>2 · Gather</b> <i>(launchxd-assets)</i><br/>fonts · icons · logos · photos · sound<br/>open licences → CREDITS.md"]
+    score["🎵 <b>3 · Score</b><br/>sound.py · rhythm.py · listen.py<br/>pick music → find beats → sync cuts"]
+    build["🛠️ <b>4 · Build</b><br/>motion.py · fx.py · kinetic.py · lettering.py · stage.py<br/>frames → FFmpeg → .mp4"]
+    review{"🔍 <b>5 · Self-review</b><br/>tempo.py · review.py · study.py<br/>slow seconds? loudness? colour?"}
+    deliver(["🚀 <b>6 · Deliver</b><br/>MyProduct.mp4 · editable source<br/>script · shot list · credits"])
+
+    brief --> load --> pick
+    pick -- "new film" --> studio
+    pick -- "React / existing project" --> remotion
+    studio --> plan
+    remotion --> plan
+    plan --> gather --> score --> build --> review
+    review -- "❌ needs work" --> build
+    review -- "✅ looks good" --> deliver
+
+    classDef you fill:#FFF4C2,stroke:#E0B400,color:#1a1a1a
+    classDef agent fill:#E8EEFF,stroke:#4C6FFF,color:#1a1a1a
+    classDef step fill:#F4F4F5,stroke:#A1A1AA,color:#1a1a1a
+    classDef check fill:#FFE8E8,stroke:#E5484D,color:#1a1a1a
+    classDef done fill:#E3F9E5,stroke:#30A46C,color:#1a1a1a
+    class brief you
+    class load,pick,studio,remotion agent
+    class plan,gather,score,build step
+    class review check
+    class deliver done
 ```
+
+</details>
 
 - **`SKILL.md` and `references/`** tell the agent what makes a good film.
 - **`scripts/*.py`** (or the Remotion `kit/`) give it the tools to build one.
 - **`launchxd-assets`** fetches any real files the film needs, under licences that let you publish it.
 - **`tempo.py` and `review.py`** let the agent check its own cut before you see it.
 - **Your agent** does the work. LaunchXd teaches it how.
+
+## Tech stack
+
+<p>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Skia-skia--python-F46F2D?logo=skia&logoColor=white" alt="Skia">
+  <img src="https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white" alt="NumPy">
+  <img src="https://img.shields.io/badge/SciPy-8CAAE6?logo=scipy&logoColor=white" alt="SciPy">
+  <img src="https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white" alt="OpenCV">
+  <img src="https://img.shields.io/badge/HarfBuzz-uharfbuzz-555555" alt="HarfBuzz">
+  <img src="https://img.shields.io/badge/FFmpeg-007808?logo=ffmpeg&logoColor=white" alt="FFmpeg">
+</p>
+<p>
+  <img src="https://img.shields.io/badge/Remotion-4-0B84F3?logo=remotion&logoColor=white" alt="Remotion">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Three.js-000000?logo=threedotjs&logoColor=white" alt="Three.js">
+  <img src="https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js">
+</p>
+<p>
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white" alt="Claude Code">
+  <img src="https://img.shields.io/badge/Codex%20CLI-plugin-412991?logo=openai&logoColor=white" alt="Codex CLI">
+  <img src="https://img.shields.io/badge/GitHub%20Actions-CI-2088FF?logo=githubactions&logoColor=white" alt="GitHub Actions">
+</p>
+
+| Layer | Built with | Used for |
+| --- | --- | --- |
+| 🎬 **Studio compositor** | Python · skia-python · NumPy · SciPy | frames, effects, kinetic type, mixer, beat grids |
+| 🔤 **Lettering** | uharfbuzz | measured shaping, baselines and spacing |
+| 🔍 **Review** | OpenCV · FFmpeg / ffprobe | pace checks, export checks, side-by-side study |
+| ⚛️ **Remotion kit** | Remotion 4 · React 19 · TypeScript · Three.js | React-based films and motion library |
+| 📦 **Assets** | Python standard library | open-licence downloads with a licence record |
+| 🤖 **Agents** | Claude Code · Codex CLI · `npx skills` | plugin and skill installs |
+| ✅ **CI** | GitHub Actions | evals, type checks, manifests, no-media-in-git |
 
 ## Quick start
 
