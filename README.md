@@ -73,6 +73,30 @@ The film rests on one visual idea: **the sentence becomes the drawing.**
 
 The full film uses GoDraw's own fonts and palette. The interface is a measured reconstruction, not a screen capture. The preview above is silent. Music: "Rainbows" by Scott Buckley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the sound effects were synthesized for the film.
 
+### Exa: "Search for the agentic era"
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.1.0/Exa-AgenticEra.mp4">
+    <img src="assets/showcase/exa-agentic-era.webp" alt="Exa film: blue links peel off a results page and open into the text behind them, Exa searches one question by meaning, the results become JSON and an API call, and agents' threads converge into the Exa mark" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.1.0/Exa-AgenticEra.mp4"><strong>▶ Watch the full film with sound (MP4, 1080p60)</strong></a>
+</p>
+
+A 45-second voiceover film for **[Exa](https://exa.ai)**, made from a client-style script with a fixed length and fixed voiceover lines. Six agents worked in parallel. One gathered the brand and checked the API against Exa's docs. One chose and cut the score. One voiced the script. Three built the acts against fixed hand-off frames. The lead agent directed them, sent back fixes and ran the review.
+
+The film rests on one visual idea: **the blue link opens.**
+
+1. **Built for humans.** A results page scrolls while a pointer opens tab after tab.
+2. **Agents need what's behind the links.** The agent stops the scroll. The blue underlines peel off and open like seams onto the page text behind each link.
+3. **Meet Exa.** A seam opens into Exa's blue, and agents fire queries at machine speed.
+4. **One question, five consequences.** The results match by meaning, the top result opens into its content, sources fan out, the highlights become JSON, and it all lands under a real `exa.search` call.
+5. **Agents everywhere.** A coding agent and a deep-research agent connect to the web's sources. Their threads converge into one line, and the line opens into the Exa mark.
+
+This is an independent showcase, not an Exa production. It uses Exa's official logo, unaltered, and its palette. The type is Inter and Exa's Paper Mono. The interfaces are reconstructions with invented example content. The voice is a synthesized scratch read. The preview above is silent. Music: "Tears In Rain" by Scott Buckley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the sound effects were synthesized for the film.
+
 ## Inside the repository
 
 There are three skills in this repository.
