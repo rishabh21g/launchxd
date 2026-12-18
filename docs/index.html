@@ -102,13 +102,24 @@
     .btn svg { width: 16px; height: 16px; }
 
     /* Hero */
-    .hero { padding-top: 72px; padding-bottom: 40px; }
+    .hero { padding-top: 48px; padding-bottom: 40px; }
     .eyebrow {
       display: inline-flex; align-items: center; gap: 8px;
       font-size: 13px; font-weight: 500; color: var(--muted);
       border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px;
     }
     .eyebrow i { width: 8px; height: 8px; border-radius: 50%; background: var(--violet); }
+    .support { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+    .support a {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 600; text-decoration: none; color: var(--text);
+      border: 1px solid var(--border); background: var(--surface);
+      border-radius: 999px; padding: 5px 12px;
+    }
+    .support a:hover { border-color: var(--muted); }
+    .support svg { width: 14px; height: 14px; flex: none; }
+    .support .heart { color: #EA4AAA; }
+    .support .cup { color: #D9A520; }
     h1, h2, h3 { font-family: "Space Grotesk", sans-serif; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }
     h1 { font-size: clamp(40px, 7vw, 72px); margin: 20px 0 16px; font-weight: 700; }
     h1 em { font-style: normal; color: var(--flare); }
@@ -239,6 +250,10 @@
 
   <main>
     <div class="wrap hero">
+      <div class="support" aria-label="Support LaunchXd">
+        <a href="https://github.com/sponsors/rishabh21g"><svg class="heart" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 14.25s-5.75-3.4-5.75-7.6A3.15 3.15 0 0 1 8 4.4a3.15 3.15 0 0 1 5.75 2.25c0 4.2-5.75 7.6-5.75 7.6z"/></svg>Sponsor</a>
+        <a href="https://buymeachai.ezee.li/rishabh21g"><svg class="cup" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6h9v4a3.5 3.5 0 0 1-3.5 3.5H6A3.5 3.5 0 0 1 2.5 10z"/><path d="M11.5 7h1a1.75 1.75 0 0 1 0 3.5h-1.2"/><path d="M5.5 1.5v2M8 1.5v2"/></svg>Buy me a chai</a>
+      </div>
       <span class="eyebrow"><i></i>Skill pack for Claude Code and Codex</span>
       <h1>Motion design for <em>coding agents</em>.</h1>
       <p class="lede">Give your agent a brief. Get back a finished launch film and the code to change it: 1920 × 1080 at 60 fps, with music, sound design and editable source.</p>
