@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "launchxd",
-  "version": "0.2.0",
-  "description": "Make launch films, product updates, visual explainers and talking-head videos with a coding agent. Includes LaunchXd Studio for original motion design, music, sound effects and review, LaunchXd Talking Head for cutting and animating a person on camera, plus the LaunchXd Remotion kit for existing projects.",
+  "version": "0.3.0",
+  "description": "Make launch films, product updates, visual explainers and talking-head videos with a coding agent, or a film in the style of a YouTube, X, LinkedIn or Instagram post. Includes LaunchXd Studio for original motion design, music, sound effects and review, LaunchXd Talking Head for cutting and animating a person on camera, LaunchXd Inspire for carrying a reference's flow and look over to your story, plus the LaunchXd Remotion kit for existing projects.",
   "author": {
     "name": "rishabh",
     "url": "https://github.com/rishabh21g"
@@ -19,7 +19,8 @@
     "interface-animation",
     "sound-design",
     "music",
-    "talking-head"
+    "talking-head",
+    "style-reference"
   ],
   "extensions": {
     "com.openai": {

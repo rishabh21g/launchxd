@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Installs the LaunchXd skills from GitHub with the open skills CLI.
-//   npx launchxd                      all four skills, for the agents it detects
+//   npx launchxd                      all five skills, for the agents it detects
 //   npx launchxd -g                   the same, for every project on this machine
 //   npx launchxd --skill launchxd-studio
 // Any other arguments are passed straight to `skills add`.
@@ -16,7 +16,7 @@ if (args.includes("-h") || args.includes("--help")) {
 
 Installs LaunchXd (${REPO}) into your coding agents.
 
-  npx launchxd                          install all four skills
+  npx launchxd                          install all five skills
   npx launchxd -g                       install for every project on this machine
   npx launchxd --skill launchxd-studio  install one skill
 

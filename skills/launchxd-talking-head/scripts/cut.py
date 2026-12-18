@@ -66,17 +66,21 @@ def voiced(env):
     return on
 
 
-def refine(seg_s, seg_e, on, lead=0.25, tail=0.3):
-    """Start where the voice starts near the first word, end where it stops after the last."""
+def refine(seg_s, seg_e, on, lead=0.25, tail=0.3, lo=None, hi=None):
+    """Start where the voice starts near the first word, end where it stops after the last.
+
+    lo and hi are where the neighbouring words in the recording end and start. The search never
+    crosses them, so a word cut out by hand next to a kept one can't bleed back in.
+    """
     s = seg_s
-    t = seg_s - lead
+    t = seg_s - lead if lo is None else max(seg_s - lead, min(lo, seg_s))
     while t < seg_e:
         if on(t) and on(t + HOP):
             s = t
             break
         t += HOP
     e = seg_e
-    t = seg_e + tail
+    t = seg_e + tail if hi is None else min(seg_e + tail, max(hi, seg_e))
     while t > s:
         if on(t) and on(t - HOP):
             e = t + HOP
@@ -224,10 +228,15 @@ def plan(data, a, on):
 
     fps = data["fps"]
     pad_in, pad_out = a.pad
+    kept = set(keep)
     segs = []
     for run in runs:
-        s, e = refine(words[run[0]]["s"], words[run[-1]]["e"], on)
-        s, e = s - pad_in, e + pad_out
+        i0, i1 = run[0], run[-1]
+        lo = words[i0 - 1]["e"] if i0 > 0 and i0 - 1 not in kept else None
+        hi = words[i1 + 1]["s"] if i1 + 1 < len(words) and i1 + 1 not in kept else None
+        s, e = refine(words[i0]["s"], words[i1]["e"], on, lo=lo, hi=hi)
+        s = s - pad_in if lo is None else max(s - pad_in, min(lo, s))
+        e = e + pad_out if hi is None else min(e + pad_out, max(hi, e))
         segs.append([max(0.0, s), min(data["duration"] or e, e), run])
     # neighbours in the source must not overlap; split the difference
     for x, y in zip(segs, segs[1:]):

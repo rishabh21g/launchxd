@@ -26,6 +26,7 @@
   <a href="#set-up-rendering">Set up rendering</a> ·
   <a href="#write-a-brief">Write a brief</a> ·
   <a href="#talking-head-videos">Talking head</a> ·
+  <a href="#make-it-like-this-post">Inspire</a> ·
   <a href="#repository-layout">Layout</a> ·
   <a href="#support-the-project">Support</a>
 </p>
@@ -34,7 +35,7 @@
 
 ## What is LaunchXd?
 
-LaunchXd is a skill pack that teaches coding agents like Claude Code and Codex to *think like a motion designer*. You use it for launch films, feature demos, product updates, visual explainers and talking-head videos.
+LaunchXd is a skill pack that teaches coding agents like Claude Code and Codex to *think like a motion designer*. You use it for launch films, feature demos, product updates, visual explainers and talking-head videos, or to make a film in the style of a post you admire.
 
 It gives the agent three things.
 
@@ -122,13 +123,37 @@ The film rests on one visual idea: **the pointer does the work.**
 
 This is an unofficial concept, not an OpenAI production, and it is not affiliated with or endorsed by OpenAI. It uses OpenAI's published Skydive images, unaltered: the Dock screenshot, the ChatGPT sidebar and the app icon. OpenAI hasn't published the Skydive overlay, so the input pill, the annotation, the desktop and all example content are reconstructions. The type is Inter Display, standing in for OpenAI Sans. The preview above is silent. Music: "Future Bass - Stellar Echo" by AurosonMusic ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the sound effects were synthesized for the film.
 
+### Tryzen: "Find & write" (made with Inspire)
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.3.0/Tryzen-FindAndWrite.mp4">
+    <img src="assets/showcase/tryzen-find-and-write.webp" alt="Tryzen feature film: Find and write lands on Tryzen's gradient, a typed search finds Heads of Growth in a lead database, a red scan line picks the people that fit, AI reads a lead's post and writes her a personal note, a word wheel rolls through Leads, Notes, Follow-ups, Senders and Replies, and an AI copy toggle flips on before Coming soon" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.3.0/Tryzen-FindAndWrite.mp4"><strong>▶ Watch the full film with sound (MP4, 1080p60)</strong></a>
+</p>
+
+A 40-second feature film for **[Tryzen](https://tryzen.co)** that announces two upcoming features: a built-in Lead database and AI copywriting. It was made with `launchxd-inspire` from one link, [a launch post by Treg](https://x.com/treg_ai/status/2118660249150427243). The skill measured the post's style: a white ground, an opening flurry of 9 cuts, then a 37-second UI tour, a pastel marker under the key word, and a vertical word wheel beside a live UI card. The film keeps that grammar and fills it with Tryzen's own type, red and gradient. Six agents built it in parallel: five built sections of the film against one shared contract and beat map, and one built the score and the sound. `match.py` then checked it against the post and found no frame that's a near-copy.
+
+1. **Find & write.** The promise lands on Tryzen's gradient, over a field of outreach icons.
+2. **One search to find the right people.** Word cards cut on the beat over a wall of profiles, then the search types itself into a prompt and the filters pop in around it.
+3. **Tryzen finds the people that *fit*.** A red scan line runs through the Lead database, ticks the leads that fit, and 120 of them fly into a campaign.
+4. **Tryzen reads every *profile*.** A line runs from "cut CAC by 31%" in a lead's post to the same phrase in the note the AI writes for her. Then comes the same for every lead: "Every note *personal*."
+5. **One campaign →** the wheel rolls through Leads, Notes, Follow-ups, Senders and Replies, and each card does its job on screen.
+6. "Turn on **AI copy** for every sequence." The toggle flips on the beat, and the film ends on "*Coming soon*" with a `→ tryzen.co` bar.
+
+The type is Tryzen's own: Plus Jakarta Sans for the headlines and UI, Fraunces italic in Tryzen red for the accent word, and Geist Mono. The interfaces are reconstructions. Every person, company and message in the film is invented, and the portraits are Notionists illustrations by Zoish (CC0), so no real person is shown. The preview above is silent. Music: "Let's Make a Memory" by Nihilore ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), conformed from 128 to 120 BPM, and the sound effects were synthesized for the film.
+
 ## Inside the repository
 
-There are four skills in this repository.
+There are five skills in this repository.
 
 - **[`launchxd-studio`](skills/launchxd-studio/SKILL.md)** is for new films. It works with any renderer: Python and Skia, WebGL, native editors and others.
 - **[`launchxd`](skills/launchxd/SKILL.md)** is the Remotion kit. Use it for existing LaunchXd projects and React or Remotion video requests.
 - **[`launchxd-talking-head`](skills/launchxd-talking-head/SKILL.md)** makes talking-head videos: a founder announcement, a launch or an explainer told to camera. It starts from raw footage, a finished video or nothing at all (a script, a teleprompter and a shot list). It cuts the recording tight, times captions and cards to the words, and builds animated cutaways, punch-ins and the mix.
+- **[`launchxd-inspire`](skills/launchxd-inspire/SKILL.md)** takes a post from YouTube, X, LinkedIn or Instagram as inspiration. It downloads the post and measures its pace, colours, layout and sound. It writes a style bible and theme files, then builds your film with the same flow and look, and checks the result against the reference so nothing is copied.
 - **[`launchxd-assets`](skills/launchxd-assets/SKILL.md)** downloads the fonts, icons, brand marks, photos, sound effects, music, textures and HDRIs a film needs from open collections. It keeps a licence record and writes the credits. It uses only the Python standard library.
 
 ## How it works
@@ -177,13 +202,14 @@ LaunchXd doesn't run on its own. It's a set of instructions and tools that your 
 | 🔍 **Review** | OpenCV · FFmpeg / ffprobe | pace checks, export checks, side-by-side study |
 | ⚛️ **Remotion kit** | Remotion 4 · React 19 · TypeScript · Three.js | React-based films and motion library |
 | 🗣️ **Talking head** | whisper.cpp · FFmpeg · skia-python | word-timed transcripts, tight cuts, captions, cards and cutaways |
+| 🔗 **Inspire** | yt-dlp · FFmpeg · NumPy | downloads a linked post, measures its pace, palette, layout and sound, and checks a film against it |
 | 📦 **Assets** | Python standard library | open-licence downloads with a licence record |
 | 🤖 **Agents** | Claude Code · Codex CLI · `npx skills` | plugin and skill installs |
 | ✅ **CI** | GitHub Actions | evals, type checks, manifests, no-media-in-git |
 
 ## Quick start
 
-One command installs all four skills into Claude Code, Codex, Cursor and every other agent it detects:
+One command installs all five skills into Claude Code, Codex, Cursor and every other agent it detects:
 
 ```sh
 npx launchxd
@@ -211,6 +237,12 @@ For videos of a person talking to camera, add the talking-head skill:
 
 ```sh
 npx skills add rishabh21g/launchxd --skill launchxd-talking-head
+```
+
+To make films in the style of a post you link to, add the inspire skill:
+
+```sh
+npx skills add rishabh21g/launchxd --skill launchxd-inspire
 ```
 
 ### Claude Code plugin
@@ -287,6 +319,8 @@ Talk to your agent the way you would talk to a motion designer.
 
 > Use $launchxd-talking-head to turn footage/take.mp4 into a 45-second announcement of our seed round. Stay on my face for the personal lines and cut away for the numbers and the product.
 
+> Use $launchxd-inspire to make a launch film for our CLI in the style of https://x.com/… Keep its pacing, its colours and the way the words land on the beat.
+
 **Tips**
 
 - **Duration and format:** state them if you need something other than 1920 × 1080, 60 fps and a running time the agent picks.
@@ -340,6 +374,25 @@ python skills/launchxd-talking-head/scripts/compose.py edit.json --out out/film.
 
 Never make a real person's likeness say anything without their consent. Label synthetic voices and reconstructed screens.
 
+## Make it like this post
+
+`launchxd-inspire` starts from a link. Share a post from YouTube, X, LinkedIn or Instagram and say "make ours like this". The agent carries over the **grammar** of the post (its format, flow, pace, palette, type, layout, motion and the shape of its sound) and fills it with **your** product, words, footage, music and mark. The new film looks like part of the same series, and it never repeats a frame, a sound or a line.
+
+1. **Get the post.** `grab.py` downloads the movie or carousel, the caption and the subtitles with yt-dlp, and falls back to the page's own share tags. It saves them in `refs/`, which git ignores. Posts behind a login work with `--cookies chrome`. See [platforms.md](skills/launchxd-inspire/references/platforms.md) for each platform's limits, shapes and safe zones.
+2. **Measure the style.** `dna.py` finds every cut and measures the pace (median shot, first change, longest hold). It works out the palette with roles (ground, ink, accent), the look, where the detail sits, how much space is left empty, and the loudness, tempo and how often cuts land on a beat. It writes `DNA.md`, a contact sheet, the opening frames, a palette card and a colour script.
+3. **Write the style bible.** `style.py init` drafts `STYLE.md` and `style.json` from the measurements. The agent then reads by eye what numbers can't show: the type and an open look-alike, the easing, every transition, the signature device and the beat map. See [reading.md](skills/launchxd-inspire/references/reading.md).
+4. **Translate and build.** The reference's beats map onto your story. `style.py export` writes `theme.css`, `theme.ts` and a talking-head theme, and the film is built with Studio, the Remotion kit or Talking Head. See [translate.md](skills/launchxd-inspire/references/translate.md).
+5. **Check it against the reference.** `match.py` compares the format, each palette role, the look, the pace and its shape, the layout and the sound, row by row. It also fails the film if any frame is a near-copy of the reference.
+
+```sh
+python skills/launchxd-inspire/scripts/grab.py https://x.com/someone/status/1234567890
+python skills/launchxd-inspire/scripts/dna.py refs/x-1234567890 --out study/x-1234567890
+python skills/launchxd-inspire/scripts/style.py init study/x-1234567890/dna.json
+python skills/launchxd-inspire/scripts/match.py study/x-1234567890/dna.json out/film.mp4 --out work/match
+```
+
+It needs Python 3.10+, NumPy and FFmpeg. `grab.py` uses yt-dlp, from PATH or through `uvx`. It never gets around a paywall, a private account or DRM.
+
 ## Repository layout
 
 ```text
@@ -348,10 +401,11 @@ launchxd/
 │   ├── launchxd-studio/      # the Studio skill: SKILL.md, references/, scripts/
 │   ├── launchxd/             # the Remotion kit skill: SKILL.md, references/, kit/
 │   ├── launchxd-talking-head/ # talking-head films: SKILL.md, references/, scripts/, assets/prompter.html
+│   ├── launchxd-inspire/     # films in the style of a linked post: grab, dna, style and match scripts
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
 ├── cli/                      # the `npx launchxd` installer published to npm
 ├── docs/                     # GitHub Pages site (rishabh21g.github.io/launchxd)
-├── evals/                    # tests for Studio, talking head, the asset downloader and the plugins
+├── evals/                    # tests for Studio, talking head, inspire, the asset downloader and the plugins
 ├── assets/brand/             # LaunchXd mark, lockups and avatar
 ├── .claude-plugin/           # Claude Code plugin + marketplace manifests
 ├── .agents/plugins/          # Codex marketplace manifest

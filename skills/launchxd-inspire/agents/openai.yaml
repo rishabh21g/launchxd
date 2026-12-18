@@ -1,0 +1,4 @@
+interface:
+  display_name: "LaunchXd Inspire"
+  short_description: "Make a film in the style of a YouTube, X, LinkedIn or Instagram post"
+  default_prompt: "Use $launchxd-inspire to make a launch film for our app in the style of this post: <link>. Keep its pacing, colours and type."

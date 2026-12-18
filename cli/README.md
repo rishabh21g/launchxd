@@ -8,7 +8,7 @@ npx launchxd
 
 | Command | What it does |
 | --- | --- |
-| `npx launchxd` | Installs all four skills into the current project |
+| `npx launchxd` | Installs all five skills into the current project |
 | `npx launchxd -g` | Installs them for every project on this machine |
 | `npx launchxd --skill launchxd-studio` | Installs one skill |
 
