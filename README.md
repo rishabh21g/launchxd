@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="#showcase">Showcase</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#set-up-rendering">Set up rendering</a> ·
   <a href="#write-a-brief">Write a brief</a> ·
@@ -40,6 +41,36 @@ It gives the agent three things.
 | **Review** | Pace checks, a timed script rehearsal, side-by-side comparison and export checks, so the agent can review its own cut before you see it. |
 
 The default output is 1920 × 1080 at 60 fps, with music, sound design and editable source.
+
+## Showcase
+
+### GoDraw: "One sentence"
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.1.0/GoDraw-OneSentence.mp4">
+    <img src="assets/showcase/godraw-one-sentence.webp" alt="GoDraw launch film: a typed sentence turns into a hand-drawn diagram, a schema becomes SQL, teammates talk it through on the board, and a yellow marker becomes the godraw underline" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.1.0/GoDraw-OneSentence.mp4"><strong>▶ Watch the full film with sound (MP4, 1080p60)</strong></a>
+</p>
+
+An 18-second launch film for **[GoDraw](https://plus.godraw.online)**. A coding agent made it from one brief with LaunchXd Studio, handling the script, motion design, sound design, mix and review.
+
+> *Use $launchxd-studio to make a launch film for plus.godraw.online.*
+
+The film rests on one visual idea: **the sentence becomes the drawing.**
+
+1. **Type a sentence.** The nouns in the prompt lift out and land as hand-drawn boxes, and the arrows bind between them.
+2. **Draw a schema.** The Database box opens into a table, and handwritten columns snap to clean type.
+3. **Leave with the SQL.** The table folds into `CREATE TABLE`, and the types ripple through PostgreSQL, MySQL and SQLite.
+4. **Talk it through on the board.** Teammates' cursors arrive, a voice pill shows who is speaking, and they add a sticky note and a +1.
+5. A yellow marker sweeps the board and collapses into the underline beneath the **godraw** wordmark.
+
+The full film uses GoDraw's own fonts and palette. The interface is a measured reconstruction, not a screen capture. The preview above is silent. Music: "Rainbows" by Scott Buckley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the sound effects were synthesized for the film.
+
+## Inside the repository
 
 There are two skills in this repository.
 
