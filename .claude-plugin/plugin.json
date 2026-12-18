@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "launchxd",
   "displayName": "LaunchXd",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "icon": "./assets/brand/mark-512.png",
   "description": "Make launch films, product updates and visual explainers with a coding agent. Includes LaunchXd Studio for original motion design, music, sound effects and review, plus the LaunchXd Remotion kit for existing projects.",
   "author": {

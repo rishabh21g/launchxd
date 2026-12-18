@@ -97,6 +97,30 @@ The film rests on one visual idea: **the blue link opens.**
 
 This is an independent showcase, not an Exa production. It uses Exa's official logo, unaltered, and its palette. The type is Inter and Exa's Paper Mono. The interfaces are reconstructions with invented example content. The voice is a synthesized scratch read. The preview above is silent. Music: "Tears In Rain" by Scott Buckley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the sound effects were synthesized for the film.
 
+### OpenAI Skydive: "Words into actions" (unofficial concept)
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.2.0/OpenAI-Skydive-Concept.mp4">
+    <img src="assets/showcase/openai-skydive.webp" alt="Skydive concept film: a pointer clicks, types and navigates kinetic words, the Skydive icon lifts out of the macOS Dock, a request starts a task in a desktop app before it finishes typing, and a 17x faster response time on the Default tier lands before the Skydive end card" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/v0.2.0/OpenAI-Skydive-Concept.mp4"><strong>▶ Watch the full film with sound (MP4, 1080p30)</strong></a>
+</p>
+
+A 24-second, high-energy launch film made from a motion-design brief for [OpenAI Skydive](https://openai.com/index/meet-skydive/). The brief fixed the length, the beat map, the palette and one accuracy rule: 17× describes Default-tier **response time**, not overall task speed. Four agents built in parallel against a shared treatment and beat grid. One built the hook and reveal, one the product demonstration, and one the stat and the end card. The fourth cut the score on its drops and designed the sound. The lead agent wrote the contract, sent back pace fixes and ran the review.
+
+The film rests on one visual idea: **the pointer does the work.**
+
+1. **Click. Type. Navigate.** A pointer acts on each word on the beat. The final line, "Just say it.", collapses into a white flash.
+2. **On the drop, the real Dock.** The Skydive icon lifts out of OpenAI's own screenshot and sets beside the name.
+3. **It starts while you're still asking.** "Open Skydive" is clicked in the real ChatGPT sidebar. The pointer leaves before the request finishes typing, highlights an itinerary, switches apps and builds a checklist with an on-screen annotation.
+4. **17× faster response time, Default tier.** The live screen stream beats the screenshot-by-screenshot loop, and a 17:1 response race makes the number felt.
+5. On the final hit, the icon lands on white: "Turn words into actions."
+
+This is an unofficial concept, not an OpenAI production, and it is not affiliated with or endorsed by OpenAI. It uses OpenAI's published Skydive images, unaltered: the Dock screenshot, the ChatGPT sidebar and the app icon. OpenAI hasn't published the Skydive overlay, so the input pill, the annotation, the desktop and all example content are reconstructions. The type is Inter Display, standing in for OpenAI Sans. The preview above is silent. Music: "Future Bass - Stellar Echo" by AurosonMusic ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and the sound effects were synthesized for the film.
+
 ## Inside the repository
 
 There are three skills in this repository.
