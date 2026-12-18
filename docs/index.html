@@ -150,6 +150,15 @@
     }
     .film .play svg { width: 14px; height: 14px; }
     .film-caption { margin: 14px 0 0; color: var(--muted); font-size: 15px; }
+    .posts-head { margin-top: 48px; }
+    .posts { align-items: start; }
+    .post { min-width: 0; }
+    .post .twitter-tweet { margin: 0 auto !important; }
+    .post blockquote.twitter-tweet {
+      border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+      padding: 18px 20px; color: var(--muted); font-size: 15px;
+    }
+    .post blockquote.twitter-tweet a { color: var(--violet); }
 
     /* Embed */
     .board {
@@ -257,6 +266,25 @@
           </a>
         </div>
         <p class="film-caption">One visual idea carries the whole film: <strong>the sentence becomes the drawing.</strong></p>
+
+        <div class="section-head posts-head">
+          <h2>More films, as posted</h2>
+          <p>A 20-second ramp-up film for Context.dev that runs through all 52 of its endpoints, made by four agents in parallel, and an unofficial 24-second concept film for OpenAI Skydive. Both were made with LaunchXd.</p>
+        </div>
+        <div class="grid two posts">
+          <div class="post">
+            <blockquote class="twitter-tweet" data-dnt="true" data-conversation="none">
+              <p lang="en" dir="ltr">Built with LaunchXd - npx launchxd <a href="https://x.com/mynameisyahia">@mynameisyahia</a> <a href="https://x.com/getcontextdev">@getcontextdev</a> hope you like it</p>
+              &mdash; Rishabh (@rishabh21g) <a href="https://x.com/rishabh21g/status/2133878245045236195">December 18, 2026</a>
+            </blockquote>
+          </div>
+          <div class="post">
+            <blockquote class="twitter-tweet" data-dnt="true" data-conversation="none">
+              <p lang="en" dir="ltr"><a href="https://rishabh21g.github.io/launchxd/">rishabh21g.github.io/launchxd</a> Thank me later</p>
+              &mdash; Rishabh (@rishabh21g) <a href="https://x.com/rishabh21g/status/2133861315508621563">December 18, 2026</a>
+            </blockquote>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -392,6 +420,19 @@ codex plugin add launchxd@launchxd</code></pre>
         });
       });
     });
+    // X posts in the showcase: match the page's theme, then load the embed script.
+    (function () {
+      var forced = document.documentElement.getAttribute('data-theme');
+      var dark = forced ? forced === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.querySelectorAll('blockquote.twitter-tweet').forEach(function (q) {
+        q.setAttribute('data-theme', dark ? 'dark' : 'light');
+      });
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://platform.twitter.com/widgets.js';
+      s.charset = 'utf-8';
+      document.body.appendChild(s);
+    })();
   </script>
 </body>
 </html>
