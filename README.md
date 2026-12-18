@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="#showcase">Showcase</a> ·
+  <a href="#how-it-works">How it works</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#set-up-rendering">Set up rendering</a> ·
   <a href="#write-a-brief">Write a brief</a> ·
@@ -72,10 +73,86 @@ The full film uses GoDraw's own fonts and palette. The interface is a measured r
 
 ## Inside the repository
 
-There are two skills in this repository.
+There are three skills in this repository.
 
 - **[`launchxd-studio`](skills/launchxd-studio/SKILL.md)** is for new films. It works with any renderer: Python and Skia, WebGL, native editors and others.
 - **[`launchxd`](skills/launchxd/SKILL.md)** is the Remotion kit. Use it for existing LaunchXd projects and React or Remotion video requests.
+- **[`launchxd-assets`](skills/launchxd-assets/SKILL.md)** downloads the fonts, icons, brand marks, photos, sound effects, music, textures and HDRIs a film needs from open collections. It keeps a licence record and writes the credits. It uses only the Python standard library.
+
+## How it works
+
+LaunchXd doesn't run on its own. It's a set of instructions and tools that your coding agent reads and then follows.
+
+```text
+                 ┌──────────────────────────┐
+                 │  YOU: write a brief      │
+                 │ "make a 20s launch film  │
+                 │  for my product"         │
+                 └────────────┬─────────────┘
+                              ▼
+                 ┌──────────────────────────┐
+                 │  AGENT loads the skill   │
+                 │  (SKILL.md)              │
+                 └────────────┬─────────────┘
+                              ▼
+                 ┌──────────────────────────┐
+                 │  Which skill?            │
+                 └──────┬────────────┬──────┘
+                 new    │            │  React / existing
+                 film   ▼            ▼  LaunchXd project
+        ┌──────────────────┐  ┌──────────────────┐
+        │ launchxd-studio  │  │ launchxd         │
+        │ (Python + Skia)  │  │ (Remotion kit)   │
+        └────────┬─────────┘  └────────┬─────────┘
+                 └──────────┬──────────┘
+                            ▼
+  ┌──────────────────────────────────────────────────┐
+  │ 1. PLAN (references/*.md = the rules of the craft)│
+  │    • write one clear sentence                    │
+  │    • first 2 seconds must show something         │
+  │    • pick one visual rule                        │
+  │    • must make sense on mute                     │
+  └──────────────────────┬───────────────────────────┘
+                         ▼
+  ┌──────────────────────────────────────────────────┐
+  │ 2. GATHER (launchxd-assets, only if needed)      │
+  │    • fonts, icons, logos, photos, sounds         │
+  │    • open licences only  →  CREDITS.md           │
+  └──────────────────────┬───────────────────────────┘
+                         ▼
+  ┌──────────────────────────────────────────────────┐
+  │ 3. SCORE (sound.py, rhythm.py, listen.py)        │
+  │    • pick music  →  find the beats               │
+  │    • line the cuts and sound effects up to them  │
+  └──────────────────────┬───────────────────────────┘
+                         ▼
+  ┌──────────────────────────────────────────────────┐
+  │ 4. BUILD (motion.py, fx.py, kinetic.py,          │
+  │           lettering.py, stage.py)                │
+  │    • animate the text, effects and transitions   │
+  │    • render frames → FFmpeg → .mp4               │
+  └──────────────────────┬───────────────────────────┘
+                         ▼
+  ┌──────────────────────────────────────────────────┐
+  │ 5. SELF-REVIEW (tempo.py, review.py, study.py)   │
+  │    • any slow or boring seconds?                 │
+  │    • loudness, color, frame count OK?            │
+  └──────────┬───────────────────────────┬───────────┘
+        bad  │                           │ good
+             ▼                           ▼
+     ┌───────────────┐        ┌──────────────────────┐
+     │ go back to    │        │ 6. DELIVER           │
+     │ step 4 and    │        │  • MyProduct.mp4     │
+     │ fix it        │        │  • editable source   │
+     └───────────────┘        │  • script + credits  │
+                              └──────────────────────┘
+```
+
+- **`SKILL.md` and `references/`** tell the agent what makes a good film.
+- **`scripts/*.py`** (or the Remotion `kit/`) give it the tools to build one.
+- **`launchxd-assets`** fetches any real files the film needs, under licences that let you publish it.
+- **`tempo.py` and `review.py`** let the agent check its own cut before you see it.
+- **Your agent** does the work. LaunchXd teaches it how.
 
 ## Quick start
 
@@ -88,6 +165,12 @@ npx skills add rishabh21g/launchxd --skill launchxd-studio
 ```
 
 Or copy [`skills/launchxd-studio`](skills/launchxd-studio) into your agent's skills directory. Keep the folder name and its contents intact.
+
+To let the agent download open-licence fonts, icons, logos, photos and sound as well, add the assets skill:
+
+```sh
+npx skills add rishabh21g/launchxd --skill launchxd-assets
+```
 
 ### Claude Code plugin
 
@@ -105,7 +188,7 @@ codex plugin marketplace add rishabh21g/launchxd
 codex plugin add launchxd@launchxd
 ```
 
-Both plugins include Studio and the Remotion kit. For new films, ask your agent to use **LaunchXd Studio**.
+Both plugins include Studio, the Remotion kit and the assets skill. For new films, ask your agent to use **LaunchXd Studio**.
 
 ## Set up rendering
 
@@ -201,11 +284,12 @@ python examples/jump/ink.py --output out/Jump.mp4  # five seconds at 60 fps
 launchxd/
 ├── skills/
 │   ├── launchxd-studio/      # the Studio skill: SKILL.md, references/, scripts/
-│   └── launchxd/             # the Remotion kit skill: SKILL.md, references/, kit/
+│   ├── launchxd/             # the Remotion kit skill: SKILL.md, references/, kit/
+│   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
 ├── examples/
 │   ├── jump/                 # editable kinetic-type example
 │   └── loop/                 # seamless loop example
-├── evals/                    # tests for Studio, delivery and the examples
+├── evals/                    # tests for Studio, assets, delivery and the examples
 ├── assets/brand/             # LaunchXd mark, lockups and avatar
 ├── .claude-plugin/           # Claude Code plugin + marketplace manifests
 ├── .agents/plugins/          # Codex marketplace manifest
@@ -224,7 +308,7 @@ python3 -m venv .venv && source .venv/bin/activate
 python -m pip install numpy scipy skia-python uharfbuzz opencv-python-headless
 
 python evals/studio.py                       # test an isolated copy of Studio
-python -m unittest discover -s evals         # test the editable examples
+python -m unittest discover -s evals         # test the examples and the asset downloader (offline)
 (cd skills/launchxd/kit && npm ci && npx tsc --noEmit)   # Remotion kit
 ```
 

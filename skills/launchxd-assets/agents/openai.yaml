@@ -1,0 +1,4 @@
+interface:
+  display_name: "LaunchXd Assets"
+  short_description: "Download open-licence fonts, icons, logos, photos, sound and textures with credits"
+  default_prompt: "Use $launchxd-assets to get the fonts, icons, logos and sound effects this film needs, and write the credits."
