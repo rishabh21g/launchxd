@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "music": {
+    "be-happy": {
+      "audio": {
+        "codec_name": "mp3",
+        "sample_rate": "44100",
+        "channels": 2
+      },
+      "duration": 96.540998,
+      "sha256": "cbeb8b43db0bdbbba332bb362cb0b1454bddc77e75928a010c94f404b4d04b72",
+      "file": "../assets/music/be-happy-942.mp3",
+      "credit": "\"Be Happy\" by Michael Ramir C. (Mixkit)",
+      "terms": "Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree (no attribution required)",
+      "tags": "synthpop positive four-on-the-floor breakdown drop final-note",
+      "source": "https://mixkit.co/free-stock-music/synthpop/",
+      "bpm": 120.008,
+      "zero_s": 0.0025
+    }
+  },
+  "fx": {}
+}

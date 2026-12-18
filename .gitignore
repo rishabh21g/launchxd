@@ -29,6 +29,12 @@ _drafts/
 /films/contextdev/brand/ref/
 /films/contextdev/audio/fx/
 /films/contextdev/assets/music/
+# The Jellykit film's source is committed the same way.
+!/films/jellykit/
+/films/jellykit/out/
+/films/jellykit/work/
+/films/jellykit/audio/fx/
+/films/jellykit/assets/music/
 .venv/
 venv/
 *.mp3

@@ -1,0 +1,21 @@
+{
+  "about": "Asset provenance for the Jellykit film. Music entry recorded by hand by the score agent (fetch.py has no key for the Mixkit licence). Keep it with the film project.",
+  "assets": [
+    {
+      "path": "assets/music/be-happy-942.mp3",
+      "kind": "music",
+      "title": "Be Happy",
+      "author": "Michael Ramir C.",
+      "licence": "Mixkit Stock Music Free License",
+      "licence_url": "https://mixkit.co/license/#musicFree",
+      "licence_text_url": "https://mixkit.co/license/modal/musicFree/",
+      "page": "https://mixkit.co/free-stock-music/synthpop/",
+      "url": "https://assets.mixkit.co/music/942/942.mp3",
+      "sha256": "cbeb8b43db0bdbbba332bb362cb0b1454bddc77e75928a010c94f404b4d04b72",
+      "bytes": 3091270,
+      "fetched": "2026-12-18",
+      "credit": "Music: \"Be Happy\" by Michael Ramir C. (Mixkit), edited.",
+      "note": "Mixkit JSON-LD for the track: genre Synthpop, copyrightNotice 'Mixkit Stock Music Free License', license https://mixkit.co/license/#musicFree, datePublished 2020-01-28. Terms as read on 2026-12-18 from the licence modal: free for commercial and non-commercial projects; may download, copy, modify, distribute and publicly perform on any web or social platform, including internet video on demand and advertisements; not allowed in CDs/DVDs, video games, TV or radio broadcast; not allowed to remix into a music-only track, claim as your own, or register on any rights-management service (Content ID). No attribution required (credit above is voluntary). Edited to picture as described in audio/MUSIC.md. Recheck the terms for any broadcast or game destination."
+    }
+  ]
+}
