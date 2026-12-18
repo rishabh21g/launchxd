@@ -180,9 +180,17 @@ LaunchXd doesn't run on its own. It's a set of instructions and tools that your 
 
 ## Quick start
 
-Pick **one** install method.
+One command installs all three skills into Claude Code, Codex, Cursor and every other agent it detects:
 
-### Standalone skill (any agent that supports skills)
+```sh
+npx skills add rishabh21g/launchxd --all
+```
+
+Add `-g` to install them for every project on your machine instead of only the current one. Node.js 18+ is the only requirement.
+
+Or pick **one** of the methods below.
+
+### Single skill (any agent that supports skills)
 
 ```sh
 npx skills add rishabh21g/launchxd --skill launchxd-studio
