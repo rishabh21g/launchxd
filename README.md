@@ -183,10 +183,10 @@ LaunchXd doesn't run on its own. It's a set of instructions and tools that your 
 One command installs all three skills into Claude Code, Codex, Cursor and every other agent it detects:
 
 ```sh
-npx skills add rishabh21g/launchxd --all
+npx launchxd
 ```
 
-Add `-g` to install them for every project on your machine instead of only the current one. Node.js 18+ is the only requirement.
+Add `-g` to install them for every project on your machine instead of only the current one. Node.js 18+ is the only requirement. The [`launchxd`](https://www.npmjs.com/package/launchxd) package runs `npx skills add rishabh21g/launchxd --all` for you, so you can also run that directly.
 
 Or pick **one** of the methods below.
 
@@ -306,6 +306,7 @@ launchxd/
 │   ├── launchxd-studio/      # the Studio skill: SKILL.md, references/, scripts/
 │   ├── launchxd/             # the Remotion kit skill: SKILL.md, references/, kit/
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
+├── cli/                      # the `npx launchxd` installer published to npm
 ├── docs/                     # GitHub Pages site (rishabh21g.github.io/launchxd)
 ├── evals/                    # tests for Studio, the asset downloader and the plugins
 ├── assets/brand/             # LaunchXd mark, lockups and avatar

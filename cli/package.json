@@ -1,0 +1,34 @@
+{
+  "name": "launchxd",
+  "version": "0.2.0",
+  "description": "Install LaunchXd, motion design for coding agents, into Claude Code, Codex, Cursor and other agents with one command.",
+  "bin": {
+    "launchxd": "bin/launchxd.js"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "launchxd",
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "motion-design",
+    "launch-video",
+    "remotion"
+  ],
+  "homepage": "https://rishabh21g.github.io/launchxd/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rishabh21g/launchxd.git",
+    "directory": "cli"
+  },
+  "bugs": "https://github.com/rishabh21g/launchxd/issues",
+  "author": "rishabh21g (https://github.com/rishabh21g)",
+  "license": "MIT"
+}
