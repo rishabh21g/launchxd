@@ -49,6 +49,20 @@ The default output is 1920 × 1080 at 60 fps, with music, sound design and edita
 
 ## Showcase
 
+### LaunchXd: "Brief in. Film out." (made with LaunchXd)
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/site-media/LaunchXd-Trailer-1080p60.mp4">
+    <img src="assets/showcase/launchxd-trailer.webp" alt="LaunchXd trailer: Film out, with the Viewfinder mark between the words on a flare-orange ground" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/site-media/LaunchXd-Trailer-1080p60.mp4"><strong>▶ Watch the trailer with sound (MP4, 1080p60)</strong></a>
+</p>
+
+LaunchXd's own 12-second trailer, made by LaunchXd. A coding agent ran `launchxd-inspire` on [a post by Kabir Nagral](https://x.com/kabirnagral/status/2134955844903358839), kept its grammar (the mark locked at the centre while the ground cuts on the beat) and built the film with Studio from LaunchXd's own material: frames from the films below, `npx launchxd` typing itself out, and the new Viewfinder mark. `match.py` found no frame that's a near-copy of the post. Music: "Dance Robot ACTIVATE" by Loyalty Freak Music (CC0).
+
 ### GoDraw: "One sentence"
 
 <p align="center">
@@ -145,6 +159,18 @@ A 40-second feature film for **[Tryzen](https://tryzen.co)** that announces two 
 6. "Turn on **AI copy** for every sequence." The toggle flips on the beat, and the film ends on "*Coming soon*" with a `→ tryzen.co` bar.
 
 The type is Tryzen's own: Plus Jakarta Sans for the headlines and UI, Fraunces italic in Tryzen red for the accent word, and Geist Mono. The interfaces are reconstructions. Every person, company and message in the film is invented, and the portraits are Notionists illustrations by Zoish (CC0), so no real person is shown. The preview above is silent. Music: "Let's Make a Memory" by Nihilore ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), conformed from 128 to 120 BPM, and the sound effects were synthesized for the film.
+
+### More films, as posted on X
+
+Each of these came from a short brief or one reference link. They all play on the [website](https://rishabh21g.github.io/launchxd/#showcase).
+
+| Film | Length | Made with | Post |
+| --- | --- | --- | --- |
+| **Jellykit** launch trailer, where every file and tool is a piece of jelly | 30 s | Studio, five agents in parallel | [Watch on X](https://x.com/rishabh21g/status/2133903329713627438) |
+| **Context.dev** ramp-up film through all 52 of its endpoints | 20 s | Studio | [Watch on X](https://x.com/rishabh21g/status/2133878245045236195) |
+| **o11** launch film: one wallet, every tool | 33 s | Studio, six agents in parallel | [Watch on X](https://x.com/rishabh21g/status/2134905225932927101) |
+| **Monid** sizzle, cut on every half beat | 8 s | Inspire, one-line prompt | [Watch on X](https://x.com/rishabh21g/status/2135055950465863981) |
+| **Valley** sizzle, the same grammar in Valley's look | 8 s | Inspire, one-line prompt | [Watch on X](https://x.com/rishabh21g/status/2135059772739359199) |
 
 ## Inside the repository
 
