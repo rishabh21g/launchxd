@@ -310,7 +310,7 @@
 
     /* Showcase */
     .films { display: grid; grid-template-columns: 1fr; gap: 16px; }
-    @media (min-width: 720px) { .films { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 720px) { .films { grid-template-columns: repeat(2, 1fr); } .films .tile:first-child:nth-last-child(odd) { grid-column: 1 / -1; } }
     .tile { position: relative; display: block; text-decoration: none; color: var(--on-dark); border-radius: 4px; }
     .tile .brk { opacity: 0; transition: opacity .2s ease; color: var(--text); inset: -7px; }
     .tile-media {
@@ -819,6 +819,7 @@ codex plugin add launchxd@launchxd</code></pre>
 
       // Showcase films. Order: X posts first. Video files live on the site-media release.
       var FILMS = [
+        { slug: 'claude56',   label: 'Claude 5.6 (fan-made)',    length: '30 s', link: 'https://x.com/rishabh21g/status/2135252750921580709' },
         { slug: 'jellykit',   label: 'Jellykit',                 length: '30 s', link: 'https://x.com/rishabh21g/status/2133903329713627438' },
         { slug: 'contextdev', label: 'Context.dev',              length: '20 s', link: 'https://x.com/rishabh21g/status/2133878245045236195' },
         { slug: 'o11',        label: 'o11',                      length: '33 s', link: 'https://x.com/rishabh21g/status/2134905225932927101' },
