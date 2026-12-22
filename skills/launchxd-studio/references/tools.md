@@ -631,6 +631,34 @@ For example, one edit lets the noun move before the illustration arrives. A late
 - The audio reading is the peak for each interval, including times when the image holds. Looping is a listening aid. A browser can skip pictures, and the track can lag behind the screen. Use [the review workflow](tools.md#review-a-delivered-file) for sound measurements and full-size details.
 - Limit the comparison to one movement. The utility accepts up to six seconds and can ask for a smaller window to limit memory. It needs FFmpeg, ffprobe and NumPy. Optical tracking is optional for general study and unused here.
 
+## Change the cursor with its target
+
+A real cursor tells the viewer what is about to happen. An arrow that stays an arrow over a button, a text field or a window edge looks pasted on. [cursor.py](../scripts/cursor.py) picks the shape from what lies under the tip and draws it with skia-python. Another renderer can use its `SHAPES` outlines and `kind_at` with no packages.
+
+- `hand` over a button, link, tab, toggle or row that takes a click
+- `text` over a text field or text being selected
+- `resize-x`, `resize-y`, `resize-nwse` and `resize-nesw` on the edge or corner being resized
+- `grab` over something that can be picked up. It closes to `grabbing` while held
+- `move` on a selected object, `crosshair` where a shape or crop is drawn, `arrow` elsewhere
+
+```python
+import cursor
+
+def tip(t):                       # the active point, from the film's own path
+    return pointer_x(t), pointer_y(t)
+
+zones = [                         # left, top, width, height, kind[, start, stop]
+    (1192, 200, 16, 720, "resize-x"),
+    (820, 860, 220, 64, "hand"),
+]
+drags = [(2.10, 2.85)]            # a held press keeps its shape until release
+
+kind = cursor.kind_at(t, tip, zones, drags)
+cursor.draw(canvas, kind, *tip(t), size=64, press=press(t))
+```
+
+A drag takes the shape under the tip at its start, so hold the tip on the target until the press, or name the shape: `(2.10, 2.85, "resize-x")`. Use one clock and one coordinate system for the path, zones and drags. Later zones sit on top. The active point stays still when the shape changes, so aim the path at the control itself. Let the tip enter the zone at least 4 frames before the press, so the change reads first. Swap on a single frame and never dissolve between shapes. If the actual product keeps its arrow over buttons, as many native Mac apps do, follow the product. On a phone or tablet draw a touch, never a mouse cursor.
+
 ## Measure a motion reference
 
 The optional [study utility](../scripts/study.py) streams frames at a maximum of 352 pixels on the long side. It reads presentation timestamps from local movies with one packet per picture. Provide Python 3.10+, NumPy and FFmpeg including ffprobe. For optical tracking also install `opencv-python-headless` in the project environment. When absent, automatic mode skips tracking and marks the result as unavailable. `--tracking on` requires it. Use a new path for the output.

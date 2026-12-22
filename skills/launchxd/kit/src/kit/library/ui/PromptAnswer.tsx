@@ -182,6 +182,7 @@ const PromptAnswerInner: React.FC<{
             { f: press - 4, x: sendX + 4, y: sendY + 6 },
           ]}
           clicks={[press]}
+          zones={[{ x: sendX - disc / 2, y: sendY - disc / 2, w: disc, h: disc, kind: 'hand' }]}
           exitAt={press + 20}
           ring={mixColor(L.accent, '#FFFFFF', 0.4)}
           size={s * 2}

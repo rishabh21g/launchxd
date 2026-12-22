@@ -241,7 +241,8 @@ Every surface (Card, Window, Bubble, Toast, Chip, InputBar) takes the theme's sh
 - **`<Cursor keys={[{ f, x, y, curve }]} clicks={[frame]} size start exitAt>`**: a real arrow pointer; paths arc (never straight lines),
   it leans into fast travel, idles with a 2 px drift at rest, presses dip it; `follow={{ from, to, at: (f) => ({ x, y }) }}` makes it ride a dragged
   object's own path. `cursorAt(frame, keys)` gives its position for
-  things that follow it; `<CursorShadow keys size>` adds a landing shadow that converges as an oversized cursor lands.
+  things that follow it; `zones` and `drags` change its shape over a button, a text field, an edge or a card, as in
+  [Pointer](library-ui.md#pointer); `<CursorShadow keys size>` adds a landing shadow that converges as an oversized cursor lands.
 - **`<Phone w frame screen>`** and **`<Laptop w frame base screen>`**: flat, precise device frames whose screen is a slot for
   any UI (`children` at the screen's size: phone `w x w * 2.167` inside a 2.8 % bezel, laptop `w x w * 0.625`). Pose them
   with a transform or in a `<Camera>`; cut to one when a footage shot has no screen facing the lens.

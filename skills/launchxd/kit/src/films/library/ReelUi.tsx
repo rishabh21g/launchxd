@@ -337,7 +337,7 @@ const S9: React.FC<DemoProps> = ({ n, name }) => {
         </div>
       </div>
       <ActionMorph L={L} label="Publish" working="Publishing" doneLabel="Live on field.studio" at={8} pressAt={pressAt} hoverAt={pressAt - 9} dur={44} x={bx} y={by} size={40} w={400} trackW={W - s * 2.4} />
-      <Pointer keys={[{ f: 8 + pressAt - 34, x: bx + 520, y: by + 300 }, { f: 8 + pressAt - 4, x: bx + 30, y: by + 10 }, { f: 8 + pressAt + 30, x: bx + 260, y: by + 150 }]} clicks={[8 + pressAt]} size={78} ring="#9DB6FF" exitAt={8 + pressAt + 34} />
+      <Pointer keys={[{ f: 8 + pressAt - 34, x: bx + 520, y: by + 300 }, { f: 8 + pressAt - 4, x: bx + 30, y: by + 10 }, { f: 8 + pressAt + 30, x: bx + 260, y: by + 150 }]} clicks={[8 + pressAt]} zones={[{ x: bx - 200, y: by - 44, w: 400, h: 88, kind: 'hand' }]} size={78} ring="#9DB6FF" exitAt={8 + pressAt + 34} />
     </Shot>
   );
 };
@@ -452,7 +452,7 @@ const S15: React.FC<DemoProps> = ({ n, name }) => {
         <div style={{ position: 'absolute', left: 40, right: 40, bottom: 40, height: 64, borderRadius: 16, background: L.ink }} />
       </div>
       <SelectFrame L={L} at={14} left={box.left - 12} top={box.top - 12} w={box.w + 24} h={box.h + 24} tag="600 x 400" size={28} />
-      <Pointer keys={[{ f: 4, x: box.left - 60, y: box.top - 70 }, { f: 13, x: box.left - 12, y: box.top - 12 }, { f: 26, x: box.left + box.w + 12, y: box.top + box.h + 12, bow: 0 }, { f: 52, x: box.left + box.w + 90, y: box.top + box.h + 120 }]} clicks={[13]} size={64} ring={false} />
+      <Pointer keys={[{ f: 4, x: box.left - 60, y: box.top - 70 }, { f: 13, x: box.left - 12, y: box.top - 12 }, { f: 26, x: box.left + box.w + 12, y: box.top + box.h + 12, bow: 0 }, { f: 52, x: box.left + box.w + 90, y: box.top + box.h + 120 }]} clicks={[13]} kind="crosshair" size={64} ring={false} />
     </Shot>
   );
 };

@@ -3,6 +3,7 @@ export * from './motion';
 export * from './type';
 export * from './camera';
 export * from './world';
+export * from './cursor';
 export * from './ui';
 export * from './turns';
 export * from './sound';

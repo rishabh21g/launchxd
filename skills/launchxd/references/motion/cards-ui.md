@@ -290,6 +290,9 @@ mass, intention and a personality.
 - **Hover the alternatives first.** Hovering two options (each lighting its hover state in 2 f) before clicking the third tells
   the viewer there were choices.
 - **The tip leads travel**: on fast diagonals tilt it a few degrees into the direction of travel.
+- **It changes shape with what is under it.** A hand on anything clickable, an I-beam over text, a double arrow on an edge
+  being resized, an open hand that closes while it drags. Pass `zones` and `drags` ([Pointer](../library-ui.md#pointer)):
+  the swap happens on the frame the tip enters, before the press, and holds until a drag is released.
 - **Size is a decision:** realistic (30-46 px, 1 px outline, small shadow) for tool demos; **oversized** (cap ~1/4 of the
   frame, white with an 8 px rounded black outline) as a playful character that hovers *above* the UI, with a same-shape grey
   shadow far below-right (+160, +165 px) that **converges** toward it as it lands (+90/+110, +25/+50, +16/+40): the landing is

@@ -38,7 +38,7 @@ every piece with its name: render it to see them move.
 | [StepList](#steplist) | build, emphasis | 70 f | a stepped list carousel: the active label big beside an icon tile, neighbours fading by distance, steps accelerating | the "every format, every kind" beat: a long list of kinds said one after another |
 | [TaskRun](#taskrun) | build | 80 f | rows join a card one by one with a spinner that closes to a check as the next arrives, the cadence accelerating | an agent or a setup working through its steps |
 | [ActionMorph](#actionmorph) | emphasis, build | 100 f | a button becomes its own progress bar and closes into a check, the done label sliding out beside it | the one action of a scene: publish, send, deploy |
-| [Pointer](#pointer) | emphasis | 40 f | a pointer that looks right: arcing, decelerating travel, a lifting shadow, a squash press and a soft ring | any press, drag or hover in a product scene |
+| [Pointer](#pointer) | emphasis | 40 f | a pointer that looks right: arcing, decelerating travel, a lifting shadow, a squash press and a soft ring; it turns into a hand, I-beam, resize arrow or grabbing hand over what it reaches | any press, drag or hover in a product scene |
 | [PromptAnswer](#promptanswer) | build | 150 f | a prompt typed and sent, the text travels to its bubble, an answer card grows out of the composer word by word | an assistant asked and answering |
 | [ChatThread](#chatthread) | build | 180 f | a chat in its window: typing dots widen into messages, a reply typed and sent from the composer, Read settles | a conversation between two people |
 | [SettingsCard](#settingscard-toggleswitch-valueslider-selectframe) | build | 130 f | a settings card driven by a pointer: a toggle, a segment and a slider changed one after another | configuring the product, one control at a time |
@@ -128,8 +128,36 @@ lean into fast horizontal travel, a 2 px idle drift at rest, a squash press and 
   label under it still reads, centred on the point (`keys` give its centre). It shows faintly while it travels (the
   finger above the glass), settles as it lands, deepens and shrinks 14 % as it presses, the ring blooms from it, and on
   `exitAt` it lifts (grows a little and fades where it is). `<Pointer touch keys={...} clicks={[T.tap]} size={84} />`
-- Which form: the arrow for a desktop app or a web page under a mouse; `hand` only for a link under a mouse; `touch` on
-  any phone or tablet screen (an arrow or a hand on a phone reads as fake and covers the label it taps).
+- `zones`: what it passes over, so the shape changes as a real cursor's does the moment the tip enters. Each is
+  `{ x, y, w, h, kind }` (left, top, width, height, in the same px as `keys`; add `from`, `to` when the box is only there
+  for a while). The last match wins, as the thing on top does. `drags={[{ from, to }]}` marks a held press: the shape
+  stays until `to`, even outside the box, and `grab` closes to `grabbing`. The point never moves on a swap; the size
+  settles from 0.88 over 3 f. `kind` is the shape outside every zone. A drag takes the shape under the tip on its `from`
+  frame, so give the press its own key on the target (f 34 below), or name the shape: `{ from, to, kind: 'resize-x' }`.
+```tsx
+<Pointer
+  keys={[{ f: 8, x: 1500, y: 1000 }, { f: 30, x: 1200, y: 560 }, { f: 34, x: 1200, y: 560 }, { f: 70, x: 900, y: 560, bow: 0 }]}
+  clicks={[34]}
+  zones={[{ x: 1192, y: 200, w: 16, h: 720, kind: 'resize-x' }]}
+  drags={[{ from: 34, to: 70 }]}
+/>
+```
+
+| Under the tip | `kind` |
+| --- | --- |
+| a button, link, tab, toggle, row or menu item that takes a click | `hand` |
+| a text field or text being selected | `text` |
+| a side edge, a split between panes, a clip's or column's edge | `resize-x`; a top or bottom edge `resize-y` |
+| the top left or bottom right corner of a window, image or selection | `resize-nwse`; the other two corners `resize-nesw` |
+| a card, layer or slider thumb that can be picked up | `grab`, which closes to `grabbing` in a drag |
+| a selected object that moves in any direction | `move` |
+| a canvas where a shape or crop is drawn | `crosshair` |
+| anything else | `arrow` |
+
+- Which form: `zones` for any screen under a mouse (`hand` alone keeps one shape throughout); `touch` on any phone or
+  tablet screen (a mouse cursor on a phone reads as fake and covers the label it taps). If the real product keeps the
+  arrow over its buttons, as many native Mac apps do, follow the product. `RowExpand`, `PromptAnswer`, `SettingsCard`,
+  `BoardDrag` and `FileDrop` set their own zones. `Cursor3D` keeps its arrowhead.
 - Caution: the target must answer the press (a hover fill before it, a dip, a state change); keep it 56-80 px tall.
 
 ### Caret, InkTyped, InkWords

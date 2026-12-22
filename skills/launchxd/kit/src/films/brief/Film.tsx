@@ -578,6 +578,10 @@ const Page: React.FC = () => {
             { f: T.approve - 6, x: BTN_L + 120, y: cardTop(H1) + BTN_DY + 50 },
           ]}
           clicks={[T.click, T.approve]}
+          zones={[
+            { x: CARD_X0, y: cardTop(H0) + ROWS_DY, w: CARD_W, h: RP * 4, kind: 'hand', to: T.click + 2 },
+            { x: BTN_L, y: cardTop(H1) + BTN_DY, w: 260, h: 100, kind: 'hand', from: T.click + 14 },
+          ]}
           size={44}
         />
       </Camera>

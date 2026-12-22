@@ -79,7 +79,7 @@ const S1: React.FC<DemoProps> = ({ n, name }) => {
           <GitHubIssueCard issue={TODO[0]} w={322} lift={lift} ground="#E9EBEF" />
         </div>
       )}
-      <Pointer keys={keys} clicks={[S1_GRAB]} size={60} ring={false} />
+      <Pointer keys={keys} clicks={[S1_GRAB]} zones={[{ x: COL_A.x + a0.x, y: COL_A.y + a0.y, w: a0.w, h: a0.h, kind: 'grab', to: S1_GRAB }]} drags={[{ from: S1_GRAB, to: S1_DROP }]} size={60} ring={false} />
       <Label n={n} name={name} />
     </AbsoluteFill>
   );
@@ -119,7 +119,7 @@ const S2: React.FC<DemoProps> = ({ n, name }) => {
       <div style={{ position: 'absolute', left: 0, top: dy }}>
         <GitHubPullRequest {...PR} />
       </div>
-      <Pointer keys={[{ f: 80, x: btn.x + 560, y: btn.y + 260 }, { f: 117, x: btn.x, y: btn.y }, { f: 150, x: btn.x + 40, y: btn.y + 50 }]} clicks={[119]} size={60} ring={false} />
+      <Pointer keys={[{ f: 80, x: btn.x + 560, y: btn.y + 260 }, { f: 117, x: btn.x, y: btn.y }, { f: 150, x: btn.x + 40, y: btn.y + 50 }]} clicks={[119]} zones={[{ x: btn.x - 170, y: btn.y - 36, w: 340, h: 72, kind: 'hand' }]} size={60} ring={false} />
       <Label n={n} name={name} />
     </AbsoluteFill>
   );

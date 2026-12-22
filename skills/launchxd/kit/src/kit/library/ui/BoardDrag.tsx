@@ -212,7 +212,13 @@ const BoardDragInner: React.FC<{
           transformOrigin: `${grab.dx}px ${grab.dy}px`,
           transform: `rotate(${tilt}deg) scale(${1 + up * 0.04})`,
         }, mix(up, 1 + hover * (frame < P ? 1 : 0), 7))}
-        <Pointer keys={keys} clicks={[P]} size={s * 2.5} ring={false} />
+        <Pointer keys={keys} clicks={[P]} size={s * 2.5} ring={false}
+          zones={[
+            { x: homeX, y: homeY, w: colW, h: cardH, kind: 'grab', to: P },
+            { x: slotX, y: slotY, w: colW, h: cardH, kind: 'grab', from: D1 },
+          ]}
+          drags={[{ from: P, to: D1 }]}
+        />
       </div>
     </Paced>
   );

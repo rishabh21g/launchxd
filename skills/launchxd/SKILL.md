@@ -33,8 +33,8 @@ Hold every film to all nine.
    on every frame, never on a sheet ([smooth motion](references/motion/entrances.md#smooth-motion)).
 6. **Type supports the result.** For new framing copy at 1080p try 50–78 px, weight 400–550, in one centered line with a 10% horizontal margin. Fit the actual outline. Native controls keep their own weight, spacing and relative size. Make important controls legible by changing the camera. See [type.md](references/type.md).
 7. **The real product, premium.** Its UI really used, designed like a shipped product: its app context, real names and
-   data, states, small icons, even padding, nothing cut inside its container, a crafted pointer (start from the
-   [library's UI](references/library-ui.md)). Other companies appear as their real, current, full-colour marks
+   data, states, small icons, even padding, nothing cut inside its container, a crafted pointer whose shape
+   changes over buttons, text, edges and drags ([Pointer `zones`](references/library-ui.md#pointer)). Other companies appear as their real, current, full-colour marks
    (`<Brand>`) or as faithful, detailed rebuilds of their real screens ([hosts](references/library-hosts.md)); glyphs as
    real icons (`<Icon>`). Never a rough
    mock of a product people know, never an emoji for a logo, never lorem ipsum.

@@ -321,6 +321,10 @@ const RowExpandInner: React.FC<{
               { f: P + 48, x: replyX, y: footY },
             ]}
             clicks={[P - 2]}
+            zones={[
+              { x: left + sideW, y: rowCy - s * 2.6, w: cw, h: s * 5.2, kind: 'hand', to: P + 4 },
+              { x: replyX - s * 3.4, y: footY - s * 1.2, w: s * 6.8, h: s * 2.4, kind: 'hand', from: P + 20 },
+            ]}
             exitAt={closeAt !== undefined ? start + closeAt - 16 : undefined}
             size={s * 2.5}
             ring={mixColor(L.accent, '#FFFFFF', 0.45)}

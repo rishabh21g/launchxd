@@ -28,6 +28,7 @@ FILES = (
     "references/launch.md",
     "references/tools.md",
     "references/type-and-vfx.md",
+    "scripts/cursor.py",
     "scripts/fx.py",
     "scripts/fx_preview.py",
     "scripts/kinetic.py",

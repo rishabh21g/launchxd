@@ -127,7 +127,7 @@ const FileDropInner: React.FC<{
           <path d="M8 12 H22 M8 17 H30 M8 22 H26" stroke="#D9D6D0" strokeWidth={2} strokeLinecap="round" />
         </svg>
       </div>
-      <Pointer keys={keys} size={s * 3} ring={false} at={start} exitAt={start + dropAt + 30} />
+      <Pointer keys={keys} size={s * 3} ring={false} drags={[{ from: start, to: start + dropAt, kind: 'grabbing' }]} at={start} exitAt={start + dropAt + 30} />
     </div>
   );
 };

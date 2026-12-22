@@ -10,6 +10,7 @@ import { at, clamp, type Ease, mix, springAt, springs } from '../../motion';
 import { mixColor } from '../../type';
 import { bez, type Look, MarkSlot, Paced, Pill, surfaceStyle, useUiFrame, withPace } from './_shared';
 import { Pointer } from './Pointer';
+import { type CursorDrag, type CursorZone } from '../../cursor';
 import { ToggleSwitch } from './ToggleSwitch';
 import { ValueSlider } from './ValueSlider';
 
@@ -68,18 +69,28 @@ const SettingsCardInner: React.FC<{
   const tg = s * 1.55;
   // pointer stops, in time order
   const stops: Array<{ f: number; x: number; y: number; click?: boolean; curve?: Ease; bow?: number }> = [];
+  // what each control does to the pointer: a hand on a toggle or segment, an open then closed hand on the slider's thumb
+  const zones: CursorZone[] = [];
+  const drags: CursorDrag[] = [];
   rows.forEach((r, i) => {
     const cy = top + headH + i * rowH + rowH / 2;
     const c = r.control;
     if (c.kind === 'toggle' && c.clickAt !== undefined) stops.push({ f: start + c.clickAt, x: ctrlRight - tg * 1.75 * 0.5, y: cy, click: true });
+    if (c.kind === 'toggle') zones.push({ x: ctrlRight - tg * 1.75, y: cy - tg / 2, w: tg * 1.75, h: tg, kind: 'hand' });
     if (c.kind === 'segment' && c.clickAt !== undefined && c.to !== undefined) {
       const segW = s * 4.2;
       const x0 = ctrlRight - segW * c.options.length;
       stops.push({ f: start + c.clickAt, x: x0 + segW * (c.to + 0.5), y: cy, click: true });
     }
+    if (c.kind === 'segment') zones.push({ x: ctrlRight - s * 4.2 * c.options.length, y: cy - s * 0.95, w: s * 4.2 * c.options.length, h: s * 1.9, kind: 'hand' });
     if (c.kind === 'slider') {
       const sx = ctrlRight - s * 3.2 - sliderW;
       c.keys.forEach((k, j) => stops.push({ f: start + k.f - (j === 0 ? 2 : 0), x: sx + k.v * sliderW, y: cy, click: j === 0, curve: j === 0 ? undefined : SLIDE, bow: j === 0 ? undefined : 0 }));
+      const first = c.keys[0];
+      const last = c.keys[c.keys.length - 1];
+      const thumb = (v: number) => ({ x: sx + v * sliderW - s * 0.9, y: cy - s * 0.9, w: s * 1.8, h: s * 1.8, kind: 'grab' as const });
+      zones.push({ ...thumb(first.v), to: start + last.f }, { ...thumb(last.v), from: start + last.f });
+      drags.push({ from: start + first.f - 2, to: start + last.f, kind: 'grab' });
     }
   });
   stops.sort((a, b) => a.f - b.f);
@@ -143,7 +154,7 @@ const SettingsCardInner: React.FC<{
             );
           })}
         </div>
-        {pointer && keys.length > 0 && <Pointer keys={keys} clicks={clicks} size={s * 2.2} ring={mixColor(L.accent, '#FFFFFF', 0.45)} />}
+        {pointer && keys.length > 0 && <Pointer keys={keys} clicks={clicks} zones={zones} drags={drags} size={s * 2.2} ring={mixColor(L.accent, '#FFFFFF', 0.45)} />}
       </div>
     </Paced>
   );

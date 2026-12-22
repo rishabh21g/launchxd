@@ -4,6 +4,7 @@ import React from 'react';
 import { AbsoluteFill, continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion';
 import { at, clamp, ease, mix, springAt, springs, type Ease } from './motion';
 import { useTyped } from './type';
+import { CursorGlyph, cursorKind, cursorSwap, type CursorDrag, type CursorKind, type CursorZone } from './cursor';
 import { Brand } from './icons';
 import { softShadow } from './world';
 
@@ -257,7 +258,7 @@ export const InputBar: React.FC<{
   );
 };
 
-/** The arrow pointer. Path through points, arcing (never a straight line), easing in-out; presses dip it. */
+/** The mouse cursor. Path through points, arcing (never a straight line), easing in-out; presses dip it; `zones` change its shape. */
 export type CursorKey = { f: number; x: number; y: number; curve?: Ease };
 
 export const cursorAt = (frame: number, keys: CursorKey[]) => {
@@ -290,9 +291,18 @@ export const Cursor: React.FC<{
   outline?: string;
   /** While dragging (from..to), the pointer rides the dragged object's own path. */
   follow?: { from: number; to: number; at: (frame: number) => { x: number; y: number } };
+  /** What it passes over: boxes with their cursor (`hand` for anything clickable, `text`, `resize-x`, `grab` ...). */
+  zones?: CursorZone[];
+  /** Presses that are held: the shape stays through the drag, `grab` closes to `grabbing`. A `follow` counts as one. */
+  drags?: CursorDrag[];
+  /** The shape outside every zone (default the arrow). */
+  kind?: CursorKind;
 }> = ({
   keys,
   follow,
+  zones,
+  drags,
+  kind = 'arrow',
   clicks = [],
   size = 46,
   start = 0,
@@ -310,16 +320,26 @@ export const Cursor: React.FC<{
   // alive at rest: a 2-3 px idle drift; leans a few degrees into fast travel
   const x = cx + (v < 0.5 ? Math.sin(frame / 11) * 2.2 : 0);
   const y = cy + (v < 0.5 ? Math.cos(frame / 13) * 1.6 : 0);
-  const tilt = Math.max(-8, Math.min(8, v * 0.35));
+  const held = follow ? [...(drags ?? []), { from: follow.from, to: follow.to }] : drags;
+  const kindAt = (f: number) => cursorKind(f, (q) => cursorAt(q, keys), zones, held, kind);
+  const shape = kindAt(frame);
+  const tilt = shape === 'arrow' || shape === 'hand' ? Math.max(-8, Math.min(8, v * 0.35)) : 0;
   let press = 0;
   for (const c of clicks) press = Math.max(press, at(frame, c - 3, 3, ease.out) - at(frame, c, 8, ease.out));
   const appear = at(frame, start, 8, ease.out);
   const gone = exitAt !== undefined ? at(frame, exitAt, 12, ease.in) : 0;
   return (
-    <div style={{ position: 'absolute', left: x + gone * 700, top: y + gone * 500, transform: `rotate(${-tilt}deg) scale(${mix(appear, 0.6, 1) * (1 - press * 0.16)})`, transformOrigin: '4px 4px', opacity: appear, filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.28))', zIndex: 100 }}>
-      <svg width={size} height={size * 1.2} viewBox="0 0 20 24">
-        <path d="M2 1.5 L2 19.5 L6.6 15.4 L9.6 22.3 L12.9 20.9 L9.9 14.1 L16.3 14.1 Z" fill={color} stroke={outline} strokeWidth={1.6} strokeLinejoin="round" />
-      </svg>
+    <div style={{ position: 'absolute', left: x + gone * 700, top: y + gone * 500, transform: `rotate(${-tilt}deg) scale(${mix(appear, 0.6, 1) * (1 - press * 0.16) * cursorSwap(frame, kindAt)})`, transformOrigin: '4px 4px', opacity: appear, filter: 'drop-shadow(0 6px 10px rgba(0,0,0,.28))', zIndex: 100 }}>
+      {shape === 'arrow' ? (
+        <svg width={size} height={size * 1.2} viewBox="0 0 20 24">
+          <path d="M2 1.5 L2 19.5 L6.6 15.4 L9.6 22.3 L12.9 20.9 L9.9 14.1 L16.3 14.1 Z" fill={color} stroke={outline} strokeWidth={1.6} strokeLinejoin="round" />
+        </svg>
+      ) : (
+        // the other shapes put their active point where the arrow has its tip, at the arrow's height
+        <div style={{ position: 'absolute', left: size * 0.1, top: size * 0.075 }}>
+          <CursorGlyph kind={shape} size={size * 1.27} color={color} outline={outline} />
+        </div>
+      )}
     </div>
   );
 };

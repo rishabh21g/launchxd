@@ -116,7 +116,7 @@ Hard rules from review; each is a tell on sight. The file named after each owns 
     opposite: a typing burst where the rest of the line lands at once, a scroll with no reader and no reason to stop, a
     press nothing answers.
 24. **The literal cursor.** A small system pointer gliding in straight lines, teleporting, freezing between clicks, clicking
-    with no visible state change; a camera that chases every twitch of it, or zooms out before the result is read.
+    with no visible state change, staying an arrow over a button, a text field or an edge it resizes; a camera that chases every twitch of it, or zooms out before the result is read.
 
 ### Sound
 25. **Wall of music** from frame 0 to the end; upbeat electropop with drum drops or a riser-and-drop trailer bed under a

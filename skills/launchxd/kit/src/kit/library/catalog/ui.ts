@@ -119,9 +119,9 @@ export const UI: LibraryEntry[] = [
     subject: ['pointer'],
     mood: ['calm', 'technical'],
     frames: 40,
-    summary: 'a pointer that looks right: arcing, decelerating travel, a lifting shadow, a squash press and a soft ring',
+    summary: 'a pointer that looks right: arcing, decelerating travel, a lifting shadow, a squash press and a soft ring; it turns into a hand, I-beam, resize arrow or grabbing hand over what it reaches',
     use: 'any press, drag or hover in a product scene',
-    caution: 'the target must answer the press; keep it 56-80 px tall; on a phone or tablet use touch (a soft contact dot), never the arrow or the hand',
+    caution: 'the target must answer the press; keep it 56-80 px tall; name each target in zones so the shape changes; on a phone or tablet use touch (a soft contact dot), never a mouse cursor',
     reel: { film: 'library-ui', from: 994, to: 1062, shownIn: 'ActionMorph' },
   },
   {
