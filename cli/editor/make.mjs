@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readBoard } from './board.mjs';
+import { needFfmpeg } from './ffmpeg.mjs';
 import { skillDir } from './library.mjs';
 import { makePrompt, repairPrompt } from './prompt.mjs';
 import { runner } from './proc.mjs';
@@ -112,6 +113,8 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       if (!make || !fs.existsSync(make)) throw new Error('The LaunchXd agents are not installed. Install them, then continue.');
       // an older kit's scripts trust the film's source and whatever path they are given; an agent supplies both
       if (!fs.existsSync(path.join(path.dirname(make), 'safe.mjs'))) throw new Error('The LaunchXd agents here are an older version. Close the editor and run npx launchxd again to update them, then continue.');
+      // before anything is downloaded or an agent is paid for
+      await (tools.ffmpeg ?? needFfmpeg)(run);
       const [w, h] = SHAPES[m.shape];
       if (!fs.existsSync(root)) {
         // copied beside its place and moved there whole, so stopping halfway leaves no half film

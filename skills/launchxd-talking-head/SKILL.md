@@ -17,6 +17,27 @@ Deliver a playable film with its editable project: `edit.json`, `cut.json`, the 
 - **A finished talking-head video that needs animation.** Treat it as footage. Transcribe it and use `cut.py --keep-retakes --keep-fillers --pause 9` to keep its edit as it is. Then add the layers. If it already has burned-in captions, turn ours off.
 - **No video yet.** Write the script first ([story.md](references/story.md)). Open `assets/prompter.html` to read it to camera, and follow [recording.md](references/recording.md) for framing, light and sound. Without a camera, use a voice recording with a still portrait or cutaways only. When the brief allows, use a synthetic voice from LaunchXd Studio's `voice.py`. Never make a real person's likeness say anything without their consent.
 
+## Set up
+
+Do this once per film, from the film folder, before the first script. Check what is there, using `.venv/bin/python` instead if the film already has one:
+
+```sh
+ffmpeg -version && ffprobe -version
+python3 -c "import sys, numpy, skia; assert sys.version_info >= (3, 10)"
+```
+
+If the Python check fails, install the packages in the film's own `.venv`, never into the system or this skill:
+
+```sh
+python3 -m venv .venv          # Python 3.10+; or: uv venv -p 3.12 .venv
+.venv/bin/python -m pip install numpy skia-python
+# with uv: uv pip install --python .venv/bin/python numpy skia-python
+```
+
+Then use `.venv/bin/python` wherever this skill says `python` (`.venv\Scripts\python.exe` on Windows), and keep `.venv/` out of git. If FFmpeg or Python itself is missing, ask before installing it, because that changes the person's system: `brew install ffmpeg` on macOS, `sudo apt-get install ffmpeg` on Debian or Ubuntu, `winget install Gyan.FFmpeg` on Windows.
+
+Transcription also needs a speech engine. If `whisper-cli` is not on PATH, add `faster-whisper` to the same `.venv`. The first transcription downloads a speech model.
+
 ## 1. Find the story
 
 Read [story.md](references/story.md) before cutting anything. Write the **one sentence** the viewer should repeat, then pick the arc: an announcement, a launch, an explainer, an origin story or an update. Mark the hook. The news or the tension must land by about 4 s. A name and title may come first only when the speaker is the reason to watch.

@@ -27,7 +27,20 @@ It works with films made with the LaunchXd Remotion kit, and needs [Claude Code]
 - **Changing a film:** read the film's folder and LaunchXd's guides, and write in the film's `src/`. No commands, no web.
 - **Making a film:** also write its pictures, notes and theme, run LaunchXd's own scripts, and read the websites named in your brief. Nothing else.
 
-A reference needs Python 3.10+ and FFmpeg. If NumPy and yt-dlp are missing, they are installed in `~/.launchxd/python`, never into your system.
+Making a film needs [FFmpeg](https://ffmpeg.org); the editor checks for it first and says how to install it. A reference also needs Python 3.10+. If NumPy and yt-dlp are missing, they are installed in `~/.launchxd/python`, never into your system.
+
+### More than one Claude account
+
+The editor starts `claude` itself, so it does not see your shell's aliases. If yours choose an account with `CLAUDE_CONFIG_DIR`, set the same folder for the editor:
+
+```sh
+CLAUDE_CONFIG_DIR="$HOME/.claude-work" npx launchxd
+
+# or once, in ~/.zshrc or ~/.bashrc
+alias launchxd-work='CLAUDE_CONFIG_DIR="$HOME/.claude-work" npx launchxd'
+```
+
+In PowerShell: `$env:CLAUDE_CONFIG_DIR="$HOME\.claude-work"; npx launchxd`. Without it, the editor uses the account plain `claude` uses.
 
 The editor plays films with [Remotion](https://remotion.dev), which is installed in your film and has [its own licence](https://remotion.dev/license): free for individuals and companies of up to three people, paid for larger ones.
 

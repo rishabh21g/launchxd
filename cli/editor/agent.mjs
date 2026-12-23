@@ -19,6 +19,13 @@ function doing(command) {
   return 'Working';
 }
 
+/** The sign-in command for the account in use: CLAUDE_CONFIG_DIR picks one, and an alias that sets it is not seen here. */
+export function loginCommand(env = process.env, win = process.platform === 'win32') {
+  const dir = env.CLAUDE_CONFIG_DIR;
+  if (!dir) return 'claude auth login';
+  return win ? `$env:CLAUDE_CONFIG_DIR='${dir.replaceAll("'", "''")}'; claude auth login` : `CLAUDE_CONFIG_DIR='${dir.replaceAll("'", "'\\''")}' claude auth login`;
+}
+
 /** Reads Claude Code's stream-json lines into one result. Exported for the tests. */
 export function claudeReader({ cwd, onStep, onSession }) {
   const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null };
@@ -64,7 +71,7 @@ export const claude = {
     if (!(await run(cmd, [...before, '--version'])).ok) return { say: 'Claude Code is not installed. It makes the films.', link: 'https://claude.com/claude-code', command: null };
     const { ok, all } = await run(cmd, [...before, 'auth', 'status']);
     // only a clear "no" counts: an older version may not know the question
-    return !ok && /"loggedIn":\s*false/.test(all) ? { say: 'Claude Code is signed out. Sign in, then come back here.', link: null, command: 'claude auth login' } : null;
+    return !ok && /"loggedIn":\s*false/.test(all) ? { say: 'Claude Code is signed out. Sign in, then come back here.', link: null, command: loginCommand() } : null;
   },
   run({ prompt, cwd, sessionId, readDirs = [], tools = true, access, onStep, onSession, signal }) {
     // Restricted: whatever the person's own settings allow, the agent gets what is listed here and nothing else. An

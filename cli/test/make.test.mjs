@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, beforeEach, describe, test } from 'node:test';
+import { needFfmpeg } from '../editor/ffmpeg.mjs';
 import { readBrief } from '../editor/make.mjs';
 import { ensureAgents, whereTo } from '../editor/main.mjs';
 import { startEditor } from '../editor/server.mjs';
@@ -43,7 +44,7 @@ const tools = {
   tsc: null,
   esbuild: { context: async () => ({ rebuild: async () => ({ outputFiles: [{ path: '/x/stage.js', contents: Buffer.from('ok') }] }), dispose: async () => {} }) },
 };
-const begin = async (o = {}) => (ed = await startEditor({ cwd, agent, home: path.join(cwd, 'home'), load: () => tools, check: async () => [], make: { install: async () => ({ ok: true }), load: () => tools, python: async () => process.execPath }, ...o }));
+const begin = async (o = {}) => (ed = await startEditor({ cwd, agent, home: path.join(cwd, 'home'), load: () => tools, check: async () => [], make: { install: async () => ({ ok: true }), load: () => tools, ffmpeg: async () => {}, python: async () => process.execPath }, ...o }));
 
 beforeEach(async () => {
   cwd = temp();
@@ -243,6 +244,22 @@ describe('making a film', () => {
     await no(/signed out/, 'start/create', { prompt: 'My film' });
     assert.equal((await hello()).problem.say, 'Claude Code is signed out.');
     assert.equal(fs.existsSync(path.join(cwd, 'my-film')), false);
+  });
+  test('without FFmpeg nothing is made, and it goes on once it is there', async () => {
+    await ed.close();
+    let there = false;
+    const run = async (name) => ({ ok: there || name === 'ffmpeg' });
+    const make = { install: async () => ({ ok: true }), load: () => tools, ffmpeg: () => needFfmpeg(run, 'darwin') };
+    await begin({ make });
+    await ok('start/create', { prompt: 'My film' });
+    const h = await status('failed');
+    assert.match(h.make.error, /brew install ffmpeg/);
+    assert.equal(fs.existsSync(path.join(cwd, 'my-film')), false);
+    assert.equal(runs.length, 0);
+    there = true;
+    steps = [film()];
+    await ok('make/continue', {});
+    await status('done');
   });
   test('an agent that makes nothing is a failure, not a film', async () => {
     steps = [() => ({ text: 'Which product?' })];

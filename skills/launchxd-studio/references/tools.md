@@ -1,10 +1,29 @@
 # Working commands
 
-Run these in the film project. Substitute the absolute path to this skill’s `scripts` directory for `<S>`. Quote paths that contain spaces. Python 3.10+, FFmpeg with libx264 and ffprobe are sufficient for the local audio index, grids and review. NumPy is needed for measured timing and the optional renderer and mixer. Use a project environment. Nothing needs to be installed in the skill.
+Run these in the film project. Substitute the absolute path to this skill’s `scripts` directory for `<S>`. Quote paths that contain spaces. Python 3.10+, FFmpeg with libx264 and ffprobe are sufficient for the local audio index, grids and review. NumPy is needed for measured timing and the optional renderer and mixer. [Set up Python](tools.md#set-up-python) first. Nothing needs to be installed in the skill.
 
 For a brisk film start with the [effects and pace tools](effects.md). Use NumPy and OpenCV for the compositor and previews. The pace check uses NumPy, FFmpeg and ffprobe.
 
 Go directly to [source frames](tools.md#read-every-other-frame), [listening](tools.md#listen-against-one-picture), [the camera](tools.md#keep-the-camera-and-event-in-agreement), [lettering](tools.md#keep-type-sharp-through-a-camera-move), [rendering](tools.md#render-and-mix), [the script](tools.md#read-the-script-on-its-own), [transition examples](tools.md#choreograph-a-line-and-a-change-of-shape) or [a comparison](tools.md#compare-two-moments).
+
+## Set up Python
+
+Do this once per film, from the film folder, before the first script. Check what is there, using `.venv/bin/python` instead if the film already has one:
+
+```sh
+ffmpeg -version && ffprobe -version
+python3 -c "import sys, numpy, scipy, skia, uharfbuzz, cv2; assert sys.version_info >= (3, 10)"
+```
+
+If the Python check fails, install the packages in the film's own `.venv`, never into the system or this skill:
+
+```sh
+python3 -m venv .venv          # Python 3.10+; or: uv venv -p 3.12 .venv
+.venv/bin/python -m pip install numpy scipy skia-python uharfbuzz opencv-python-headless
+# with uv: uv pip install --python .venv/bin/python numpy scipy skia-python uharfbuzz opencv-python-headless
+```
+
+Then use `.venv/bin/python` wherever these guides say `python` or `python3` (`.venv\Scripts\python.exe` on Windows), and keep `.venv/` out of git. If FFmpeg or Python itself is missing, ask before installing it, because that changes the person's system: `brew install ffmpeg` on macOS, `sudo apt-get install ffmpeg` on Debian or Ubuntu, `winget install Gyan.FFmpeg` on Windows.
 
 ## Find a score and the right take
 

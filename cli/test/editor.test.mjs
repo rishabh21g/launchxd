@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, afterEach, describe, test } from 'node:test';
-import { claudeReader } from '../editor/agent.mjs';
+import { claudeReader, loginCommand } from '../editor/agent.mjs';
 import { countLines } from '../editor/files.mjs';
 import { plain } from '../editor/plain.mjs';
 import { claudeCommand, runner } from '../editor/proc.mjs';
@@ -377,6 +377,11 @@ describe('other programs', () => {
 });
 
 describe('small parts', () => {
+  test('signing in is for the account the editor uses', () => {
+    assert.equal(loginCommand({}, false), 'claude auth login');
+    assert.equal(loginCommand({ CLAUDE_CONFIG_DIR: "/Users/a/it's work" }, false), "CLAUDE_CONFIG_DIR='/Users/a/it'\\''s work' claude auth login");
+    assert.equal(loginCommand({ CLAUDE_CONFIG_DIR: 'C:\\work' }, true), "$env:CLAUDE_CONFIG_DIR='C:\\work'; claude auth login");
+  });
   test('film source is read as data, never run', () => {
     const T = { cuts: [10, 20], end: 90 };
     const names = (n) => ({ T })[n];
