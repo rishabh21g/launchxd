@@ -70,6 +70,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CATEGORIES, loadLibrary } from './library-catalog.mjs';
+import { plain } from './plain.mjs';
 import { staleKitWarning } from './kit-version.mjs';
 
 const require = createRequire(path.join(process.cwd(), 'package.json'));
@@ -408,19 +409,9 @@ function filmConst(name, texts = filmTexts(), env = {}, depth = 0) {
   let expr = null;
   for (const s of texts) { expr = constText(s, name); if (expr !== null) break; }
   if (expr === null) throw new Error(`no plain const ${name} in the film's files`);
-  for (let k = 0; k < 40; k++) {
-    try {
-      const keys = Object.keys(env);
-      const v = new Function(...keys, `"use strict"; return (${expr});`)(...keys.map((x) => env[x]));
-      env[name] = v;
-      return v;
-    } catch (e) {
-      const miss = /^(\w+) is not defined/.exec(e.message)?.[1];
-      if (!miss || miss === name) throw e;
-      env[miss] = filmConst(miss, texts, env, depth + 1);
-    }
-  }
-  throw new Error(`${name} could not be read`);
+  // `name` itself is not in env yet, so a constant that needs its own value runs out of depth instead of looping
+  env[name] = plain(expr, (x) => filmConst(x, texts, env, depth + 1));
+  return env[name];
 }
 
 /** Frame numbers out of a value (a number, or arrays of them, nested). */

@@ -3,6 +3,7 @@
 // (library, check) and library-docs.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
+import { plain } from './plain.mjs';
 
 /**
  * Each category: its folder (src/kit/library/<folder>), its catalogue file (catalog/<category>.ts), its section file
@@ -32,7 +33,7 @@ export const arrayOf = (src, file) => {
   const b = src.lastIndexOf('];');
   if (a < 0 || b < a) throw new Error(`${file}: no "export const NAME: ... = [ ... ];"`);
   try {
-    return new Function(`"use strict"; return (${src.slice(a + 2, b + 1)});`)();
+    return plain(src.slice(a + 2, b + 1));
   } catch (e) {
     throw new Error(`${file}: the entries are not plain data (${e.message})`);
   }
