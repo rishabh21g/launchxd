@@ -325,6 +325,10 @@ def exercise(root, font):
     assert np.any(frame.makeImageSnapshot().toarray() != reference)
     kt.roll(canvas, line, kt.title(font, "A shorter line"), 0.5, paint)
     print("Checking the placement and changing emphasis of a single reading line")
+    # A space has no outline: every letter after it still has to be its own.
+    spaced = lt.shape(font, "a b a").place(100, 0, 0).clusters
+    assert [c.text for c in spaced] == ["a", "b", "a"]
+    assert spaced[0].path.countPoints() == spaced[2].path.countPoints() != spaced[1].path.countPoints()
     variants = kt.alternates(font, ["Read the", "Read the label", "Read the page", "Read the proof"],
                              prefix="Read the", tracking=-.01)
     common = [l.select("Read the") for l in variants]
