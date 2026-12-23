@@ -556,7 +556,7 @@
   </style>
 </head>
 <body>
-  <a class="announce" href="#editor"><span class="tag">New</span><span>Export your film from the LaunchXd editor, or ask for it in the chat →</span></a>
+  <a class="announce" href="#editor"><span class="tag">New</span><span>Smoother films: every export is now 60 fps with motion blur →</span></a>
 
   <header class="top">
     <div class="wrap bar">
@@ -718,7 +718,7 @@
         </ol>
         <div class="ed-notes">
           <p>Preview and place any of 192 motion pieces from the library. The editor suggests taste rules from the edits you keep and undo, and uses only the ones you approve.</p>
-          <p>Press Export, or type “export the video”, and choose where to save it. Press <code>?</code> for the keyboard shortcuts.</p>
+          <p>Press Export, or type “export the video”, and choose where to save it. You get a 1080p video at 60 fps, with motion blur on what moves. Press <code>?</code> for the keyboard shortcuts.</p>
           <p>Needs Node.js 22+, FFmpeg and Claude Code. It opens films made with the React/Remotion kit. Python Studio films do not open in it yet.</p>
         </div>
       </div>
@@ -926,8 +926,12 @@ npx launchxd</code></pre>
             <p>Films made with the React/Remotion kit, which Director uses. Python Studio films do not open in it yet.</p>
           </details>
           <details>
+            <summary>How long does an export take?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>Often many minutes: it draws every moment of the film at 60 fps, and several more for each picture that moves, to blur it as a camera does. You can keep looking around the editor meanwhile. On a slow machine, run <code>node scripts/frames.mjs final --fast</code> in the film’s folder for 60 fps without the blur. Films made before 0.7.0 get the new quality from Export in the editor.</p>
+          </details>
+          <details>
             <summary>What do I get back?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>In the editor, a film you can keep changing and export as an MP4 to any folder. From your own agent, a loudness-checked 1080p60 master, editable source with rebuild commands, a script and shot list, and credits.</p>
+            <p>In the editor, a film you can keep changing and export as an MP4 to any folder. From your own agent, a loudness-checked 1080p60 master of the same quality, editable source with rebuild commands, a script and shot list, and credits.</p>
           </details>
         </div>
       </div>
