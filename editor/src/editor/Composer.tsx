@@ -4,6 +4,7 @@ import { Button } from '@/components/wensity/button';
 import { Textarea } from '@/components/wensity/text-area';
 
 type Props = {
+  id?: string;
   placeholder: string;
   autoFocus?: boolean;
   /** a library piece to use in this change */
@@ -14,7 +15,7 @@ type Props = {
 };
 
 /** The box a change is typed into. Enter sends; Shift+Enter makes a new line. A chosen piece can go without words. */
-export function Composer({ placeholder, autoFocus, piece, onDropPiece, onSend, onEscape }: Props) {
+export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSend, onEscape }: Props) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const ready = Boolean(text.trim() || piece) && !sending;
@@ -36,6 +37,7 @@ export function Composer({ placeholder, autoFocus, piece, onDropPiece, onSend, o
       )}
       <div className="flex items-end gap-1.5">
         <Textarea
+          id={id}
           autoFocus={autoFocus}
           variant="ghost"
           autoResize

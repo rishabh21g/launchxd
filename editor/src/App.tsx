@@ -1,5 +1,6 @@
-import { IconBooks, IconHeart, IconPlus, IconWand } from '@tabler/icons-react';
+import { IconBooks, IconHeart, IconKeyboard, IconPlus, IconWand } from '@tabler/icons-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useDefaultLayout } from 'react-resizable-panels';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Button } from '@/components/wensity/button';
@@ -8,10 +9,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/wensity/t
 import { post, useServer } from './editor/api';
 import { Composer } from './editor/Composer';
 import { Edits } from './editor/Edits';
+import { type Asked, ExportButton, videoName } from './editor/ExportButton';
 import { MakeCard } from './editor/MakeCard';
 import { Library } from './editor/Library';
 import { Start } from './editor/Start';
 import { Scenes } from './editor/Scenes';
+import { control, Shortcuts, TABS } from './editor/Shortcuts';
 import { TastePanel } from './editor/TastePanel';
 import { Transport } from './editor/Transport';
 import type { Edit, FilmServer, Scene, Selection } from './editor/types';
@@ -32,6 +35,9 @@ function Editor({ server }: { server: FilmServer }) {
   const stage = useStage(server.stage, server.build.id, picked ?? server.film, server.make?.status === 'running');
   const [piece, setPiece] = useState<string | null>(null);
   const [tab, setTab] = useState('edits');
+  const [exporting, setExporting] = useState(false);
+  const [asked, setAsked] = useState<Asked>(null);
+  const [help, setHelp] = useState(false);
   // an iframe swallows a pointer that crosses it, so the film lets go of it while the divider is held
   const [resizing, setResizing] = useState(false);
   // the split is remembered in this browser
@@ -74,14 +80,27 @@ function Editor({ server }: { server: FilmServer }) {
     if (key === 'Home') stage.seek(0);
     if (key === 'End') stage.seek(Infinity);
     if (key === 'Escape') stage.clear();
-    if (key.toLowerCase() === 'm') stage.mute();
+    const k = key.toLowerCase();
+    if (k === 'm') stage.mute();
+    if (k === 'e') setExporting(true);
+    if (k === '?') setHelp(true);
+    if (TABS[k]) setTab(TABS[k]);
+    if (k === '/') {
+      // at once, or what is typed next is taken for shortcuts; Taste has no box, so its tab changes first
+      if (tab === 'taste') flushSync(() => setTab('edits'));
+      document.getElementById('change')?.focus();
+    }
+    const ready = server.edits.findLast((x) => x.status === 'ready');
+    if (ready && k === 'k') void post('edits/keep', { id: ready.id });
+    if (ready && k === 'undo') void post('edits/undo', { id: ready.id });
   });
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      // a focused control keeps its own keys; Space on a button presses the button
-      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('button,input,textarea,[role=tab],[role=listbox],[role=combobox]')) return;
-      if ([' ', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) e.preventDefault();
-      onKey(e.key, e.shiftKey);
+      const undo = (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z';
+      if (e.altKey || ((e.metaKey || e.ctrlKey) && !undo) || control(e.target as HTMLElement, e.key)) return;
+      if (undo || [' ', 'ArrowLeft', 'ArrowRight', 'Home', 'End', '/'].includes(e.key)) e.preventDefault();
+      if (undo && e.repeat) return;
+      onKey(undo ? 'undo' : e.key, e.shiftKey);
     };
     addEventListener('keydown', down);
     return () => removeEventListener('keydown', down);
@@ -104,6 +123,15 @@ function Editor({ server }: { server: FilmServer }) {
   const send = async (request: string, selection: Selection | null) => {
     if (!film) return false;
     const ok = await post('edits', { request, film: film.film, frame: selection?.frame ?? stage.frame, fps: film.fps, selection, piece });
+    if (ok && ok.export) {
+      // asked for the video in words: with a folder it starts at once, without one the window asks
+      const { folder, name } = ok.export as { folder: string | null; name: string | null };
+      const said = { folder, name: name ?? videoName(server.project, film.film) };
+      if (folder && !making && (await post('export/start', { film: film.film, ...said }))) return true;
+      setAsked(said);
+      setExporting(true);
+      return true;
+    }
     if (ok) {
       stage.clear();
       setPiece(null);
@@ -133,7 +161,12 @@ function Editor({ server }: { server: FilmServer }) {
           <i className={`size-1.5 rounded-full ${server.online && !server.problem ? 'bg-primitive-success' : 'bg-destructive'}`} />
           {!server.online ? 'Not connected' : server.problem ? `${server.agent} is not ready` : server.agent}
         </span>
+        <Button size="sm" variant="ghost" className="w-7 px-0" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => setHelp(true)}>
+          <IconKeyboard />
+        </Button>
+        <ExportButton server={server} film={film?.film ?? null} blocked={Boolean(making) || !server.build.ok} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} asked={asked} />
       </header>
+      <Shortcuts open={help} onOpen={setHelp} />
       <ResizablePanelGroup orientation="horizontal" className={`min-h-0 flex-1 ${resizing ? '[&_iframe]:pointer-events-none' : ''}`} defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged}>
         <ResizablePanel id="film" minSize="420px">
         <main data-surface="panel" className="flex h-full min-w-0 flex-col rounded-xl border">
@@ -166,7 +199,7 @@ function Editor({ server }: { server: FilmServer }) {
             </TabsContent>
             {tab !== 'taste' && (
               <div className="shrink-0 border-t p-2.5">
-                <Composer piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : 'Change this moment, or the film'} onSend={(t) => send(t, null)} />
+                <Composer id="change" piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : 'Say a change, or “export the video”'} onSend={(t) => send(t, null)} />
               </div>
             )}
           </Tabs>

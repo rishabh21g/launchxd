@@ -2,13 +2,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createBuilder } from './build.mjs';
+import { createExporter, exportRequest } from './export.mjs';
 import { createEdits, typeCheck } from './edits.mjs';
 import { loadPieces, loadSkills, referencesDir } from './library.mjs';
 import { createTaste } from './taste.mjs';
 
 const SUGGEST_AFTER = 3;
 
-export async function openSession({ root, tools, agent, home, film = null, emit, held, check = () => typeCheck(root, tools.tsc) }) {
+export async function openSession({ root, tools, agent, home, film = null, emit, held: making, exporting, check = () => typeCheck(root, tools.tsc) }) {
   const builder = await createBuilder(root, tools);
   let buildNo = 0;
   let last = { ok: false, errors: [] };
@@ -33,6 +34,22 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
 
   const taste = createTaste(root, home);
   const pieces = loadPieces(root);
+  const exporter = createExporter({
+    root,
+    home,
+    tools: exporting,
+    hooks: {
+      emit,
+      busy: () => {
+        if (making()) throw new Error('The film is still being made. Export it when it is done.');
+        if (edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
+        if (!last.ok) throw new Error('The film does not build. Fix that first.');
+      },
+      ended: () => !closed && edits.release(),
+    },
+  });
+  // a film that changes halfway through a render comes out as two films: edits wait for the export too
+  const held = () => making() || exporter.busy();
   const edits = createEdits({ root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
@@ -69,11 +86,19 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     check,
     taste,
     edits,
+    exporter,
     last: () => last,
     file: builder.file,
-    state: () => ({ project: path.basename(root), root, film, build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root) }),
+    state: () => ({ project: path.basename(root), root, film, build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
     routes: {
-      edits: (b) => edits.add(b),
+      'export/start': (b) => exporter.start(b, (name) => /^\w[\w-]{0,79}$/.test(name)),
+      'export/stop': () => exporter.stop(),
+      'export/browse': (b) => exporter.browse(b.folder),
+      'export/reveal': () => exporter.reveal(),
+      edits: (b) => {
+        const wanted = b.selection || b.piece ? null : exportRequest(b.request);
+        return wanted ? { export: wanted } : edits.add(b);
+      },
       'edits/stop': (b) => edits.stop(b.id),
       'edits/keep': (b) => (edits.keep(b.id), afterDecision()),
       'edits/undo': async (b) => (await edits.undo(b.id), afterDecision()),
@@ -88,6 +113,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       closed = true;
       clearTimeout(timer);
       watcher.close();
+      await exporter.close();
       await edits.shutdown();
       await building;
       await builder.dispose();

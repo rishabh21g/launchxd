@@ -53,7 +53,7 @@ const readBody = (req) =>
  * Starts the editor on a film (`root`), or on the start screen of a folder (`cwd`) when there is no film yet.
  * `load`, `check` and `make` are replaced in tests.
  */
-export async function startEditor({ root = null, cwd = root ? path.dirname(root) : process.cwd(), name = '', agent, port = 0, film = null, home, tools, load = (r) => tools ?? loadTools(r), check, make = {} }) {
+export async function startEditor({ root = null, cwd = root ? path.dirname(root) : process.cwd(), name = '', agent, port = 0, film = null, home, tools, load = (r) => tools ?? loadTools(r), check, make = {}, exporting = {} }) {
   const token = randomBytes(24).toString('base64url');
   const clients = new Set();
   const uploads = createUploads();
@@ -79,10 +79,11 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   const held = () => Boolean(maker?.running());
   const busy = () => {
     if (held()) throw new Error('A film is being made. Stop it first.');
+    if (session?.exporter.busy()) throw new Error('A video is being exported. Wait for it, or stop it first.');
     if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
   };
   const open = async (dir, first = null) => {
-    const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, ...(check ? { check } : {}) });
+    const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, exporting, ...(check ? { check } : {}) });
     await session?.close();
     session = next;
   };

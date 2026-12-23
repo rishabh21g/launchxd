@@ -20,6 +20,8 @@ It needs Node.js 22 or later. The agents come from GitHub through the open `skil
 
 - **Library:** watch the kit's motion pieces move, pick one, and click where it goes.
 - **Taste:** the edits you keep and undo turn into suggested rules, such as "slower entrances". Only the ones you approve are used, in every film or just this one. They are saved in `~/.launchxd/taste.json` and in the film's `taste.json`.
+- **Export:** press Export, or type "export the video" where you type changes. It asks for a folder and a name, and never replaces a video that is already there. "Export to ~/Desktop as launch" starts at once.
+- **Shortcuts:** Space plays, the arrow keys step through frames, `/` starts a change, `K` keeps the newest one and `Cmd/Ctrl+Z` undoes it. Press `?` for all of them.
 - **Any agent:** changes made from another terminal show up too.
 
 It works with films made with the LaunchXd Remotion kit, and needs [Claude Code](https://claude.com/claude-code) installed and signed in; edits use your account. It runs on your machine only, and your film plays on its own local address so that nothing in it can reach the editor's controls. What the agent it starts can do:

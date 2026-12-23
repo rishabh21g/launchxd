@@ -1,0 +1,74 @@
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/wensity/dialog';
+import { Kbd } from '@/components/wensity/kbd';
+
+/** The side tabs by number, in the order they show. */
+export const TABS: Record<string, string> = { '1': 'edits', '2': 'library', '3': 'taste' };
+
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+const LIST: { title: string; keys: [string, string[]][] }[] = [
+  {
+    title: 'Playback',
+    keys: [
+      ['Play or pause', ['Space']],
+      ['Back or forward one frame', ['←', '→']],
+      ['Back or forward ten frames', ['Shift ←', 'Shift →']],
+      ['Start or end', ['Home', 'End']],
+      ['Sound on or off', ['M']],
+    ],
+  },
+  {
+    title: 'Changes',
+    keys: [
+      ['Type a change', ['/']],
+      ['Keep the newest change', ['K']],
+      ['Undo the newest change', [`${MOD} Z`]],
+      ['Clear the selection', ['Esc']],
+    ],
+  },
+  {
+    title: 'Editor',
+    keys: [
+      ['Edits, Library, Taste', ['1', '2', '3']],
+      ['Export the video', ['E']],
+      ['Show these shortcuts', ['?']],
+    ],
+  },
+];
+
+/** Does what is focused use this key itself? Typing always does; a button only needs the keys that press it. */
+export function control(at: HTMLElement, key: string) {
+  if (at.closest('[role=dialog],[role=alertdialog],[role=listbox],textarea,input:not([type=range]),[contenteditable=true]')) return true;
+  if (at.closest('[role=tab],[role=combobox],[role=slider],[role=separator],input[type=range]')) return [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key);
+  return Boolean(at.closest('button,a')) && [' ', 'Enter'].includes(key);
+}
+
+export function Shortcuts({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Keyboard shortcuts</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-5">
+          {LIST.map((g) => (
+            <section key={g.title}>
+              <h3 className="mb-2 text-xs font-medium text-muted-foreground">{g.title}</h3>
+              <dl className="flex flex-col gap-2 text-sm">
+                {g.keys.map(([what, keys]) => (
+                  <div key={what} className="flex items-center justify-between gap-4">
+                    <dt>{what}</dt>
+                    <dd className="flex gap-1">
+                      {keys.map((k) => (
+                        <Kbd key={k}>{k}</Kbd>
+                      ))}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  );
+}

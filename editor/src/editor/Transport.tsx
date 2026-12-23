@@ -12,13 +12,13 @@ export function Transport({ stage }: { stage: Stage }) {
   const { film, frame, playing, muted } = stage;
   return (
     <footer className="flex h-14 shrink-0 items-center gap-1 border-t px-3">
-      <Button variant="ghost" size="icon" aria-label="Back one frame" disabled={!film} onClick={() => stage.seek(frame - 1)}>
+      <Button variant="ghost" size="icon" aria-label="Back one frame" title="Back one frame (←)" disabled={!film} onClick={() => stage.seek(frame - 1)}>
         <IconPlayerTrackPrev />
       </Button>
-      <Button variant="secondary" size="icon" aria-label={playing ? 'Pause' : 'Play'} disabled={!film} onClick={stage.toggle}>
+      <Button variant="secondary" size="icon" aria-label={playing ? 'Pause' : 'Play'} title={`${playing ? 'Pause' : 'Play'} (Space)`} disabled={!film} onClick={stage.toggle}>
         {playing ? <IconPlayerPauseFilled /> : <IconPlayerPlayFilled />}
       </Button>
-      <Button variant="ghost" size="icon" aria-label="Forward one frame" disabled={!film} onClick={() => stage.seek(frame + 1)}>
+      <Button variant="ghost" size="icon" aria-label="Forward one frame" title="Forward one frame (→)" disabled={!film} onClick={() => stage.seek(frame + 1)}>
         <IconPlayerTrackNext />
       </Button>
       <span className="w-20 pl-2 font-mono text-xs tabular-nums">{film ? clock(frame, film.fps) : '0:00.00'}</span>
@@ -39,7 +39,7 @@ export function Transport({ stage }: { stage: Stage }) {
       <span className="w-24 pl-3 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
         {frame} / {film ? film.duration - 1 : 0} f
       </span>
-      <Button variant="ghost" size="icon" aria-label={muted ? 'Turn sound on' : 'Mute'} onClick={stage.mute}>
+      <Button variant="ghost" size="icon" aria-label={muted ? 'Turn sound on' : 'Mute'} title={`${muted ? 'Turn sound on' : 'Mute'} (M)`} onClick={stage.mute}>
         {muted ? <IconVolumeOff /> : <IconVolume />}
       </Button>
     </footer>

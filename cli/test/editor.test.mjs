@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, afterEach, describe, test } from 'node:test';
 import { claudeReader, loginCommand } from '../editor/agent.mjs';
+import { exportRequest, place, readFolder, readName } from '../editor/export.mjs';
 import { countLines } from '../editor/files.mjs';
 import { plain } from '../editor/plain.mjs';
 import { claudeCommand, runner } from '../editor/proc.mjs';
@@ -283,6 +284,82 @@ describe('edits', () => {
     await until(await ask(), 'ready');
     await until(await ask(), 'ready');
     assert.deepEqual(prompts.map((p) => p.sessionId), [null, 's1', null]);
+  });
+});
+
+describe('exporting', () => {
+  let ran;
+  let render;
+  const begin = async () => {
+    await ed.close();
+    ran = [];
+    render = async (args) => fs.writeFileSync(path.join(root, args.at(-1)), 'video');
+    fs.mkdirSync(path.join(root, 'out'));
+    const run = async (cmd, args) => (ran.push([cmd, ...args]), { ok: true, out: '', ...(await render(args)) });
+    ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [], exporting: { run, ffmpeg: async () => {} } });
+  };
+  const ended = async () => {
+    for (let i = 0; i < 200; i++) {
+      const { job } = (await hello()).export;
+      if (job && job.status !== 'running') return job;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.fail('the export never ended');
+  };
+  test('renders the film and puts it where the person said, without replacing anything', async () => {
+    await begin();
+    const to = temp();
+    fs.writeFileSync(path.join(to, 'Launch.mp4'), 'mine');
+    assert.equal((await post('export/start', { film: 'main', folder: to, name: 'Launch.mp4' })).status, 200);
+    const job = await ended();
+    assert.deepEqual([job.status, job.file], ['done', path.join(to, 'Launch-2.mp4')]);
+    assert.equal(fs.readFileSync(path.join(to, 'Launch.mp4'), 'utf8'), 'mine');
+    assert.equal(fs.readFileSync(job.file, 'utf8'), 'video');
+    assert.deepEqual(ran[0].slice(1, 5), [path.join('scripts', 'frames.mjs'), 'final', '--film', 'main']);
+    assert.deepEqual(fs.readdirSync(path.join(root, 'out')), []);
+    assert.equal((await hello()).export.folder, to); // asked again next time, starting from here
+  });
+  test('edits wait for it, and a second one is refused', async () => {
+    await begin();
+    let finish;
+    render = () => new Promise((r) => (finish = () => r({ ok: false, out: 'Out of memory' })));
+    const b = { film: 'main', folder: temp(), name: 'x' };
+    await post('export/start', b);
+    assert.match((await post('export/start', b)).text, /being exported/);
+    steps = [write('changed')];
+    const id = await ask();
+    assert.equal((await hello()).edits.find((e) => e.id === id).status, 'queued');
+    assert.equal(prompts.length, 0);
+    finish();
+    assert.deepEqual([(await ended()).error], ['Out of memory']);
+    await until(id, 'ready');
+  });
+  test('says what is wrong before it renders', async () => {
+    await begin();
+    const good = { film: 'main', folder: temp(), name: 'x' };
+    for (const [b, re] of [[{ folder: '' }, /which folder/], [{ folder: 'Movies' }, /whole path/], [{ folder: path.join(root, 'none') }, /no folder/], [{ name: '../x' }, /cannot be used/], [{ name: ' .mp4' }, /a name/], [{ film: '--props' }, /not here/]]) {
+      const r = await post('export/start', { ...good, ...b });
+      assert.equal(r.status, 400);
+      assert.match(r.text, re);
+    }
+    assert.equal(ran.length, 0);
+  });
+  test('asked for in the chat, it is an export and not an edit', async () => {
+    await begin();
+    assert.deepEqual(JSON.parse((await post('edits', { request: 'Render the video to ~/Desktop as launch', film: 'main', frame: 0, fps: 30, selection: null })).text), { export: { folder: '~/Desktop', name: 'launch' } });
+    assert.equal(prompts.length, 0);
+    const none = { folder: null, name: null };
+    for (const t of ['export', 'Export the video', 'render it', 'please render the final film.', 'Can you export my video?', 'save the video please']) assert.deepEqual(exportRequest(t), none, t);
+    assert.deepEqual(exportRequest('export to my desktop'), { folder: '~/Desktop', name: null });
+    assert.deepEqual(exportRequest('save it in "/tmp/My films" as "Big day"'), { folder: '/tmp/My films', name: 'Big day' });
+    for (const t of ['render the logo bigger', 'export button should glow', 'make the video slower', 'render it in slow motion', 'save the last scene for the logo', 'render the film in black and white']) assert.equal(exportRequest(t), null, t);
+  });
+  test('names and folders', () => {
+    const d = temp();
+    assert.equal(readName(' My film.MP4 '), 'My film');
+    assert.equal(readFolder(`${d}/`), d);
+    fs.writeFileSync(path.join(d, 'a'), '1');
+    assert.equal(place(path.join(d, 'a'), d, 'v'), path.join(d, 'v.mp4'));
   });
 });
 

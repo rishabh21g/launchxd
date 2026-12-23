@@ -107,9 +107,11 @@ const label = (node) => {
 
 // the page owns the shortcuts, so keys pressed after a click on the film still reach it
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if ([' ', 'ArrowLeft', 'ArrowRight', 'Escape', 'Home', 'End'].includes(e.key)) e.preventDefault();
-  send('key', { key: e.key, shift: e.shiftKey });
+  const undo = (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z';
+  if (e.altKey || ((e.metaKey || e.ctrlKey) && !undo)) return;
+  if (undo || [' ', 'ArrowLeft', 'ArrowRight', 'Escape', 'Home', 'End', '/'].includes(e.key)) e.preventDefault();
+  if (undo && e.repeat) return;
+  send('key', { key: undo ? 'undo' : e.key, shift: e.shiftKey });
 });
 
 // ---------------------------------------------------------------- the page's orders

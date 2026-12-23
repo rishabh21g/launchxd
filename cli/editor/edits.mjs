@@ -189,7 +189,7 @@ export function createEdits({ held = () => false, root, pieces = [], agent, tast
     async undo(id) {
       const e = get(id);
       if (OPEN.has(e.status) || e.status === 'undone' || !e.files.length) throw new Error('There is nothing to undo.');
-      if (held()) throw new Error('Wait until the film is made, or stop it first.');
+      if (held()) throw new Error('Wait until the film is made or exported, or stop that first.');
       if (running) throw new Error('Wait for the edit that is running, or stop it first.');
       // work out every file first: an undo happens whole or not at all
       const next = e.files.map((f) => {
