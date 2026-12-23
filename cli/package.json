@@ -1,7 +1,7 @@
 {
   "name": "launchxd",
   "version": "0.5.1",
-  "description": "Install LaunchXd, motion design for coding agents, into Claude Code, Codex, Cursor and other agents, and edit its films live: click anything, say what should change.",
+  "description": "Launch films made by agents, changed by you. Describe your launch, watch the film being made in your browser, then click anything in it and say what should change.",
   "bin": {
     "launchxd": "bin/launchxd.js"
   },

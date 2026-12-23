@@ -1,6 +1,6 @@
 # launchxd
 
-Motion design for coding agents.
+Launch films made by agents, changed by you.
 
 ```sh
 npx launchxd

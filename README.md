@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <strong>Motion design for coding agents.</strong><br>
-  Give your agent a brief. Get back a finished launch film <em>and the code to change it</em>.
+  <strong>Launch films made by agents, changed by you.</strong><br>
+  Describe your launch and watch it being made. Then click anything in it and say what should change.
 </p>
 
 <p align="center">

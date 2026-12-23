@@ -10,7 +10,7 @@ export function Hero() {
       <div className={WRAP}>
         <div className="mb-10 flex flex-wrap gap-2"><Support variant="default" size="sm" /></div>
         <div className="grid gap-8 lg:grid-cols-[1fr_26rem] lg:items-end">
-          <h1 className="max-w-[12ch] font-heading text-[2.875rem] leading-[0.98] font-medium tracking-[-0.045em] text-balance sm:text-[5.25rem]">Motion design for coding agents</h1>
+          <h1 className="max-w-[14ch] font-heading text-[2.875rem] leading-[0.98] font-medium tracking-[-0.045em] text-balance sm:text-[5.25rem]">Launch films made by agents, changed by you</h1>
           <div>
             <p className="text-lg text-pretty">Describe your launch film and watch agents make it. Then click anything in it and say what should change.</p>
             <CopyCommand command={COMMAND} className="mt-6 w-full justify-between" />

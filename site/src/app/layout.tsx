@@ -7,7 +7,7 @@ const rethink = Rethink_Sans({ subsets: ['latin'], variable: '--font-rethink' })
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
 const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' });
 
-const image = { url: '/og.png', width: 1200, height: 630, alt: 'LaunchXd: Motion design for coding agents, above a frame from the LaunchXd trailer' };
+const image = { url: '/og.png', width: 1200, height: 630, alt: 'LaunchXd: Launch films made by agents, changed by you, above a frame from the LaunchXd trailer' };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
