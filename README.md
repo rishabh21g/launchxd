@@ -33,20 +33,14 @@
 ## Start
 
 ```sh
-npx launchxd edit
-```
-
-The start screen opens in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change.
-
-You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) and [Claude Code](https://claude.com/claude-code), signed in. It runs on your machine and uses your Claude account.
-
-Prefer your own agent? Install the bundle into Claude Code, Codex, Cursor and others, then ask:
-
-```sh
 npx launchxd
 ```
 
-In Claude Code you can also add it as a plugin: `/plugin marketplace add rishabh21g/launchxd`, then `/plugin install launchxd@launchxd`.
+That is all. It installs the five agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change.
+
+You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) and [Claude Code](https://claude.com/claude-code), signed in. It runs on your machine and uses your Claude account.
+
+Prefer to work in your own agent? The same command adds all five to Claude Code, Codex, Cursor and others. Then ask:
 
 > Use $launchxd-studio to make a 20-second launch film for our translator. Show how one invitation changes when you write to a friend instead of a client.
 
@@ -60,7 +54,7 @@ In Claude Code you can also add it as a plugin: `/plugin marketplace add rishabh
 | **[Talking head](skills/launchxd-talking-head/SKILL.md)** | Cuts and animates a video of someone speaking. |
 | **[Scout](skills/launchxd-assets/SKILL.md)** | Finds open-licence music, sounds, fonts, icons and photos, with credits. |
 
-Every film comes with its source, so any line, colour or move can be changed later. Setup for each agent, sample briefs and plugin installs are in the [guide](docs/GUIDE.md).
+Every film comes with its source, so any line, colour or move can be changed later. Setup for each agent and sample briefs are in the [guide](docs/GUIDE.md).
 
 ## Contributing
 

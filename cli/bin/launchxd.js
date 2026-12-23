@@ -1,44 +1,54 @@
 #!/usr/bin/env node
-// Installs the LaunchXd skills from GitHub with the open skills CLI.
-//   npx launchxd                      all five skills, for the agents it detects
-//   npx launchxd -g                   the same, for every project on this machine
-//   npx launchxd --skill launchxd-studio
-//   npx launchxd edit [folder]        open a film in the editor
-// Any other arguments are passed straight to `skills add`.
+// One command: installs LaunchXd's agents where they are missing, then opens the editor.
+//   npx launchxd                      in any folder, or in a film's folder
+//   npx launchxd my-film              that film
+// `install` is what the editor itself calls for the first half; `edit`, `-g` and `--skill` are older spellings.
 "use strict";
 
 const { spawn } = require("node:child_process");
 
 const REPO = "rishabh21g/launchxd";
+const EDITOR_FLAGS = /^--(film|port|no-open)(=|$)/;
 const args = process.argv.slice(2);
 
-if (args[0] === "edit") {
+if (args[0] === "-h" || args[0] === "--help") {
+  console.log(`Usage: npx launchxd [film-folder] [options]
+
+Installs LaunchXd's five agents if they are missing, then opens the editor in your browser. In a film's folder it opens
+that film. Anywhere else it opens the start screen: say what the film is about and watch it being made.
+
+  --film <id>   open this film (a key in src/films.ts)
+  --port <n>    use this port (default 4117, or a free one)
+  --no-open     print the link without opening the browser
+
+The agents work in Claude Code, Codex, Cursor and others too: after this, ask yours to use $launchxd-studio.
+
+See https://github.com/${REPO}`);
+} else if (args[0] === "install") {
+  install(args.slice(1));
+} else if (args[0] === "edit") {
+  edit(args.slice(1));
+} else if (args.length && args[0].startsWith("-") && !EDITOR_FLAGS.test(args[0])) {
+  // `npx launchxd -g` and `--skill <name>` worked before there was an editor
+  install(args);
+} else if (!args.length && !process.stdout.isTTY) {
+  // run by another program, such as a coding agent: a server that never ends is not what it wants
+  install([]);
+} else {
+  edit(args);
+}
+
+function edit(rest) {
   if (Number(process.versions.node.split(".")[0]) < 22) {
     console.error(`launchxd: the editor needs Node.js 22 or newer (this is ${process.versions.node}).`);
     process.exit(1);
   }
-  import("../editor/main.mjs").then((m) => m.main(args.slice(1)));
-} else {
-  install();
+  import("../editor/main.mjs").then((m) => m.main(rest));
 }
 
-function install() {
-  if (args.includes("-h") || args.includes("--help")) {
-    console.log(`Usage: npx launchxd [options]
-
-Installs LaunchXd (${REPO}) into your coding agents.
-
-  npx launchxd                          install all five skills
-  npx launchxd -g                       install for every project on this machine
-  npx launchxd --skill launchxd-studio  install one skill
-  npx launchxd edit [film-folder]       open a film in the editor (edit --help for more)
-
-Other options are passed to \`npx skills add\`. See https://github.com/${REPO}`);
-    process.exit(0);
-  }
-
-  const picksSkills = args.some((a) => a === "--all" || a === "-s" || a === "--skill" || a.startsWith("--skill="));
-  const skillsArgs = ["-y", "--package=skills", "--", "skills", "add", REPO, ...(picksSkills ? [] : ["--all"]), ...args];
+function install(rest) {
+  const picksSkills = rest.some((a) => a === "--all" || a === "-s" || a === "--skill" || a.startsWith("--skill="));
+  const skillsArgs = ["-y", "--package=skills", "--", "skills", "add", REPO, ...(picksSkills ? [] : ["--all"]), ...rest];
 
   const npx = process.platform === "win32" ? "npx.cmd" : "npx";
   // When this runs under `npx launchxd`, npm passes its own package choice down through the

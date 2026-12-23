@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 
 const [bin, film] = process.argv.slice(2);
-const child = spawn(process.execPath, [bin, 'edit', film, '--no-open', '--port', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+const child = spawn(process.execPath, [bin, film, '--no-open', '--port', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
 const give = setTimeout(() => done(new Error('the editor did not start in 60 s')), 60_000);
 function done(e) {
   clearTimeout(give);

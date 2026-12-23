@@ -1,21 +1,16 @@
-// npx launchxd edit [folder] [--film id] [--port n] [--no-open]
+// npx launchxd [folder] [--film id] [--port n] [--no-open]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { claude } from './agent.mjs';
 import { loadMake } from './make.mjs';
 import { findProject, isFilm, loadTools, ProjectError } from './project.mjs';
 import { startEditor } from './server.mjs';
+import { agentsReady } from './start.mjs';
 
-const HELP = `Usage: npx launchxd edit [film-folder] [options]
-
-Makes and edits LaunchXd films in the browser. In a film's folder it opens that film. Anywhere else it opens the start
-screen: say what the film is about, add a reference if you have one, and watch it being made.
-
-  --film <id>   open this film (a key in src/films.ts)
-  --port <n>    use this port (default 4117, or a free one)
-  --no-open     print the link without opening the browser`;
+const CLI = fileURLToPath(new URL('../bin/launchxd.js', import.meta.url));
 
 function open(url) {
   const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]] : ['xdg-open', [url]];
@@ -40,13 +35,24 @@ export function whereTo(given, cwd = process.cwd()) {
   }
 }
 
+/** Installs the agents in `cwd` when any is missing. A failure is told and is not the end: the start screen offers it too. */
+export async function ensureAgents(cwd, install = () => new Promise((r) => spawn(process.execPath, [CLI, 'install'], { cwd, stdio: 'inherit' }).on('error', () => r(1)).on('close', r))) {
+  if (agentsReady(cwd)) return true;
+  console.log('Installing LaunchXd’s agents (once per folder)');
+  await install();
+  if (agentsReady(cwd)) return true;
+  console.log('\nThe agents are not installed; the reason is above. The editor opens anyway: films you have can be edited.');
+  return false;
+}
+
 export async function main(argv) {
+  if (argv[0] === '-h' || argv[0] === '--help') return void spawn(process.execPath, [CLI, '--help'], { stdio: 'inherit' });
   try {
-    const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { film: { type: 'string' }, port: { type: 'string' }, 'no-open': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
-    if (values.help) return console.log(HELP);
+    const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { film: { type: 'string' }, port: { type: 'string' }, 'no-open': { type: 'boolean' } } });
     const port = values.port === undefined ? 4117 : Number(values.port);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new ProjectError('--port needs a number from 0 to 65535.');
     const at = whereTo(positionals[0]);
+    await ensureAgents(at.root ?? at.cwd);
     const opts = { ...at, agent: claude, film: values.film ?? null };
     if (at.root) {
       // say what is missing before anything starts; a film cut off while it was set up is finished in the editor

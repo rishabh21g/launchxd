@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, beforeEach, describe, test } from 'node:test';
 import { readBrief } from '../editor/make.mjs';
-import { whereTo } from '../editor/main.mjs';
+import { ensureAgents, whereTo } from '../editor/main.mjs';
 import { startEditor } from '../editor/server.mjs';
 
 const made = [];
@@ -20,6 +20,8 @@ const put = (file, text) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
 };
+// the agents on the computer the tests run on are not part of them
+process.env.HOME = process.env.USERPROFILE = temp();
 const FILM = 'src/films/main/Film.tsx';
 
 let cwd;
@@ -56,9 +58,10 @@ beforeEach(async () => {
      fs.mkdirSync(path.join(d, 'src/films/main'), { recursive: true }); fs.mkdirSync(path.join(d, 'scripts')); fs.writeFileSync(path.join(d, 'package.json'), '{}');
      fs.writeFileSync(path.join(d, 'src/films.ts'), '  main: { component: Film, duration, fps: 30 },'); fs.writeFileSync(path.join(d, '${FILM}'), 'Replace me');`,
   );
-  put(path.join(kit, 'kit/scripts/plain.mjs'), '');
+  put(path.join(kit, 'kit/scripts/safe.mjs'), '');
   const s = path.join(cwd, 'skills/launchxd-inspire');
   put(path.join(s, 'SKILL.md'), '');
+  for (const a of ['assets', 'studio', 'talking-head']) put(path.join(cwd, `skills/launchxd-${a}/SKILL.md`), '');
   put(path.join(s, 'scripts/grab.py'), "const fs = require('fs'); if (process.argv[2].includes('locked')) { console.log('needs a login'); process.exit(1); } fs.mkdirSync('refs/x-1', { recursive: true }); fs.writeFileSync('refs/x-1/source.json', JSON.stringify(process.argv.slice(2)));");
   put(path.join(s, 'scripts/dna.py'), "const fs = require('fs'); fs.mkdirSync(process.argv[4], { recursive: true }); fs.writeFileSync(process.argv[4] + '/dna.json', '{}');");
   put(path.join(s, 'scripts/style.py'), "require('fs').writeFileSync('STYLE.md', process.argv.slice(2).join(' '));");
@@ -203,7 +206,7 @@ describe('making a film', () => {
     await ok('start/create', { prompt: 'My film', images });
     const { root } = await status('done');
     assert.deepEqual(['image.png', 'image-2.png'].map((n) => fs.readFileSync(path.join(root, 'public/brand', n), 'utf8')), ['a', 'b']);
-    fs.rmSync(path.join(cwd, 'skills/launchxd/kit/scripts/plain.mjs'));
+    fs.rmSync(path.join(cwd, 'skills/launchxd/kit/scripts/safe.mjs'));
     await ok('start/new');
     assert.equal((await hello()).skills, false);
   });
@@ -265,6 +268,16 @@ describe('the start screen', () => {
     assert.equal(name({ prompt: 'x', name: '../../Oh No' }), 'oh-no');
     fs.mkdirSync(path.join(cwd, 'oh-no'));
     assert.equal(name({ prompt: 'x', name: 'oh-no' }), 'oh-no-2');
+  });
+  test('one command installs what is missing, and only then', async () => {
+    let asked = 0;
+    assert.equal(await ensureAgents(cwd, async () => asked++), true);
+    assert.equal(asked, 0);
+    const gone = path.join(cwd, 'skills/launchxd-assets');
+    fs.rmSync(gone, { recursive: true });
+    assert.equal(await ensureAgents(cwd, async () => put(path.join(gone, 'SKILL.md'), '')), true);
+    fs.rmSync(gone, { recursive: true });
+    assert.equal(await ensureAgents(cwd, async () => 1), false);
   });
   test('opens for a folder without a film, and goes straight to a film', () => {
     assert.deepEqual(whereTo(undefined, cwd), { cwd });

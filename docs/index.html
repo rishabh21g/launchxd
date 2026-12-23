@@ -598,8 +598,8 @@
             <div class="cmd">
               <span class="cmd-k">Copy</span>
               <span class="dollar" aria-hidden="true">$</span>
-              <code id="hero-cmd">npx launchxd edit</code>
-              <button class="copy-btn" type="button" data-copy="hero-cmd" aria-label="Copy the command that opens the editor">
+              <code id="hero-cmd">npx launchxd</code>
+              <button class="copy-btn" type="button" data-copy="hero-cmd" aria-label="Copy the command">
                 <svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
                 <svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
               </button>
@@ -607,15 +607,7 @@
             <a class="btn" href="https://github.com/rishabh21g/launchxd">Star on GitHub →</a>
           </div>
           <div class="works">
-            <span class="works-k">Or use your own agent</span>
-            <div class="cmd">
-              <span class="dollar" aria-hidden="true">$</span>
-              <code id="bundle-cmd">npx launchxd</code>
-              <button class="copy-btn" type="button" data-copy="bundle-cmd" aria-label="Copy the install command">
-                <svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
-                <svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
-              </button>
-            </div>
+            <span class="works-k">Also works in</span>
             <span class="chip">Claude Code</span>
             <span class="chip">Codex</span>
             <span class="chip">Cursor and others</span>
@@ -656,7 +648,7 @@
         <div class="head">
           <span class="label">Editor</span>
           <h2>Point at it. <span class="mk">Say what changes.</span></h2>
-          <p><code>npx launchxd edit</code> opens in your browser. It runs on your machine and uses your own Claude Code account.</p>
+          <p>One command installs the agents and opens the editor in your browser. It runs on your machine and uses your own Claude Code account.</p>
         </div>
         <ol class="ed">
           <li>
@@ -859,41 +851,13 @@
         <div class="head">
           <span class="label">Install</span>
           <h2>Open the editor, or use your own agent</h2>
-          <p>The editor needs only its one command. To brief your own agent, pick one install method.</p>
+          <p>One command installs all five agents and opens the editor.</p>
         </div>
         <div class="tryit">
           <span class="brk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <div class="tabs" role="tablist" aria-label="Install method">
-            <button class="tab" role="tab" aria-selected="true" aria-controls="p-editor" id="t-editor">Editor</button>
-            <button class="tab" role="tab" aria-selected="false" aria-controls="p-skills" id="t-skills" tabindex="-1">Any agent</button>
-            <button class="tab" role="tab" aria-selected="false" aria-controls="p-claude" id="t-claude" tabindex="-1">Claude Code</button>
-            <button class="tab" role="tab" aria-selected="false" aria-controls="p-codex" id="t-codex" tabindex="-1">Codex CLI</button>
-          </div>
-          <div class="panel" role="tabpanel" id="p-editor" aria-labelledby="t-editor">
-<pre class="block"><code><span class="c"># opens the start screen in your browser</span>
-<span class="c"># needs Node.js 22+, FFmpeg and Claude Code</span>
-npx launchxd edit</code></pre>
-          </div>
-          <div class="panel" role="tabpanel" id="p-skills" aria-labelledby="t-skills" hidden>
-<pre class="block"><code><span class="c"># all five agents, for every coding agent it detects on this machine</span>
-npx launchxd
-<span class="c"># the same, without the npm wrapper</span>
-npx skills add rishabh21g/launchxd --all
-<span class="c"># or only Studio</span>
-npx skills add rishabh21g/launchxd --skill launchxd-studio
-<span class="c"># or only Talking head</span>
-npx skills add rishabh21g/launchxd --skill launchxd-talking-head
-<span class="c"># or only Inspire</span>
-npx skills add rishabh21g/launchxd --skill launchxd-inspire</code></pre>
-          </div>
-          <div class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden>
-<pre class="block"><code><span class="c"># run inside Claude Code, one at a time</span>
-/plugin marketplace add rishabh21g/launchxd
-/plugin install launchxd@launchxd</code></pre>
-          </div>
-          <div class="panel" role="tabpanel" id="p-codex" aria-labelledby="t-codex" hidden>
-<pre class="block"><code>codex plugin marketplace add rishabh21g/launchxd
-codex plugin add launchxd@launchxd</code></pre>
+          <div class="panel">
+<pre class="block"><code><span class="c"># needs Node.js 22+, FFmpeg and Claude Code</span>
+npx launchxd</code></pre>
           </div>
           <p class="prompt"><span class="prompt-k">In your own agent, write a brief</span>Use $launchxd-studio to make a 20-second feature film for our translator. Show how the same invitation changes when you write to a friend instead of a new client.</p>
         </div>
@@ -930,7 +894,7 @@ codex plugin add launchxd@launchxd</code></pre>
         <div class="faq">
           <details>
             <summary>Does LaunchXd run on its own?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>Almost. <code>npx launchxd edit</code> opens an editor in your browser that runs on your machine, with Claude Code doing the work. You can also install the five agents and brief them from your own coding agent.</p>
+            <p>Almost. <code>npx launchxd</code> installs five agents and opens an editor in your browser that runs on your machine, with Claude Code doing the work. You can also brief the agents from your own coding agent.</p>
           </details>
           <details>
             <summary>What does it cost?<span class="plus" aria-hidden="true">+</span></summary>
@@ -938,7 +902,7 @@ codex plugin add launchxd@launchxd</code></pre>
           </details>
           <details>
             <summary>Which agents does it work with?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>The editor uses Claude Code. The bundle from <code>npx launchxd</code> installs into Claude Code, Codex, Cursor and others.</p>
+            <p>The editor uses Claude Code. The same command adds the agents to Claude Code, Codex, Cursor and others.</p>
           </details>
           <details>
             <summary>Which films open in the editor?<span class="plus" aria-hidden="true">+</span></summary>

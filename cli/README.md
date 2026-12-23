@@ -1,32 +1,22 @@
 # launchxd
 
-Motion design for coding agents. This package installs the [LaunchXd](https://github.com/rishabh21g/launchxd) skills into Claude Code, Codex, Cursor and every other agent it detects.
+Motion design for coding agents.
 
 ```sh
 npx launchxd
 ```
 
-| Command | What it does |
-| --- | --- |
-| `npx launchxd` | Installs all five skills into the current project |
-| `npx launchxd -g` | Installs them for every project on this machine |
-| `npx launchxd --skill launchxd-studio` | Installs one skill |
-| `npx launchxd edit` | Opens the start screen, or the film in this folder |
-| `npx launchxd edit <film-folder>` | Opens that film |
+That one command installs [LaunchXd](https://github.com/rishabh21g/launchxd)'s five agents if they are missing, then opens the editor in your browser.
 
-It runs `npx skills add rishabh21g/launchxd --all`, which downloads the skills from GitHub. Any other options are passed to `skills add`. Node.js 18 or later is required (22 for the editor).
+Run it in a film's folder, or name one (`npx launchxd my-film`), to open that film. The agents work outside the editor too: after this, ask Claude Code, Codex, Cursor or another agent to *use $launchxd-studio to make a launch film for this app*.
 
-Then ask your agent: *Use $launchxd-studio to make a launch film for this app.*
+It needs Node.js 22 or later. The agents come from GitHub through the open `skills` CLI.
 
 ## The editor
 
-```sh
-npx launchxd edit
-```
-
 **No film yet?** The start screen opens. Describe the film, add your product's link and, if you like, a reference: a YouTube, X, LinkedIn or Instagram post, or a clip of your own. Add a logo and screenshots, pick a shape and a length, and press Create film. It appears in the same window while agents make it, several scenes at a time.
 
-**In a film's folder,** or with `npx launchxd edit my-film`, it opens that film. Click anything in it, or drag a box round it, and say what should change. Claude Code edits the source and the picture updates. Keep the change or undo it.
+**In a film's folder,** or with `npx launchxd my-film`, it opens that film. Click anything in it, or drag a box round it, and say what should change. Claude Code edits the source and the picture updates. Keep the change or undo it.
 
 - **Library:** watch the kit's motion pieces move, pick one, and click where it goes.
 - **Taste:** the edits you keep and undo turn into suggested rules, such as "slower entrances". Only the ones you approve are used, in every film or just this one. They are saved in `~/.launchxd/taste.json` and in the film's `taste.json`.

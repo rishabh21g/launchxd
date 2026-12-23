@@ -19,7 +19,7 @@ export function findProject(given, cwd = process.cwd()) {
     if (isFilm(dir)) return fs.realpathSync(dir);
     if (dir === path.dirname(dir)) break;
   }
-  throw new ProjectError('No LaunchXd film here. Run this inside a film folder, or name one: npx launchxd edit <folder>');
+  throw new ProjectError('No LaunchXd film here. Run this inside a film folder, or name one: npx launchxd <folder>');
 }
 
 /** Resolves the build tools from the film. A film made before 0.5.0 gets them through @remotion/cli. */

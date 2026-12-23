@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
-import { skillDir } from './library.mjs';
+import { missingAgents, skillDir } from './library.mjs';
 import { isFilm } from './project.mjs';
 
 const KINDS = {
@@ -34,11 +34,8 @@ export function listFilms(cwd) {
   return out.sort((a, b) => b.at - a.at).slice(0, 24);
 }
 
-/** The bundle is here, and new enough to make films with (its kit reads film source as data). */
-export const skillsReady = (cwd) => {
-  const kit = skillDir(cwd, 'launchxd');
-  return Boolean(kit && skillDir(cwd, 'launchxd-inspire') && fs.existsSync(path.join(kit, 'kit', 'scripts', 'plain.mjs')));
-};
+/** All five agents are here, and new enough to make films with (the kit's scripts keep to the film's folder). */
+export const agentsReady = (cwd) => !missingAgents(cwd).length && fs.existsSync(path.join(skillDir(cwd, 'launchxd'), 'kit', 'scripts', 'safe.mjs'));
 
 /** Files dropped on the start screen wait in a temporary folder until there is a film to put them in. */
 export function createUploads() {

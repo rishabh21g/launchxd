@@ -48,6 +48,8 @@ export function readBrief(b, cwd) {
 
 const referenceScript = (python, dir) => `// Runs the Inspire agent's scripts for this film: node scripts/reference.mjs <style|match> ...  (written by the editor)
 import { spawnSync } from 'node:child_process';
+import { guardArgs } from './safe.mjs';
+guardArgs();
 const [name, ...args] = process.argv.slice(2);
 const scripts = ${JSON.stringify({ style: path.join(dir, 'style.py'), match: path.join(dir, 'match.py') }, null, 2)};
 if (!Object.hasOwn(scripts, name)) {
@@ -108,8 +110,8 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       const skill = skillDir(path.dirname(root), 'launchxd');
       const make = skill && path.join(skill, 'kit', 'scripts', 'new-film.mjs');
       if (!make || !fs.existsSync(make)) throw new Error('The LaunchXd agents are not installed. Install them, then continue.');
-      // an older kit's scripts run code out of the film's source, which an agent writes
-      if (!fs.existsSync(path.join(path.dirname(make), 'plain.mjs'))) throw new Error('The LaunchXd agents here are an older version. Update them with npx launchxd, then continue.');
+      // an older kit's scripts trust the film's source and whatever path they are given; an agent supplies both
+      if (!fs.existsSync(path.join(path.dirname(make), 'safe.mjs'))) throw new Error('The LaunchXd agents here are an older version. Close the editor and run npx launchxd again to update them, then continue.');
       const [w, h] = SHAPES[m.shape];
       if (!fs.existsSync(root)) {
         // copied beside its place and moved there whole, so stopping halfway leaves no half film

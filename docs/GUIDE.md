@@ -2,33 +2,13 @@
 
 The details behind the [README](../README.md): installing, rendering, briefs and each agent.
 
-## Other ways to install
-
-### Single skill (any agent that supports skills)
+## Install
 
 ```sh
-npx skills add rishabh21g/launchxd --skill launchxd-studio
+npx launchxd
 ```
 
-Or copy [`skills/launchxd-studio`](../skills/launchxd-studio) into your agent's skills directory. Keep the folder name and its contents intact.
-
-To let the agent download open-licence fonts, icons, logos, photos and sound as well, add the assets skill:
-
-```sh
-npx skills add rishabh21g/launchxd --skill launchxd-assets
-```
-
-For videos of a person talking to camera, add the talking-head skill:
-
-```sh
-npx skills add rishabh21g/launchxd --skill launchxd-talking-head
-```
-
-To make films in the style of a post you link to, add the inspire skill:
-
-```sh
-npx skills add rishabh21g/launchxd --skill launchxd-inspire
-```
+This installs all five agents and opens the editor. If you would rather use your agent's own plugin system:
 
 ### Claude Code plugin
 

@@ -79,7 +79,8 @@ export const claude = {
     if (sessionId) args.push('--resume', sessionId);
     return new Promise((resolve) => {
       const [cmd, ...before] = claudeCommand();
-      const child = launch(cmd, [...before, ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+      // the film's scripts read this and refuse paths outside it (scripts/safe.mjs)
+      const child = launch(cmd, [...before, ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, LAUNCHXD_FILM: cwd } });
       const reader = claudeReader({ cwd, onStep, onSession });
       let rest = '';
       let err = '';

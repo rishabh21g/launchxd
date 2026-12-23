@@ -58,6 +58,9 @@ export const skillDir = (root, name) => {
   return dir ? fs.realpathSync(dir) : null;
 };
 
+/** The agents of the bundle that are not on this machine. */
+export const missingAgents = (root) => SKILLS.map((s) => s.name).filter((name) => !skillDir(root, name));
+
 export function loadSkills(root) {
   const spots = folders(root);
   return SKILLS.map((s) => ({ ...s, installed: Boolean(findSkill(spots, s.name)) }));

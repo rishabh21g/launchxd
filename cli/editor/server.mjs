@@ -9,7 +9,7 @@ import { createMaker, loadMake, readBrief } from './make.mjs';
 import { runner } from './proc.mjs';
 import { inside, loadTools } from './project.mjs';
 import { openSession } from './session.mjs';
-import { createUploads, listFilms, skillsReady } from './start.mjs';
+import { createUploads, listFilms, agentsReady } from './start.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary' };
@@ -70,7 +70,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     agent: agent.name,
     problem,
     make: maker?.view() ?? null,
-    ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), skills: skillsReady(cwd), installing }),
+    ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), skills: agentsReady(cwd), installing }),
   });
   /** The page starts over from here: another film, or the start screen. */
   const renew = () => emit('hello', state());
@@ -112,7 +112,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       busy();
       if (await checkAgent()) throw new Error(problem.say);
       busy(); // a second press may have come in while that was asked
-      if (!skillsReady(cwd)) throw new Error('Install the LaunchXd agents first.');
+      if (!agentsReady(cwd)) throw new Error('Install the LaunchXd agents first.');
       const brief = readBrief(b, cwd);
       const images = (b.images ?? []).slice(0, 12).map((id) => uploads.use(id, 'image'));
       const clip = b.clip ? uploads.use(b.clip, 'clip') : null;
@@ -144,10 +144,10 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       if (installing) return;
       installing = true;
       renew();
-      const r = await (make.skills ?? (() => runner(closing.signal, cwd)(process.execPath, [CLI])))();
+      const r = await (make.skills ?? (() => runner(closing.signal, cwd)(process.execPath, [CLI, 'install'])))();
       installing = false;
       renew();
-      if (!skillsReady(cwd)) throw new Error(`The agents could not be installed. ${r.out ?? ''}`);
+      if (!agentsReady(cwd)) throw new Error(`The agents could not be installed. ${r.out ?? ''}`);
     },
     'make/stop': () => maker?.stop(),
     'make/continue': (b) => {
