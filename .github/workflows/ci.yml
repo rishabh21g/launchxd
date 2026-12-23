@@ -312,7 +312,7 @@ jobs:
           PY
 
   macos:
-    name: macOS (scaffold and type check)
+    name: macOS (scaffold, type check and Studio)
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -333,6 +333,16 @@ jobs:
           node skills/launchxd/kit/scripts/new-film.mjs "$tmp/film" --name "Probe" --no-install
           ln -s "$PWD/skills/launchxd/kit/node_modules" "$tmp/film/node_modules"
           (cd "$tmp/film" && npx tsc --noEmit)
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      # Skia reads fonts through CoreText here, which differs from Linux: spaces once garbled every line of type
+      - name: Check Studio's lettering, encode and review
+        run: |
+          command -v ffmpeg > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet ffmpeg
+          python -m pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3 skia-python==144.1 uharfbuzz==0.57.0 opencv-python-headless==4.12.0.88
+          python evals/studio.py
 
   studio:
     name: Standalone Studio
