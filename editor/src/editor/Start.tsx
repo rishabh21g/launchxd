@@ -104,8 +104,9 @@ export function Start({ server }: { server: StartServer }) {
     await post('start/open', { path });
     setBusy(false);
   };
-  const install = async () => {
-    if (await post('start/install')) toast.success('The LaunchXd agents are ready.');
+  const install = async (anyway = false) => {
+    const done = await post('start/install', { anyway });
+    if (done && done.ready) toast.success('The LaunchXd agents are ready.');
   };
 
   return (
@@ -153,14 +154,32 @@ export function Start({ server }: { server: StartServer }) {
                 }
               />
             )}
-            {!server.skills && (
+            {!server.skills && server.blocked && (
+              <Alert
+                variant="warning"
+                className="mt-10"
+                title="skills.sh lists security findings for LaunchXd’s agents"
+                description="Read them, then decide. The agents’ scripts run on this computer."
+                action={
+                  <span className="flex items-center gap-3">
+                    <a className="text-sm font-medium underline-offset-4 hover:underline" href="https://skills.sh/rishabh21g/launchxd" target="_blank" rel="noreferrer">
+                      Read findings
+                    </a>
+                    <Button size="sm" variant="secondary" loading={server.installing} onClick={() => install(true)}>
+                      {!server.installing && <IconDownload />} Install anyway
+                    </Button>
+                  </span>
+                }
+              />
+            )}
+            {!server.skills && !server.blocked && (
               <Alert
                 className="mt-10"
                 icon={<IconSparkles />}
                 title="Add LaunchXd’s agents to this folder"
                 description="They direct, animate and score your film."
                 action={
-                  <Button size="sm" loading={server.installing} onClick={install}>
+                  <Button size="sm" loading={server.installing} onClick={() => install()}>
                     {!server.installing && <IconDownload />} Install agents
                   </Button>
                 }

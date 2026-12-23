@@ -10,7 +10,7 @@ That one command installs [LaunchXd](https://github.com/rishabh21g/launchxd)'s f
 
 Run it in a film's folder, or name one (`npx launchxd my-film`), to open that film. The agents work outside the editor too: after this, ask Claude Code, Codex, Cursor or another agent to *use $launchxd-studio to make a launch film for this app*.
 
-It needs Node.js 22 or later. The agents come from GitHub through the open `skills` CLI.
+It needs Node.js 22 or later. The agents come from GitHub through the open `skills` CLI. If that CLI stops over the findings on [skills.sh](https://skills.sh/rishabh21g/launchxd), the editor links to them and lets you decide whether to install anyway.
 
 ## The editor
 

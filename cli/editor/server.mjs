@@ -60,6 +60,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   let session = null;
   let maker = null;
   let installing = false;
+  let blocked = false; // the skills CLI refused the agents over its security findings
   let problem = null;
   const closing = new AbortController();
 
@@ -70,7 +71,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     agent: agent.name,
     problem,
     make: maker?.view() ?? null,
-    ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), skills: agentsReady(cwd), installing }),
+    ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), skills: agentsReady(cwd), installing, blocked }),
   });
   /** The page starts over from here: another film, or the start screen. */
   const renew = () => emit('hello', state());
@@ -140,14 +141,19 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       maker = null;
       renew();
     },
-    'start/install': async () => {
+    'start/install': async (b) => {
       if (installing) return;
+      // the check is skipped only for someone who was shown the warning and chose to go on
+      const args = blocked && b.anyway === true ? ['--bypass-audit'] : [];
       installing = true;
       renew();
-      const r = await (make.skills ?? (() => runner(closing.signal, cwd)(process.execPath, [CLI, 'install'])))();
+      const r = await (make.skills ?? ((more) => runner(closing.signal, cwd)(process.execPath, [CLI, 'install', ...more])))(args);
       installing = false;
+      const ready = agentsReady(cwd);
+      blocked = !ready && /SKILLS_AUDIT_BLOCKED/.test(r.all ?? '');
       renew();
-      if (!agentsReady(cwd)) throw new Error(`The agents could not be installed. ${r.out ?? ''}`);
+      if (ready || blocked) return { ready };
+      throw new Error(`The agents could not be installed. ${r.out ?? ''}`);
     },
     'make/stop': () => maker?.stop(),
     'make/continue': (b) => {

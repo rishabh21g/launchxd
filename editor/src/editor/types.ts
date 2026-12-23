@@ -58,4 +58,4 @@ export type Make = {
   steps: { id: string; label: string; state: 'done' | 'now' | 'next' }[];
 };
 export type FilmServer = { mode: 'film'; online: boolean; agent: string; problem: Problem | null; make: Make | null; stage: string; project: string; root: string; film: string | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[] };
-export type StartServer = { mode: 'start'; online: boolean; agent: string; problem: Problem | null; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; skills: boolean; installing: boolean };
+export type StartServer = { mode: 'start'; online: boolean; agent: string; problem: Problem | null; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };

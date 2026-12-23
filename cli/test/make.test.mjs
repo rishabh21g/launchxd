@@ -296,6 +296,32 @@ describe('the start screen', () => {
     fs.rmSync(gone, { recursive: true });
     assert.equal(await ensureAgents(cwd, async () => 1), false);
   });
+  test('agents refused over security findings are installed only by someone who was told', async () => {
+    const gone = path.join(cwd, 'skills/launchxd-assets');
+    fs.rmSync(gone, { recursive: true });
+    const asked = [];
+    const skills = async (args) => {
+      asked.push(args.join(' '));
+      if (args.includes('--bypass-audit')) put(path.join(gone, 'SKILL.md'), '');
+      return { ok: false, out: 'Re-run', all: '[SKILLS_AUDIT_BLOCKED] Blocked\nRe-run' };
+    };
+    await ed.close();
+    await begin({ make: { skills } });
+    // asking to skip the check before the warning was shown does not skip it
+    assert.deepEqual((await ok('start/install', { anyway: true })).ready, false);
+    assert.equal((await hello()).blocked, true);
+    assert.equal((await ok('start/install', {})).ready, false);
+    assert.equal((await ok('start/install', { anyway: true })).ready, true);
+    const h = await hello();
+    assert.deepEqual([h.blocked, h.skills, asked], [false, true, ['', '', '--bypass-audit']]);
+  });
+  test('an install that fails for another reason says why', async () => {
+    fs.rmSync(path.join(cwd, 'skills/launchxd-assets'), { recursive: true });
+    await ed.close();
+    await begin({ make: { skills: async () => ({ ok: false, out: 'no network', all: 'no network' }) } });
+    await no(/no network/, 'start/install', {});
+    assert.equal((await hello()).blocked, false);
+  });
   test('opens for a folder without a film, and goes straight to a film', () => {
     assert.deepEqual(whereTo(undefined, cwd), { cwd });
     assert.deepEqual(whereTo('my-launch', cwd), { cwd, name: 'my-launch' });
