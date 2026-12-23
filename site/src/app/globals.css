@@ -1,0 +1,498 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-rethink), system-ui, sans-serif;
+    --font-sans: var(--font-geist), system-ui, sans-serif;
+    --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+    --color-stage: var(--stage);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+    --color-surface: var(--surface);
+    --color-surface-muted: var(--surface-muted);
+    --color-border-strong: var(--border-strong);
+    --color-primitive-surface-elevated: var(--primitive-surface-elevated);
+    --color-primitive-surface-overlay: var(--primitive-surface-overlay);
+    --color-primitive-surface-hover: var(--primitive-surface-hover);
+    --color-primitive-surface-active: var(--primitive-surface-active);
+    --color-primitive-surface-selected: var(--primitive-surface-selected);
+    --color-primitive-border-subtle: var(--primitive-border-subtle);
+    --color-primitive-ring: var(--primitive-ring);
+    --color-primitive-text-secondary: var(--primitive-text-secondary);
+    --color-primitive-text-placeholder: var(--primitive-text-placeholder);
+    --color-primitive-text-inverse: var(--primitive-text-inverse);
+    --color-primitive-destructive: var(--primitive-destructive);
+    --color-primitive-destructive-hover: var(--primitive-destructive-hover);
+    --color-primitive-destructive-active: var(--primitive-destructive-active);
+    --color-primitive-destructive-foreground: var(--primitive-destructive-foreground);
+    --color-primitive-destructive-surface: var(--primitive-destructive-surface);
+    --color-primitive-destructive-border: var(--primitive-destructive-border);
+    --color-primitive-success: var(--primitive-success);
+    --color-primitive-warning: var(--primitive-warning);
+    --color-primitive-info: var(--primitive-info);
+    --color-primitive-control-solid: var(--primitive-control-solid);
+    --color-primitive-control-solid-hover: var(--primitive-control-solid-hover);
+    --color-primitive-control-solid-active: var(--primitive-control-solid-active);
+    --color-primitive-control-solid-foreground: var(--primitive-control-solid-foreground);
+    --radius-primitive: var(--primitive-radius);
+    --radius-primitive-control: var(--primitive-radius-control);
+    --radius-primitive-control-sm: var(--primitive-radius-control-sm);
+    --radius-primitive-surface: var(--primitive-radius-surface);
+    --radius-primitive-popup: var(--primitive-radius-popup);
+    --radius-primitive-item: var(--primitive-radius-item);
+    --font-primitive-sans: var(--primitive-font-sans);
+    --font-primitive-display: var(--primitive-font-display);
+    --font-primitive-mono: var(--primitive-font-mono);
+    --spacing-primitive-control-height-sm: var(--primitive-control-height-sm);
+    --spacing-primitive-control-height-md: var(--primitive-control-height-md);
+    --spacing-primitive-control-height-lg: var(--primitive-control-height-lg);
+    --color-primitive-backdrop: var(--primitive-backdrop);
+    --color-primitive-tint-press: var(--primitive-tint-press);
+    --color-primitive-tint-hover: var(--primitive-tint-hover);
+    --color-primitive-well: var(--primitive-well);
+    --color-primitive-groove-highlight: var(--primitive-groove-highlight);
+    --color-primitive-groove-shadow: var(--primitive-groove-shadow);
+    --color-primitive-catchlight: var(--primitive-catchlight);
+    --color-primitive-edge: var(--primitive-edge);
+    --color-primitive-info-border: var(--primitive-info-border);
+    --color-primitive-info-surface: var(--primitive-info-surface);
+    --color-primitive-warning-border: var(--primitive-warning-border);
+    --color-primitive-warning-surface: var(--primitive-warning-surface);
+    --color-primitive-success-border: var(--primitive-success-border);
+    --color-primitive-success-surface: var(--primitive-success-surface);
+    --animate-marquee: marquee var(--duration) infinite linear;
+    --color-flare: var(--flare);
+    --color-heart: var(--heart);
+    --color-chai: var(--chai);
+    --color-ink: var(--ink);
+    --color-paper: var(--paper);
+    --color-tint: var(--tint);
+
+    @keyframes marquee {
+      from { transform: translateX(0); }
+      to { transform: translateX(calc(-100% - var(--gap))); }
+    }
+}
+
+/* One brand, four grounds. :root is paper; .dark is ink (the editor's own tokens); .on-flare and .on-tint are the
+   coloured sections. Corners are square on this site and round only inside the real editor (.editor). */
+:root {
+  color-scheme: light;
+  --ink: #0D1012;
+  --paper: #FCFDFE;
+  --flare: #FF5B2E;
+  --heart: #EA4AAA;
+  --chai: #D9A520;
+  --tint: color-mix(in srgb, var(--flare) 9%, var(--paper));
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --stage: #07080A;
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --popover: var(--paper);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: color-mix(in srgb, var(--ink) 6%, var(--paper));
+  --secondary-foreground: var(--ink);
+  --muted: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  --muted-foreground: color-mix(in srgb, var(--ink) 66%, var(--paper));
+  --accent: color-mix(in srgb, var(--ink) 9%, var(--paper));
+  --accent-foreground: var(--ink);
+  --destructive: #B3261E;
+  --border: color-mix(in srgb, var(--ink) 14%, transparent);
+  --input: color-mix(in srgb, var(--ink) 22%, transparent);
+  --ring: var(--ink);
+  --surface: var(--card);
+  --surface-muted: var(--muted);
+  --border-strong: color-mix(in srgb, var(--ink) 30%, transparent);
+  --radius: 0rem;
+  --primitive-radius: 0rem;
+  --primitive-surface-elevated: var(--paper);
+  --primitive-surface-overlay: var(--paper);
+  --primitive-surface-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --primitive-surface-active: color-mix(in srgb, var(--ink) 10%, transparent);
+  --primitive-surface-selected: color-mix(in srgb, var(--ink) 8%, transparent);
+  --primitive-border-subtle: var(--border);
+  --primitive-ring: var(--ring);
+  --primitive-text-secondary: var(--muted-foreground);
+  --primitive-text-placeholder: var(--muted-foreground);
+  --primitive-text-inverse: var(--paper);
+  --primitive-control-solid: var(--ink);
+  --primitive-control-solid-hover: color-mix(in srgb, var(--ink) 86%, var(--paper));
+  --primitive-control-solid-active: var(--ink);
+  --primitive-control-solid-foreground: var(--paper);
+  --primitive-destructive: #B3261E;
+  --primitive-success: #14794F;
+  --primitive-edge: var(--border);
+  --primitive-catchlight: var(--border);
+  --primitive-groove-shadow: var(--border);
+  --primitive-groove-highlight: transparent;
+  --primitive-shadow-raised: 0 0 #0000;
+  --primitive-shadow-overlay: 0 0 #0000;
+  --primitive-shadow-drop: 0 0 #0000;
+  --primitive-shadow-recess: 0 0 #0000;
+  --primitive-shadow-well: 0 0 #0000;
+  --primitive-control-face: var(--paper);
+  --primitive-field-face: var(--paper);
+  --primitive-frame-face: transparent;
+  --primitive-well: color-mix(in srgb, var(--ink) 5%, transparent);
+  --primitive-tint-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --primitive-tint-press: color-mix(in srgb, var(--ink) 9%, transparent);
+  --primitive-font-sans: var(--font-geist), system-ui, sans-serif;
+  --primitive-font-display: var(--font-rethink), system-ui, sans-serif;
+  --primitive-font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --primitive-text-hint: 0.6875rem;
+  --primitive-radius-control: var(--primitive-radius);
+  --primitive-radius-control-sm: min(calc(var(--primitive-radius) * 0.8), 12px);
+  --primitive-radius-surface: calc(var(--primitive-radius) * 1.4);
+  --primitive-radius-popup: var(--primitive-radius);
+  --primitive-radius-item: calc(var(--primitive-radius) * 0.8);
+  --primitive-control-height-sm: 2rem;
+  --primitive-control-height-md: 2.25rem;
+  --primitive-control-height-lg: 2.5rem;
+  --primitive-z-overlay: 100;
+  --primitive-z-popover: 130;
+  --primitive-z-toast: 140;
+  --primitive-motion-fast: 80ms;
+  --primitive-motion-fast-exit: 60ms;
+  --primitive-motion-moderate: 160ms;
+  --primitive-motion-moderate-exit: 120ms;
+  --primitive-motion-slow: 240ms;
+  --primitive-motion-slow-exit: 160ms;
+  --primitive-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: var(--ink);
+  --foreground: #ECEFF3;
+  --stage: #07080A;
+  --card: color-mix(in srgb, var(--paper) 3%, var(--ink));
+  --card-foreground: var(--foreground);
+  --popover: color-mix(in srgb, var(--paper) 7%, var(--ink));
+  --popover-foreground: var(--foreground);
+  --primary: var(--flare);
+  --primary-foreground: var(--ink);
+  --secondary: color-mix(in srgb, var(--paper) 10%, var(--ink));
+  --secondary-foreground: var(--foreground);
+  --muted: color-mix(in srgb, var(--paper) 8%, var(--ink));
+  --muted-foreground: color-mix(in srgb, var(--paper) 62%, var(--ink));
+  --accent: color-mix(in srgb, var(--paper) 12%, var(--ink));
+  --accent-foreground: var(--foreground);
+  --destructive: #FF8A7A;
+  --border: color-mix(in srgb, var(--paper) 10%, transparent);
+  --input: color-mix(in srgb, var(--paper) 16%, transparent);
+  --ring: var(--flare);
+  --surface: var(--card);
+  --surface-muted: var(--muted);
+  --border-strong: color-mix(in srgb, var(--paper) 16%, transparent);
+  --primitive-surface-elevated: color-mix(in srgb, var(--paper) 5%, var(--ink));
+  --primitive-surface-overlay: color-mix(in srgb, var(--paper) 7%, var(--ink));
+  --primitive-surface-hover: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --primitive-surface-active: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --primitive-surface-selected: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --primitive-border-subtle: color-mix(in srgb, var(--border) 60%, transparent);
+  --primitive-ring: var(--flare);
+  --primitive-text-secondary: color-mix(in srgb, var(--foreground) 72%, transparent);
+  --primitive-text-placeholder: color-mix(in srgb, var(--muted-foreground) 85%, transparent);
+  --primitive-control-solid: var(--flare);
+  --primitive-control-solid-hover: color-mix(in srgb, var(--flare) 88%, white);
+  --primitive-control-solid-active: color-mix(in srgb, var(--flare) 88%, black);
+  --primitive-control-solid-foreground: var(--ink);
+  --primitive-text-inverse: var(--ink);
+  --primitive-destructive: #FF8A7A;
+  --primitive-destructive-hover: #c1121f;
+  --primitive-destructive-active: #a4161a;
+  --primitive-destructive-foreground: #ffffff;
+  --primitive-destructive-surface: rgba(225, 29, 46, 0.12);
+  --primitive-destructive-border: rgba(225, 29, 46, 0.52);
+  --primitive-success: #34d399;
+  --primitive-success-surface: rgba(52, 211, 153, 0.12);
+  --primitive-success-border: rgba(52, 211, 153, 0.45);
+  --primitive-warning: #fbbf24;
+  --primitive-warning-surface: rgba(251, 191, 36, 0.12);
+  --primitive-warning-border: rgba(251, 191, 36, 0.45);
+  --primitive-info: #38bdf8;
+  --primitive-info-surface: rgba(56, 189, 248, 0.12);
+  --primitive-info-border: rgba(56, 189, 248, 0.45);
+  --primitive-shadow-raised: inset 0 1px 0 0 rgba(255, 255, 255, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+  --primitive-shadow-overlay: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 2px 4px -1px rgba(0, 0, 0, 0.4), 0 8px 16px -4px rgba(0, 0, 0, 0.45), 0 16px 32px -8px rgba(0, 0, 0, 0.65);
+  --primitive-shadow-modal: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 4px 8px -2px rgba(0, 0, 0, 0.4), 0 16px 32px -8px rgba(0, 0, 0, 0.55), 0 32px 64px -16px rgba(0, 0, 0, 0.75);
+  --primitive-edge: rgba(255, 255, 255, 0.09);
+  --primitive-catchlight: rgba(255, 255, 255, 0.16);
+  --primitive-groove-shadow: rgba(0, 0, 0, 0.55);
+  --primitive-groove-highlight: rgba(255, 255, 255, 0.05);
+  --primitive-shadow-drop: 0 1px 1px -0.5px rgba(0, 0, 0, 0.6), 0 2px 4px -1px rgba(0, 0, 0, 0.4);
+  --primitive-shadow-recess: inset 0 2px 3px -1px rgba(0, 0, 0, 0.5);
+  --primitive-control-face: var(--primitive-frame-face);
+  --primitive-field-face: var(--primitive-frame-face);
+  --primitive-well: rgba(0, 0, 0, 0.35);
+  --primitive-shadow-well: inset 0 1px 2px 0 rgba(0, 0, 0, 0.45);
+  --primitive-tint-hover: rgba(255, 255, 255, 0.06);
+  --primitive-tint-press: rgba(0, 0, 0, 0.2);
+  --primitive-footer: color-mix(in srgb, var(--primitive-surface-elevated) 97%, white);
+  --primitive-overlay-face: color-mix(in srgb, var(--primitive-surface-overlay) 94%, white);
+  --primitive-frame-face: color-mix(in srgb, var(--primitive-surface-elevated) 97%, white);
+  --primitive-backdrop: rgba(0, 0, 0, 0.6);
+}
+.editor {
+  --radius: 0.625rem;
+  --primitive-radius: 0.625rem;
+  /* tokens worked out from the radius are worked out again here */
+  --primitive-radius-control: var(--primitive-radius);
+  --primitive-radius-control-sm: min(calc(var(--primitive-radius) * 0.8), 12px);
+  --primitive-radius-surface: calc(var(--primitive-radius) * 1.4);
+  --primitive-radius-popup: var(--primitive-radius);
+  --primitive-radius-item: calc(var(--primitive-radius) * 0.8);
+}
+.on-tint {
+  --background: var(--tint);
+  --primitive-border-subtle: var(--border);
+}
+.on-flare {
+  --background: var(--flare);
+  --muted-foreground: color-mix(in srgb, var(--ink) 88%, var(--flare));
+  --border: color-mix(in srgb, var(--ink) 34%, transparent);
+  --primitive-edge: var(--border);
+  --primitive-catchlight: var(--border);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 3.5rem;
+    }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    }
+  .dark, .on-flare, .on-tint {
+    @apply bg-background text-foreground;
+    }
+  :where([data-wensity-primitive]) {
+    font-family: var(--primitive-font-sans);
+    }
+}
+
+
+
+@layer components {
+  [data-surface] {
+    --surface-tint: transparent;
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--surface-rim);
+    border-top-color: var(--surface-rim-top);
+    background-color: var(--surface-face);
+    background-image: linear-gradient(var(--surface-tint), var(--surface-tint));
+    --tw-shadow: var(--surface-depth);
+    box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+    }
+  [data-surface="control"] {
+    --surface-face: var(--primitive-control-face);
+    --surface-rim: var(--primitive-edge);
+    --surface-rim-top: var(--primitive-catchlight);
+    --surface-depth: var(--primitive-shadow-drop);
+    }
+  [data-surface="field"] {
+    --surface-face: var(--primitive-field-face);
+    --surface-rim: var(--primitive-edge);
+    --surface-rim-top: var(--primitive-catchlight);
+    --surface-depth: var(--primitive-shadow-drop);
+    }
+  [data-surface="fill"] {
+    --surface-face: var(--primitive-control-solid);
+    --surface-rim: color-mix(in srgb, var(--surface-face) 88%, black);
+    --surface-rim-top: color-mix(in srgb, var(--surface-face) 80%, white);
+    --surface-depth: var(--primitive-shadow-drop);
+    }
+  [data-surface="flat"], [data-surface="toggle"], [data-surface="toggle-fill"] {
+    --surface-face: transparent;
+    --surface-rim: transparent;
+    --surface-rim-top: transparent;
+    --surface-depth: 0 0 #0000;
+    }
+  [data-surface="toggle"]:is([data-pressed]:not([data-pressed="false"]), [aria-pressed="true"]) {
+    --surface-face: var(--primitive-control-face);
+    --surface-rim: var(--primitive-edge);
+    --surface-rim-top: var(--primitive-catchlight);
+    --surface-depth: var(--primitive-shadow-drop);
+    }
+  [data-surface="toggle-fill"]:is([data-pressed]:not([data-pressed="false"]), [aria-pressed="true"]) {
+    --surface-face: var(--primitive-control-solid);
+    --surface-rim: color-mix(in srgb, var(--surface-face) 88%, black);
+    --surface-rim-top: color-mix(in srgb, var(--surface-face) 80%, white);
+    --surface-depth: var(--primitive-shadow-drop);
+    }
+  [data-surface="well"] {
+    --surface-face: var(--primitive-well);
+    --surface-rim: transparent;
+    --surface-rim-top: transparent;
+    --surface-depth: var(--primitive-shadow-well);
+    }
+  [data-surface="frame"] {
+    --surface-face: var(--primitive-frame-face);
+    --surface-rim: var(--primitive-edge);
+    --surface-rim-top: var(--primitive-catchlight);
+    --surface-depth: 0 0 #0000;
+    }
+  [data-surface="panel"] {
+    --surface-face: var(--primitive-surface-elevated);
+    --surface-rim: var(--primitive-edge);
+    --surface-rim-top: var(--primitive-edge);
+    --surface-depth: var(--primitive-shadow-raised);
+    }
+  [data-surface="overlay"] {
+    --surface-face: var(--primitive-overlay-face);
+    --surface-rim: var(--primitive-edge);
+    --surface-rim-top: var(--primitive-edge);
+    --surface-depth: var(--primitive-shadow-overlay);
+    }
+  [data-surface="modal"] {
+    --surface-face: var(--primitive-surface-elevated);
+    --surface-rim: var(--primitive-edge);
+    --surface-rim-top: var(--primitive-edge);
+    --surface-depth: var(--primitive-shadow-modal);
+    }
+  [data-surface="footer"] {
+    --surface-face: var(--primitive-footer);
+    --surface-rim: transparent;
+    --surface-rim-top: transparent;
+    --surface-depth: 0 0 #0000;
+    border-width: 0;
+    background-image: linear-gradient(to bottom, var(--primitive-groove-shadow) 0 1px, var(--primitive-groove-highlight) 1px 2px);
+    background-size: 100% 2px;
+    background-repeat: no-repeat;
+    background-position: top;
+    }
+
+@media (hover: hover) {
+  [data-surface]:where(button, a[href], summary, label, [role="button"], [role="tab"], [role="combobox"], [role="option"], [role="menuitem"]):where(:not(:disabled, [data-disabled], [aria-disabled="true"])):hover {
+    --surface-tint: var(--primitive-tint-hover);
+        }
+  :is([data-surface="control"], [data-surface="field"]):is([data-pressed]:not([data-pressed="false"]), [aria-pressed="true"]):where(:not(:disabled, [data-disabled], [aria-disabled="true"])):hover {
+    --surface-tint: var(--primitive-tint-hover);
+        }
+    }
+  :is([data-surface="control"], [data-surface="field"]):is([data-pressed]:not([data-pressed="false"]), [aria-pressed="true"]) {
+    --surface-tint: var(--primitive-tint-press);
+    --surface-rim-top: var(--surface-rim);
+    --surface-depth: var(--primitive-shadow-recess);
+    }
+  :is([data-surface="control"], [data-surface="field"], [data-surface="fill"], [data-surface="toggle"], [data-surface="toggle-fill"]):is([aria-expanded="true"], [data-popup-open]):not(input, textarea) {
+    --surface-tint: var(--primitive-tint-press);
+    --surface-rim-top: var(--surface-rim);
+    --surface-depth: var(--primitive-shadow-recess);
+    }
+  :is([data-surface="control"], [data-surface="field"], [data-surface="fill"], [data-surface="toggle"], [data-surface="toggle-fill"]):where(button, a[href], summary, [role="button"], [role="tab"]):where(:not(:disabled, [data-disabled], [aria-disabled="true"])):active {
+    --surface-tint: var(--primitive-tint-press);
+    --surface-rim-top: var(--surface-rim);
+    --surface-depth: var(--primitive-shadow-recess);
+    }
+  [data-surface="flat"]:where(button, a[href], summary, [role="button"], [role="tab"]):where(:not(:disabled, [data-disabled], [aria-disabled="true"])):active {
+    --surface-tint: var(--primitive-tint-press);
+    }
+  [data-surface]:is([aria-invalid="true"], :has(> :is(input, textarea)[aria-invalid="true"])) {
+    --surface-rim: var(--primitive-destructive-border);
+    --surface-rim-top: var(--primitive-destructive-border);
+    }
+  [data-surface][data-surface]:is(:disabled, [data-disabled], [aria-disabled="true"]) {
+    --surface-tint: transparent;
+    --surface-rim-top: var(--surface-rim);
+    --surface-depth: 0 0 #0000;
+    }
+  [data-groove] {
+    flex-shrink: 0;
+    border-width: 0;
+    background-image: linear-gradient(var(--groove-direction, to bottom), var(--primitive-groove-shadow) 0 1px, var(--primitive-groove-highlight) 1px 2px);
+    }
+  [data-groove="horizontal"] {
+    height: 2px;
+    }
+  [data-groove="vertical"] {
+    --groove-direction: to right;
+    width: 2px;
+    align-self: stretch;
+    }
+  [data-carve] {
+    background-image: linear-gradient(to bottom, var(--primitive-groove-shadow) 0 1px, var(--primitive-groove-highlight) 1px 2px);
+    background-repeat: no-repeat;
+    background-size: 100% 2px;
+    }
+  [data-carve="top"] {
+    background-position: top;
+    }
+  [data-carve="bottom"] {
+    background-position: bottom;
+    }
+}
+
+@utility scrollbar-hidden {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+    }
+}
+
+@layer components {
+  /* On this site buttons and labels speak in mono capitals. A command keeps its own case. */
+  .site .wensity-button:not(.as-typed) {
+    font-family: var(--primitive-font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .site .wensity-button.as-typed {
+    font-family: var(--primitive-font-mono);
+  }
+}
+
+@utility label-mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* "Pause motion", and anything off screen */
+.motion-off *, .motion-off *::before, .motion-off *::after {
+  animation-play-state: paused !important;
+}
