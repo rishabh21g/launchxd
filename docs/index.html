@@ -556,7 +556,7 @@
   </style>
 </head>
 <body>
-  <a class="announce" href="#editor"><span class="tag">New</span><span>The LaunchXd editor: click anything in your film to change it →</span></a>
+  <a class="announce" href="#editor"><span class="tag">New</span><span>Export your film from the LaunchXd editor, or ask for it in the chat →</span></a>
 
   <header class="top">
     <div class="wrap bar">
@@ -683,7 +683,7 @@
           <li class="full">
             <div class="ed-cap"><span class="n">03</span><h3>Click and change</h3><p>Click anything in the film, or draw a box round it, and say what should change. Keep the edit or undo it.</p></div>
             <div class="ed-win" role="img" aria-label="The editor: a headline in the film is selected with four corner brackets and a prompt box under it. The edits panel on the right has Keep and Undo buttons.">
-              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">fernway-launch</span><span class="dim ed-end">Claude Code</span></div>
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">fernway-launch</span><span class="dim ed-end">Claude Code</span><span class="ed-btn go">Export</span></div>
               <div class="ed-split edit">
                 <div class="ed-panel ed-view">
                   <div class="ed-room">
@@ -710,7 +710,7 @@
                       <div class="ed-row dim"><span class="mono">0:14.05</span><span class="ed-end">Kept</span></div>
                     </div>
                   </div>
-                  <div class="ed-field"><span class="dim">Change this moment, or the film</span><span class="ed-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
+                  <div class="ed-field"><span class="dim">Say a change, or “export the video”</span><span class="ed-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
                 </div>
               </div>
             </div>
@@ -718,6 +718,7 @@
         </ol>
         <div class="ed-notes">
           <p>Preview and place any of 192 motion pieces from the library. The editor suggests taste rules from the edits you keep and undo, and uses only the ones you approve.</p>
+          <p>Press Export, or type “export the video”, and choose where to save it. Press <code>?</code> for the keyboard shortcuts.</p>
           <p>Needs Node.js 22+, FFmpeg and Claude Code. It opens films made with the React/Remotion kit. Python Studio films do not open in it yet.</p>
         </div>
       </div>
@@ -851,12 +852,16 @@
         <div class="head">
           <span class="label">Install</span>
           <h2>Open the editor, or use your own agent</h2>
-          <p>One command installs all five agents and opens the editor.</p>
+          <p>You need Node.js 22+ and Claude Code. One command installs all five agents and opens the editor. <a href="#faq">Not on a Mac?</a></p>
         </div>
         <div class="tryit">
           <span class="brk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <div class="panel">
-<pre class="block"><code><span class="c"># needs Node.js 22+, FFmpeg and Claude Code</span>
+<pre class="block"><code><span class="c"># once, on a Mac</span>
+brew install ffmpeg
+claude auth login
+
+<span class="c"># in the folder for your films</span>
 npx launchxd</code></pre>
           </div>
           <p class="prompt"><span class="prompt-k">In your own agent, write a brief</span>Use $launchxd-studio to make a 20-second feature film for our translator. Show how the same invitation changes when you write to a friend instead of a new client.</p>
@@ -893,6 +898,18 @@ npx launchxd</code></pre>
         </div>
         <div class="faq">
           <details>
+            <summary>What do I need first?<span class="plus" aria-hidden="true">+</span></summary>
+            <p><a href="https://nodejs.org">Node.js 22+</a>, <a href="https://claude.com/claude-code">Claude Code</a>, signed in, and FFmpeg: <code>brew install ffmpeg</code> on a Mac, <code>sudo apt-get install ffmpeg</code> on Debian or Ubuntu, <code>winget install Gyan.FFmpeg</code> on Windows, where LaunchXd is untested. Following a reference post also needs Python 3.10+.</p>
+          </details>
+          <details>
+            <summary>Why do I see a security warning when I install?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>The installer checks skills.sh, which lists findings for two of the agents, Director and Talking head. We have made fixes since those scans and <a href="https://github.com/vercel-labs/skills/issues/3319">asked for a new one</a>. The editor links to the findings, so you can read them before you choose Install anyway.</p>
+          </details>
+          <details>
+            <summary>I have more than one Claude account. Which one does it use?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>The one plain <code>claude</code> uses. To pick another, start it with that account’s folder: <code>CLAUDE_CONFIG_DIR="$HOME/.claude-work" npx launchxd</code>. Shell aliases for <code>claude</code> are not seen.</p>
+          </details>
+          <details>
             <summary>Does LaunchXd run on its own?<span class="plus" aria-hidden="true">+</span></summary>
             <p>Almost. <code>npx launchxd</code> installs five agents and opens an editor in your browser that runs on your machine, with Claude Code doing the work. You can also brief the agents from your own coding agent.</p>
           </details>
@@ -910,7 +927,7 @@ npx launchxd</code></pre>
           </details>
           <details>
             <summary>What do I get back?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>In the editor, a film you can keep changing. From your own agent, a loudness-checked 1080p60 master, editable source with rebuild commands, a script and shot list, and credits.</p>
+            <p>In the editor, a film you can keep changing and export as an MP4 to any folder. From your own agent, a loudness-checked 1080p60 master, editable source with rebuild commands, a script and shot list, and credits.</p>
           </details>
         </div>
       </div>

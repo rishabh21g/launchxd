@@ -38,7 +38,11 @@ npx launchxd
 
 That is all. It installs the five agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change.
 
-You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) and [Claude Code](https://claude.com/claude-code), signed in. It runs on your machine and uses your Claude account.
+When it is ready, press Export, or type "export the video", and choose where to save it.
+
+You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) (`brew install ffmpeg` on a Mac) and [Claude Code](https://claude.com/claude-code), signed in. It runs on your machine and uses your Claude account. [More than one account?](cli/README.md#more-than-one-claude-account)
+
+If the installer stops over the findings on [skills.sh](https://skills.sh/rishabh21g/launchxd), the editor links to them and lets you decide.
 
 Prefer to work in your own agent? The same command adds all five to Claude Code, Codex, Cursor and others. Then ask:
 

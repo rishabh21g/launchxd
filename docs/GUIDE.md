@@ -43,9 +43,10 @@ The direction guides work with any renderer. The bundled tools need these:
 ```sh
 brew install ffmpeg              # macOS
 sudo apt-get install ffmpeg      # Debian / Ubuntu
+winget install Gyan.FFmpeg       # Windows (untested)
 ```
 
-**2. Create a Python environment in your film project**, not inside the skill folder.
+**2. Create a Python environment in your film project**, not inside the skill folder. Studio and Talking head ask your agent to do this when packages are missing. The editor does not need it.
 
 ```sh
 python3 -m venv .venv
