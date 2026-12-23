@@ -63,6 +63,24 @@ The default output is 1920 × 1080 at 60 fps, with music, sound design and edita
 
 LaunchXd's own 12-second trailer, made by LaunchXd. A coding agent ran `launchxd-inspire` on [a post by Kabir Nagral](https://x.com/kabirnagral/status/2134955844903358839), kept its grammar (the mark locked at the centre while the ground cuts on the beat) and built the film with Studio from LaunchXd's own material: frames from the films below, `npx launchxd` typing itself out, and the new Viewfinder mark. `match.py` found no frame that's a near-copy of the post. Music: "Dance Robot ACTIVATE" by Loyalty Freak Music (CC0).
 
+### One Hand: a podcast clip, edited from one prompt (made with Inspire)
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/site-media/OneHand-1080p50.mp4">
+    <img src="assets/showcase/one-hand.webp" alt="One Hand podcast edit: a black-and-white cutout of Sam Altman on film-box yellow with vintage cameras behind him and the words starting a photo-sharing company" width="100%">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rishabh21g/launchxd/releases/download/site-media/OneHand-1080p50.mp4"><strong>▶ Watch the full film with sound (MP4, 1080p50)</strong></a>
+</p>
+
+A 28-second edit of Sam Altman on [Figuring Out with Raj Shamani](https://www.youtube.com/watch?v=TjPPIf-M6KE). The brief was one prompt with two links: the podcast, and [a post by Phase](https://x.com/Phaseditor/status/2135463858143982029) as the inspiration. The agent picked the passage, cut the pauses, the "um"s and a stray "so, so", and gave the scenes, pictures and sound to six agents working in parallel. `match.py` found no frame that's a near-copy of the post.
+
+The film runs on one colour rule: **red is the one lab, yellow is the crowd.** Five fingers are numbered, then four are struck out. "10,000" floods the screen with a wall of exactly 10,000 tiles, made from 160 archive photographs, around one red tile, and that tile ends the film as the full stop on "More valuable than they seem."
+
+This is an unofficial edit. It isn't affiliated with or endorsed by Sam Altman, OpenAI, Raj Shamani or Instagram, and the interview footage belongs to the show. Music: ["Stormfront"](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200043) by Kevin MacLeod ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), edited.
+
 ### GoDraw: "One sentence"
 
 <p align="center">
