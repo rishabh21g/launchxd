@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Stage</title>
+<link rel="stylesheet" href="/stage/stage.css">
+<style>
+html,body,#stage{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
+html{cursor:crosshair;user-select:none;-webkit-user-select:none}
+#stage *{pointer-events:auto!important}
+</style>
+<div id="stage"></div>
+<script>
+window.remotion_staticBase='/public'
+// here and not in stage.js: a film that throws while it loads stops that file before any of it runs
+const q=new URLSearchParams(location.search)
+addEventListener('error',e=>parent.postMessage({from:'launchxd-stage',build:q.get('build'),type:'error',message:String(e.message||'The film could not be loaded.').slice(0,600)},q.get('page')??location.origin))
+</script>
+<script type="module" src="/stage/stage.js"></script>
+</html>

@@ -1,0 +1,228 @@
+// The queue: one edit at a time, checked, and possible to take back.
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { changesSince, readOrNull, readSrc } from './files.mjs';
+import { unpatch } from './merge.mjs';
+import { editPrompt, repairPrompt } from './prompt.mjs';
+
+const OPEN = new Set(['queued', 'working', 'checking']);
+const MAX_REQUEST = 4000;
+
+/** Type errors as `file: message`, without line numbers, so ones that were there before an edit can be told apart. */
+export function typeCheck(root, tsc) {
+  if (!tsc) return Promise.resolve([]);
+  return new Promise((resolve) => {
+    execFile(process.execPath, [tsc, '--noEmit', '--pretty', 'false', '-p', root], { cwd: root, maxBuffer: 1 << 26 }, (err, stdout) => {
+      const found = stdout.split('\n').filter((l) => /^\S.*error TS\d+/.test(l));
+      resolve(err && !found.length ? [`The type check could not run: ${err.message.split('\n')[0]}`] : found);
+    });
+  });
+}
+const place = (l) => l.replace(/\(\d+,\d+\)/, '');
+
+/** `held` says whether something else is writing the film: edits wait for it. */
+export function createEdits({ held = () => false, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+  const work = path.join(root, '.launchxd');
+  const log = path.join(work, 'edits.jsonl');
+  const list = [];
+  const byId = new Map();
+  if (fs.existsSync(log)) {
+    for (const line of fs.readFileSync(log, 'utf8').split('\n')) {
+      try {
+        const e = JSON.parse(line);
+        if (byId.has(e.id)) Object.assign(byId.get(e.id), e);
+        else {
+          byId.set(e.id, e);
+          list.push(e);
+        }
+      } catch {
+        // a blank or half-written line
+      }
+    }
+  }
+  /** Where an edit's copies live: each changed file as it was `before` it and `after` it. */
+  const copyOf = (e, side, file) => path.join(work, 'edits', e.id, side, file);
+  /** Copies each changed file as it was before the edit and as it is now; a later undo works from these. */
+  const keepCopies = (e, before, files) => {
+    for (const f of files) {
+      for (const [side, bytes] of [['before', before.get(f.path)], ['after', readOrNull(path.join(root, f.path))]]) {
+        if (!bytes) continue;
+        const to = copyOf(e, side, f.path);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.writeFileSync(to, bytes);
+      }
+    }
+  };
+  // The whole of src/ is set aside while an edit runs. If the editor is cut off, that is what the edit is undone from.
+  const aside = (e) => path.join(work, 'edits', e.id, 'aside');
+  for (const e of list) {
+    if (!OPEN.has(e.status)) continue;
+    const kept = path.join(aside(e), 'src');
+    if (fs.existsSync(kept)) {
+      const before = readSrc(aside(e));
+      const all = [...new Set([...before.keys(), ...readSrc(root).keys()])];
+      e.files = changesSince(root, before, all.map((p) => path.join(root, p)));
+      keepCopies(e, before, e.files);
+      fs.rmSync(aside(e), { recursive: true, force: true });
+    }
+    Object.assign(e, { status: 'stopped', step: null });
+    fs.appendFileSync(log, JSON.stringify(e) + '\n');
+  }
+  let sessionId = null;
+  let running = null;
+  let closing = false;
+  // errors the film already had are not an edit's fault
+  let known = null;
+  const baseline = () => (known ??= check().then((errors) => new Set(errors.map(place))));
+
+  const set = (e, patch) => {
+    Object.assign(e, patch);
+    if (!OPEN.has(e.status)) fs.appendFileSync(log, JSON.stringify(e) + '\n');
+    emit('edits', api.state());
+  };
+  const get = (id) => {
+    const e = byId.get(id);
+    if (!e) throw new Error('That edit no longer exists.');
+    return e;
+  };
+
+  async function verify() {
+    const [b, errors] = await Promise.all([build(), check()]);
+    const had = await baseline();
+    const fresh = errors.filter((l) => !had.has(place(l)));
+    return [...(b.ok ? [] : b.errors.map((x) => `${x.file ?? ''}${x.line ? `:${x.line}` : ''} ${x.text}`.trim())), ...fresh].slice(0, 12);
+  }
+
+  async function work1(e, signal) {
+    await baseline();
+    if (signal.aborted) return;
+    const before = readSrc(root);
+    fs.cpSync(path.join(root, 'src'), path.join(aside(e), 'src'), { recursive: true });
+    fs.appendFileSync(log, JSON.stringify(e) + '\n');
+    const touched = new Set();
+    const record = () => {
+      const files = changesSince(root, before, [...touched]);
+      keepCopies(e, before, files);
+      return files;
+    };
+    const run = async (prompt, session) => {
+      const r = await agent.run({ prompt, cwd: root, sessionId: session, readDirs: skillDir ? [skillDir] : [], signal, onStep: (step) => set(e, { step }) });
+      r.touched.forEach((f) => touched.add(f));
+      if (r.sessionId) sessionId = r.sessionId;
+      return r;
+    };
+    const prompt = editPrompt({ ...e, piece: pieces.find((p) => p.name === e.piece), taste: taste.rules(), skillDir });
+    let r = await run(prompt, sessionId);
+    // an old session can be gone; start a new one, but only if nothing was written yet
+    if (!r.ok && !signal.aborted && sessionId && /no conversation|session/i.test(r.error ?? '') && !touched.size) {
+      sessionId = null;
+      r = await run(prompt, null);
+    }
+    let files = record();
+    if (signal.aborted) return set(e, { status: 'stopped', step: null, files });
+    if (!r.ok) return set(e, { status: 'failed', step: null, files, error: r.error });
+    if (!files.length) return set(e, { status: 'failed', step: null, files, error: r.text || 'The agent changed nothing.' });
+    set(e, { status: 'checking', step: 'Checking the film', files, summary: r.text.trim().slice(0, 400) });
+    let errors = await verify();
+    if (errors.length && !signal.aborted) {
+      set(e, { status: 'working', step: 'Fixing the build' });
+      const fix = await run(repairPrompt(errors), sessionId);
+      files = record();
+      if (fix.ok) e.summary = fix.text.trim().slice(0, 400);
+      errors = await verify();
+    }
+    if (signal.aborted) return set(e, { status: 'stopped', step: null, files });
+    if (errors.length) return set(e, { status: 'failed', step: null, files, error: errors.join('\n') });
+    known = null; // the film as it stands is the new baseline
+    set(e, { status: 'ready', step: null, files });
+  }
+
+  async function next() {
+    if (running || held()) return;
+    const e = list.find((x) => x.status === 'queued');
+    if (!e) return;
+    const ctl = new AbortController();
+    let ended;
+    running = { id: e.id, ctl, ended: new Promise((r) => (ended = r)) };
+    set(e, { status: 'working', step: 'Starting' });
+    try {
+      await work1(e, ctl.signal);
+      if (ctl.signal.aborted && OPEN.has(e.status)) set(e, { status: 'stopped', step: null });
+    } catch (err) {
+      set(e, { status: 'failed', step: null, error: err.message });
+    }
+    fs.rmSync(aside(e), { recursive: true, force: true });
+    running = null;
+    ended();
+    if (!closing) next();
+  }
+
+  const api = {
+    state: () => list.slice(-60),
+    decided: () => list.filter((e) => e.status === 'kept' || e.status === 'undone'),
+    busy: () => Boolean(running),
+    add({ request, film, frame, fps, selection, piece }) {
+      const used = piece ? pieces.find((p) => p.name === piece) : null;
+      if (piece && !used) throw new Error('This film’s kit does not have that piece.');
+      const words = String(request ?? '').trim() || (used ? `Use ${used.name} here` : '');
+      if (!words) throw new Error('Say what should change.');
+      if (words.length > MAX_REQUEST) throw new Error(`Keep it under ${MAX_REQUEST} characters.`);
+      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, status: 'queued', step: null, files: [], summary: '', error: null };
+      list.push(e);
+      byId.set(e.id, e);
+      emit('edits', api.state());
+      next();
+      return e;
+    },
+    stop(id) {
+      const e = get(id);
+      if (e.status === 'queued') set(e, { status: 'stopped' });
+      else if (running?.id === id) running.ctl.abort();
+    },
+    keep(id) {
+      const e = get(id);
+      if (e.status !== 'ready') throw new Error('Only a finished edit can be kept.');
+      set(e, { status: 'kept' });
+    },
+    async undo(id) {
+      const e = get(id);
+      if (OPEN.has(e.status) || e.status === 'undone' || !e.files.length) throw new Error('There is nothing to undo.');
+      if (held()) throw new Error('Wait until the film is made, or stop it first.');
+      if (running) throw new Error('Wait for the edit that is running, or stop it first.');
+      // work out every file first: an undo happens whole or not at all
+      const next = e.files.map((f) => {
+        const [before, after, now] = [copyOf(e, 'before', f.path), copyOf(e, 'after', f.path), path.join(root, f.path)].map((p) => readOrNull(p)?.toString('utf8') ?? null);
+        if (now === after) return { path: f.path, text: before };
+        const text = before === null || after === null || now === null ? null : unpatch(before, after, now);
+        if (text === null) throw new Error(`A later change touched the same lines in ${path.basename(f.path)}. Undo that one first.`);
+        return { path: f.path, text };
+      });
+      for (const f of next) {
+        const to = path.join(root, f.path);
+        if (f.text === null) fs.rmSync(to, { force: true });
+        else fs.writeFileSync(to, f.text);
+      }
+      known = null;
+      // the agent's session still remembers the undone code as current
+      sessionId = null;
+      const decision = e.status === 'ready' || e.status === 'kept';
+      set(e, { status: decision ? 'undone' : e.status, files: decision ? e.files : [], reverted: true });
+      await build();
+    },
+    /** The film was made or changed by something else: start from how it is now. */
+    release() {
+      known = null;
+      next();
+    },
+    /** Stops the running edit and waits until it is written down, so it can still be undone next time. */
+    async shutdown() {
+      closing = true;
+      running?.ctl.abort();
+      await running?.ended;
+    },
+  };
+  if (!held()) baseline();
+  return api;
+}

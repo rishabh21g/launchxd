@@ -1,0 +1,93 @@
+import { IconArrowBackUp, IconCheck, IconPointer, IconPlayerStopFilled } from '@tabler/icons-react';
+import { useState } from 'react';
+import { BorderBeam } from '@/components/magicui/border-beam';
+import { Badge } from '@/components/wensity/badge';
+import { Button } from '@/components/wensity/button';
+import { TextShimmer } from '@/components/wensity/text-shimmer';
+import { post } from './api';
+import { SelectionIcon, STATUS } from './icons';
+import { clock } from './Transport';
+import type { Edit } from './types';
+
+function EditItem({ edit: e, onSeek }: { edit: Edit; onSeek: (e: Edit) => void }) {
+  const [busy, setBusy] = useState(false);
+  const act = async (what: string) => {
+    setBusy(true);
+    await post(`edits/${what}`, { id: e.id });
+    setBusy(false);
+  };
+  const live = e.status === 'working' || e.status === 'checking';
+  const rest = e.status === 'working' || e.status === 'checking' ? null : STATUS[e.status];
+  const canUndo = e.files.length > 0 && ['ready', 'kept', 'failed', 'stopped'].includes(e.status);
+  const added = e.files.reduce((n, f) => n + f.added, 0);
+  const removed = e.files.reduce((n, f) => n + f.removed, 0);
+  return (
+    <li data-surface="panel" className="relative rounded-lg border p-3 text-sm">
+      {live && <BorderBeam size={60} duration={5} colorFrom="var(--flare)" colorTo="var(--paper)" />}
+      <p className="wrap-anywhere select-text">{e.request}</p>
+      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+        <button type="button" className="rounded font-mono tabular-nums outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onSeek(e)} aria-label={`Go to ${clock(e.frame, e.fps)}`}>
+          {clock(e.frame, e.fps)}
+        </button>
+        {e.selection?.name && (
+          <span className="flex min-w-0 items-center gap-1">
+            <SelectionIcon selection={e.selection} className="size-3.5 shrink-0" />
+            <span className="truncate">{e.selection.name}</span>
+          </span>
+        )}
+        {e.piece && <span className="truncate text-primary">{e.piece}</span>}
+        {rest ? (
+          <Badge variant={rest.tone} size="sm" className="ml-auto" leftIcon={<rest.icon />}>
+            {rest.label}
+          </Badge>
+        ) : (
+          <span className="ml-auto shrink-0">
+            <TextShimmer text={e.step ?? 'Working'} />
+          </span>
+        )}
+      </div>
+      {e.summary && !live && e.status !== 'failed' && <p className="mt-2 wrap-anywhere text-muted-foreground">{e.summary}</p>}
+      {e.error && <p className="mt-2 max-h-32 overflow-auto text-xs whitespace-pre-wrap text-destructive select-text">{e.error}</p>}
+      {(live || e.status === 'queued' || canUndo) && (
+        <div className="mt-2.5 flex items-center gap-1.5">
+          {e.status === 'ready' && (
+            <Button size="sm" disabled={busy} onClick={() => act('keep')}>
+              <IconCheck /> Keep
+            </Button>
+          )}
+          {canUndo && (
+            <Button size="sm" variant={e.status === 'kept' ? 'ghost' : 'secondary'} disabled={busy} onClick={() => act('undo')}>
+              <IconArrowBackUp /> Undo
+            </Button>
+          )}
+          {(live || e.status === 'queued') && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => act('stop')}>
+              <IconPlayerStopFilled /> Stop
+            </Button>
+          )}
+          {canUndo && (
+            <span className="ml-auto font-mono text-xs text-muted-foreground" title={e.files.map((f) => f.path).join('\n')}>
+              +{added} −{removed}
+            </span>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function Edits({ edits, onSeek }: { edits: Edit[]; onSeek: (e: Edit) => void }) {
+  if (!edits.length) return (
+      <div className="flex flex-col items-center gap-3 px-8 py-12 text-center text-sm text-muted-foreground">
+        <IconPointer className="size-6" aria-hidden />
+        <p>Click anything in the film, or drag a box round it, and say what should change.</p>
+      </div>
+    );
+  return (
+    <ul className="flex flex-col gap-2 p-3">
+      {edits.toReversed().map((e) => (
+        <EditItem key={e.id} edit={e} onSeek={onSeek} />
+      ))}
+    </ul>
+  );
+}

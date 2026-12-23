@@ -268,6 +268,21 @@ jobs:
           (cd "$tmp/film" && npx tsc --noEmit && node scripts/frames.mjs > /dev/null && node scripts/sfx.mjs roles > /dev/null)
           echo "scaffolded and type-checked $tmp/film"
 
+      - name: Editor (type check, build, tests)
+        run: |
+          npm --prefix editor ci --no-audit --no-fund
+          npm --prefix editor run build
+          npm --prefix cli test
+
+      - name: The packed CLI installs and serves a film
+        run: |
+          tmp="$(mktemp -d)"
+          node skills/launchxd/kit/scripts/new-film.mjs "$tmp/film" --name "Probe" --no-install
+          ln -s "$PWD/skills/launchxd/kit/node_modules" "$tmp/film/node_modules"
+          (cd cli && npm pack --pack-destination "$tmp" > /dev/null)
+          (cd "$tmp" && npm init -y > /dev/null && npm install --no-audit --no-fund ./launchxd-*.tgz)
+          node cli/test/smoke.mjs "$tmp/node_modules/launchxd/bin/launchxd.js" "$tmp/film"
+
       - name: References are linked and exist
         run: |
           python3 - <<'PY'

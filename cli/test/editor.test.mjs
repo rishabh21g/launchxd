@@ -1,0 +1,419 @@
+// The editor's server with a fake agent: a tiny film folder, real HTTP, no Claude Code and no browser.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { after, beforeEach, afterEach, describe, test } from 'node:test';
+import { claudeReader } from '../editor/agent.mjs';
+import { countLines } from '../editor/files.mjs';
+import { plain } from '../editor/plain.mjs';
+import { claudeCommand, runner } from '../editor/proc.mjs';
+import { findProject, inside, ProjectError } from '../editor/project.mjs';
+import { editPrompt } from '../editor/prompt.mjs';
+import { startEditor } from '../editor/server.mjs';
+import { createTaste } from '../editor/taste.mjs';
+
+const made = [];
+const temp = () => {
+  const d = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'launchxd-')));
+  made.push(d);
+  return d;
+};
+after(() => made.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
+
+const FILM = 'src/films/main/Film.tsx';
+function film() {
+  const root = temp();
+  fs.mkdirSync(path.join(root, 'src/films/main'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'public'));
+  fs.writeFileSync(path.join(root, 'package.json'), '{}');
+  fs.writeFileSync(path.join(root, 'secret.txt'), 'secret');
+  fs.writeFileSync(path.join(root, 'public/a.txt'), '0123456789');
+  fs.writeFileSync(path.join(root, 'src/films.ts'), 'export const FILMS = {};\n');
+  fs.writeFileSync(path.join(root, FILM), 'one\ntwo\nthree\n');
+  return root;
+}
+// a builder that only fails when the film says BROKEN
+const toolsFor = (root) => ({
+  resolve: () => null,
+  tsc: null,
+  esbuild: {
+    context: async () => ({
+      rebuild: async () => {
+        if (fs.readFileSync(path.join(root, FILM), 'utf8').includes('BROKEN')) throw Object.assign(new Error('x'), { errors: [{ text: 'Unexpected BROKEN', location: { file: FILM, line: 1 } }] });
+        return { outputFiles: [{ path: '/x/stage.js', contents: Buffer.from('ok') }] };
+      },
+      dispose: async () => {},
+    }),
+  },
+});
+
+let root;
+let home;
+let ed;
+let steps;
+let prompts;
+const agent = {
+  name: 'Fake',
+  async run(o) {
+    prompts.push(o);
+    const step = steps.shift();
+    const r = await step?.(o);
+    return { ok: true, text: 'Done.', sessionId: 's1', touched: [], error: null, ...r };
+  },
+};
+const write = (text, file = FILM) => () => {
+  fs.writeFileSync(path.join(root, file), text);
+  return { touched: [path.join(root, file)] };
+};
+const read = (file = FILM) => fs.readFileSync(path.join(root, file), 'utf8');
+
+const call = (p, { method = 'GET', body, headers = {}, cookie = ed.cookie, at = p.startsWith('/stage') || p.startsWith('/public') ? ed.stage : ed.origin } = {}) =>
+  new Promise((resolve, reject) => {
+    const u = new URL(p, at);
+    const req = http.request({ host: u.hostname, port: u.port, path: p, method, headers: { cookie, ...(method === 'POST' ? { origin: ed.origin, 'content-type': 'application/json' } : {}), ...headers } }, (res) => {
+      let s = '';
+      res.on('data', (d) => (s += d)).on('end', () => resolve({ status: res.statusCode, text: s, headers: res.headers }));
+    });
+    req.on('error', reject);
+    req.end(body === undefined ? undefined : JSON.stringify(body));
+  });
+const post = (p, body = {}) => call(`/api/${p}`, { method: 'POST', body });
+const hello = () =>
+  new Promise((resolve, reject) => {
+    const u = new URL(ed.origin);
+    const req = http.get({ host: u.hostname, port: u.port, path: '/api/events', headers: { cookie: ed.cookie } }, (res) => {
+      let s = '';
+      res.on('data', (d) => {
+        s += d;
+        const m = /event: hello\ndata: (.*)\n\n/.exec(s);
+        if (m) {
+          resolve(JSON.parse(m[1]));
+          req.destroy();
+        }
+      });
+    });
+    req.on('error', (e) => e.code !== 'ECONNRESET' && reject(e));
+  });
+const ask = async (request = 'Make it calmer') => JSON.parse((await post('edits', { request, film: 'main', frame: 30, fps: 30, selection: null })).text).id;
+const until = async (id, ...want) => {
+  for (let i = 0; i < 200; i++) {
+    const e = (await hello()).edits.find((x) => x.id === id);
+    if (want.includes(e?.status)) return e;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.fail(`never became ${want}`);
+};
+
+beforeEach(async () => {
+  root = film();
+  home = temp();
+  steps = [];
+  prompts = [];
+  ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [] });
+});
+afterEach(() => ed.close());
+
+describe('who may use the server', () => {
+  test('the token opens it once, then a cookie does', async () => {
+    const r = await call(`/?token=${ed.token}`, { cookie: '' });
+    assert.equal(r.status, 302);
+    assert.match(r.headers['set-cookie'][0], /HttpOnly; SameSite=Strict/);
+    assert.equal((await call('/?token=wrong', { cookie: '' })).status, 403);
+    assert.equal((await call('/stage/stage.js', { cookie: '' })).status, 403);
+    assert.equal((await call('/stage/stage.js')).status, 200);
+  });
+  test('another origin, host or content type is refused', async () => {
+    const body = { request: 'x', film: 'main', frame: 0, fps: 30 };
+    assert.equal((await call('/api/edits', { method: 'POST', body, headers: { origin: 'https://evil.example' } })).status, 403);
+    assert.equal((await call('/api/edits', { method: 'POST', body, headers: { host: 'evil.example' } })).status, 403);
+    assert.equal((await call('/api/edits', { method: 'POST', body, headers: { 'content-type': 'text/plain' } })).status, 403);
+    assert.equal(prompts.length, 0);
+  });
+  test('a film’s own code cannot use the editor', async () => {
+    const body = { request: 'x', film: 'main', frame: 0, fps: 30 };
+    assert.notEqual(new URL(ed.stage).port, new URL(ed.origin).port);
+    // what a film's fetch would send: the person's cookie, and the stage's origin
+    assert.equal((await call('/api/edits', { method: 'POST', body, headers: { origin: ed.stage } })).status, 403);
+    assert.equal((await call('/api/events', { headers: { origin: ed.stage } })).status, 403);
+    assert.equal((await call('/api/edits', { method: 'POST', body, at: ed.stage, headers: { origin: ed.stage } })).status, 405);
+    assert.equal((await call('/stage/stage.js', { at: ed.origin })).status, 404);
+    assert.match((await call('/stage/')).headers['content-security-policy'], new RegExp(`frame-ancestors ${ed.origin}$`));
+  });
+  test('files outside public/ stay private', async () => {
+    fs.symlinkSync(path.join(root, 'secret.txt'), path.join(root, 'public/link.txt'));
+    for (const p of ['/public/../secret.txt', '/public/%2e%2e/secret.txt', '/public/..%2fsecret.txt', '/public/link.txt']) assert.equal((await call(p)).status, 404, p);
+    assert.equal((await call('/public/a.txt')).text, '0123456789');
+    assert.equal(inside(root, '../x'), null);
+  });
+  test('media can be read in ranges', async () => {
+    const r = await call('/public/a.txt', { headers: { range: 'bytes=2-4' } });
+    assert.deepEqual([r.status, r.text, r.headers['content-range']], [206, '234', 'bytes 2-4/10']);
+    assert.equal((await call('/public/a.txt', { headers: { range: 'bytes=-3' } })).text, '789');
+    assert.equal((await call('/public/a.txt', { headers: { range: 'bytes=50-' } })).status, 416);
+  });
+});
+
+describe('edits', () => {
+  test('an edit is made, kept and remembered after a restart', async () => {
+    steps = [write('one\nTWO\nthree\n')];
+    const id = await ask();
+    const e = await until(id, 'ready');
+    assert.deepEqual([e.files[0].path, e.files[0].added, e.files[0].removed], [FILM, 1, 1]);
+    assert.equal((await post('edits/keep', { id })).status, 200);
+    await ed.close();
+    ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [] });
+    assert.equal((await hello()).edits[0].status, 'kept');
+  });
+  test('edits run one at a time, in order, in one session', async () => {
+    let open;
+    steps = [() => new Promise((r) => (open = () => r(write('A\n')()))), write('B\n')];
+    const a = await ask('first');
+    const b = await ask('second');
+    await until(a, 'working');
+    assert.equal((await hello()).edits[1].status, 'queued');
+    while (!open) await new Promise((r) => setTimeout(r, 5));
+    open();
+    await until(b, 'ready');
+    assert.deepEqual(prompts.map((p) => p.sessionId), [null, 's1']);
+  });
+  test('stop ends the running edit and drops a waiting one', async () => {
+    steps = [(o) => new Promise((r) => o.signal.addEventListener('abort', () => r({ ok: false, error: 'killed' })))];
+    const a = await ask();
+    const b = await ask();
+    await until(a, 'working');
+    while (!prompts.length) await new Promise((r) => setTimeout(r, 5));
+    await post('edits/stop', { id: b });
+    await post('edits/stop', { id: a });
+    await until(a, 'stopped');
+    await until(b, 'stopped');
+    assert.equal(prompts.length, 1);
+  });
+  test('a broken build gets one repair, then fails and can be undone', async () => {
+    steps = [write('BROKEN\n'), write('BROKEN again\n')];
+    const id = await ask();
+    const e = await until(id, 'failed');
+    assert.match(prompts[1].prompt, /Unexpected BROKEN/);
+    assert.equal(prompts.length, 2);
+    assert.match(e.error, /Unexpected BROKEN/);
+    assert.equal((await post('edits/undo', { id })).status, 200);
+    assert.equal(read(), 'one\ntwo\nthree\n');
+  });
+  test('a repair that works leaves the edit ready', async () => {
+    steps = [write('BROKEN\n'), write('fixed\n')];
+    assert.equal((await until(await ask(), 'ready')).error, null);
+  });
+  test('type errors the film already had are not the edit’s fault', async () => {
+    await ed.close();
+    const old = `${FILM}(3,1): error TS1: old`;
+    let extra = [];
+    ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [old, ...extra] });
+    steps = [write('x\n')];
+    await until(await ask(), 'ready');
+    steps = [() => ((extra = [`${FILM}(9,1): error TS2: new`]), write('y\n')())];
+    const e = await until(await ask(), 'failed');
+    assert.match(e.error, /TS2/);
+    assert.doesNotMatch(e.error, /TS1/);
+  });
+  test('undo takes back this edit’s files only, and new files go', async () => {
+    fs.writeFileSync(path.join(root, 'src/mine.ts'), 'before');
+    steps = [
+      () => {
+        fs.writeFileSync(path.join(root, 'src/mine.ts'), 'the person typed this meanwhile');
+        write('changed\n')();
+        write('new', 'src/new.ts')();
+        return { touched: [path.join(root, FILM), path.join(root, 'src/new.ts')] };
+      },
+    ];
+    const id = await ask();
+    assert.equal((await until(id, 'ready')).files.length, 2);
+    await post('edits/undo', { id });
+    assert.equal(read(), 'one\ntwo\nthree\n');
+    assert.equal(fs.existsSync(path.join(root, 'src/new.ts')), false);
+    assert.equal(read('src/mine.ts'), 'the person typed this meanwhile');
+  });
+  test('undo works round a later edit, and refuses on the same lines', async () => {
+    fs.writeFileSync(path.join(root, FILM), '1\n2\n3\n4\n5\n6\n');
+    steps = [write('1\nTWO\n3\n4\n5\n6\n'), write('0\n1\nTWO\n3\n4\nFIVE\n6\n'), write('0\n1\nTWO\n3\n4\nfive!\n6\n')];
+    const ids = [];
+    for (let i = 0; i < 3; i++) {
+      ids.push(await ask());
+      await until(ids[i], 'ready');
+    }
+    const r = await post('edits/undo', { id: ids[1] });
+    assert.equal(r.status, 400);
+    assert.match(r.text, /same lines/);
+    assert.equal(read(), '0\n1\nTWO\n3\n4\nfive!\n6\n');
+    assert.equal((await post('edits/undo', { id: ids[0] })).status, 200);
+    assert.equal(read(), '0\n1\n2\n3\n4\nfive!\n6\n');
+    for (const i of [2, 1]) assert.equal((await post('edits/undo', { id: ids[i] })).status, 200);
+    assert.equal(read(), '1\n2\n3\n4\n5\n6\n');
+  });
+  test('closing the editor during an edit keeps what is needed to undo it', async () => {
+    steps = [(o) => (write('half\n')(), new Promise((r) => o.signal.addEventListener('abort', () => setTimeout(() => r({ ok: false, error: 'killed', touched: [path.join(root, FILM)] }), 30))))];
+    const id = await ask();
+    while (read() !== 'half\n') await new Promise((r) => setTimeout(r, 5));
+    await ed.close();
+    ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [] });
+    assert.equal((await hello()).edits[0].status, 'stopped');
+    assert.equal((await post('edits/undo', { id })).status, 200);
+    assert.equal(read(), 'one\ntwo\nthree\n');
+  });
+  test('an edit cut off by a crash can be undone too', async () => {
+    await ed.close();
+    const dir = path.join(root, '.launchxd/edits/e1/aside/src/films/main');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'Film.tsx'), read());
+    fs.writeFileSync(path.join(root, '.launchxd/edits/e1/aside/src/films.ts'), read('src/films.ts'));
+    fs.writeFileSync(path.join(root, '.launchxd/edits.jsonl'), JSON.stringify({ id: 'e1', request: 'x', status: 'working', files: [] }) + '\n');
+    write('half\n')();
+    ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [] });
+    const [e] = (await hello()).edits;
+    assert.deepEqual([e.status, e.files.map((f) => f.path)], ['stopped', [FILM]]);
+    await post('edits/undo', { id: 'e1' });
+    assert.equal(read(), 'one\ntwo\nthree\n');
+  });
+  test('an agent that changes nothing says so', async () => {
+    steps = [() => ({ text: 'I need to know which card.' })];
+    assert.equal((await until(await ask(), 'failed')).error, 'I need to know which card.');
+  });
+  test('a lost session is started again', async () => {
+    steps = [write('A\n'), () => ({ ok: false, sessionId: null, error: 'No conversation found with session ID' }), write('B\n')];
+    await until(await ask(), 'ready');
+    await until(await ask(), 'ready');
+    assert.deepEqual(prompts.map((p) => p.sessionId), [null, 's1', null]);
+  });
+});
+
+describe('taste', () => {
+  const answer = (rules) => () => ({ text: '```json\n' + JSON.stringify({ rules }) + '\n```' });
+  test('three decisions bring suggestions; only approved ones reach the agent', async () => {
+    const ids = [];
+    for (let i = 0; i < 3; i++) {
+      steps = [write(`v${i}\n`), ...(i === 2 ? [answer([{ text: 'Prefers slower entrances', because: [ids[0], 'made-up'] }, { text: 'Avoids blue' }])] : [])];
+      ids.push(await ask());
+      await until(ids[i], 'ready');
+      await post('edits/keep', { id: ids[i] });
+    }
+    let t;
+    do t = (await hello()).taste;
+    while (!t.suggestions.length);
+    assert.equal(prompts.at(-1).tools, false);
+    assert.deepEqual(t.suggestions[0].because, [ids[0]]);
+    steps = [write('w\n')];
+    await until(await ask(), 'ready');
+    assert.doesNotMatch(prompts.at(-1).prompt, /slower entrances/);
+    await post('taste/approve', { id: t.suggestions[0].id, text: 'Slower entrances', scope: 'all' });
+    await post('taste/dismiss', { id: t.suggestions[1].id });
+    steps = [write('z\n')];
+    await until(await ask(), 'ready');
+    assert.match(prompts.at(-1).prompt, /- Slower entrances/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'taste.json'))).rules.length, 1);
+    steps = [answer([{ text: 'avoids blue' }])];
+    assert.equal(JSON.parse((await post('taste/suggest')).text).found, 0);
+  });
+  test('this film’s rules come before general ones, and a rule can move', () => {
+    const t = createTaste(root, home);
+    t.add('Calm', 'all');
+    t.add('Loud', 'film');
+    assert.deepEqual(t.rules().map((r) => r.text), ['Loud', 'Calm']);
+    const p = editPrompt({ request: 'x', film: 'main', frame: 0, fps: 30, selection: null, taste: t.rules() });
+    assert.ok(p.indexOf('(this film) Loud') > 0 && p.indexOf('(this film) Loud') < p.indexOf('- Calm'));
+    t.update(t.rules()[1].id, { scope: 'film' });
+    assert.deepEqual(t.rules().map((r) => r.scope), ['film', 'film']);
+  });
+  test('a taste file that cannot be read is never overwritten', () => {
+    fs.writeFileSync(path.join(home, 'taste.json'), '{oops');
+    assert.throws(() => createTaste(root, home).add('Calm', 'all'), /not valid JSON/);
+    assert.equal(fs.readFileSync(path.join(home, 'taste.json'), 'utf8'), '{oops');
+  });
+});
+
+describe('library', () => {
+  test('a chosen piece reaches the agent; an unknown one is refused', async () => {
+    await ed.close();
+    const catalog = path.join(root, 'src/kit/library/catalog');
+    fs.mkdirSync(catalog, { recursive: true });
+    fs.writeFileSync(path.join(catalog, 'ui.ts'), "export const UI: LibraryEntry[] = [\n  { name: 'Pointer', summary: 'arcs', use: 'a press', reel: { film: 'library-ui', from: 3, to: 9 } },\n];\n");
+    // an agent can write this file: it must stay data
+    fs.writeFileSync(path.join(catalog, 'type.ts'), "export const TYPE: LibraryEntry[] = [\n  { name: process.getBuiltinModule('fs').writeFileSync('" + path.join(root, 'ran').replaceAll('\\', '/') + "', 'x') },\n];\n");
+    ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [] });
+    const h = await hello();
+    assert.deepEqual([h.pieces[0].film, h.pieces[0].from, h.pieces[0].source], ['library-ui', 3, 'src/kit/library/ui/Pointer.tsx']);
+    assert.equal(h.pieces.length, 1);
+    assert.equal(fs.existsSync(path.join(root, 'ran')), false);
+    assert.equal(h.skills.length, 5);
+    const send = (piece) => post('edits', { request: '', piece, film: 'main', frame: 0, fps: 30 });
+    assert.equal((await send('Nope')).status, 400);
+    steps = [write('x\n')];
+    const e = await until(JSON.parse((await send('Pointer')).text).id, 'ready');
+    assert.equal(e.request, 'Use Pointer here');
+    assert.match(prompts[0].prompt, /Pointer \(src\/kit\/library\/ui\/Pointer\.tsx\)/);
+  });
+});
+
+describe('other programs', () => {
+  test('stopping one stops what it started', { skip: process.platform === 'win32' }, async () => {
+    const pid = path.join(root, 'pid');
+    const ctl = new AbortController();
+    const run = runner(ctl.signal, root)(process.execPath, ['-e', `const c = require('child_process').spawn('sleep', ['60']); require('fs').writeFileSync(${JSON.stringify(pid)}, String(c.pid)); setInterval(() => {}, 1e3)`]);
+    while (!fs.existsSync(pid) || !fs.readFileSync(pid, 'utf8')) await new Promise((r) => setTimeout(r, 10));
+    ctl.abort();
+    assert.equal((await run).ok, false);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.throws(() => process.kill(Number(fs.readFileSync(pid, 'utf8')), 0), /ESRCH/);
+  });
+  test('on Windows, Claude Code starts without a shell', () => {
+    const dir = path.join(root, 'npm');
+    const pkg = path.join(dir, 'node_modules/@anthropic-ai/claude-code');
+    fs.mkdirSync(pkg, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'claude.cmd'), '');
+    fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({ bin: { claude: 'cli.js' } }));
+    assert.deepEqual(claudeCommand({ Path: `C:\\none;${dir}` }, true), [process.execPath, path.join(pkg, 'cli.js')]);
+    fs.writeFileSync(path.join(dir, 'claude.exe'), '');
+    assert.deepEqual(claudeCommand({ Path: dir }, true), [path.join(dir, 'claude.exe')]);
+  });
+});
+
+describe('small parts', () => {
+  test('film source is read as data, never run', () => {
+    const T = { cuts: [10, 20], end: 90 };
+    const names = (n) => ({ T })[n];
+    assert.deepEqual(plain('[{ at: T.cuts[0] - 2, len: 14 }, ...T.cuts.map((c) => c * 2), Math.round(T.end / 7)] // joins', names), [{ at: 8, len: 14 }, 20, 40, 13]);
+    for (const x of ['process.exit(1)', "[].map.constructor('return 1')()", "''.constructor", '({}).__proto__', "import('fs')", '`${1}`', '(() => 1).constructor', "[1].map([].constructor.constructor('return process'))", 'a = 1', 'new Date()']) {
+      let v;
+      try {
+        v = plain(x);
+      } catch {
+        continue;
+      }
+      assert.equal(v, undefined, x);
+    }
+    assert.throws(() => plain('['.repeat(5000)), /deep|end/);
+    const kit = new URL('../../skills/launchxd/kit/scripts/plain.mjs', import.meta.url);
+    assert.equal(fs.readFileSync(kit, 'utf8'), fs.readFileSync(new URL('../editor/plain.mjs', import.meta.url), 'utf8'));
+  });
+  test('the prompt names the element and its source', () => {
+    const chain = [{ name: 'span', file: 'src/kit/type.tsx', line: 178 }, { name: 'Words', file: FILM, line: 282 }];
+    const p = editPrompt({ request: 'Say less', film: 'main', frame: 75, fps: 30, taste: [], selection: { kind: 'element', filmBox: { x: 1, y: 2, w: 3, h: 4 }, text: 'Too much', chain } });
+    assert.match(p, /frame 75 \(2\.50 s/);
+    assert.match(p, /Words at src\/films\/main\/Film\.tsx:282/);
+  });
+  test('Claude Code’s stream is read', () => {
+    const seen = [];
+    const r = claudeReader({ cwd: '/f', onStep: (s) => seen.push(s) });
+    r.line('not json');
+    r.line(JSON.stringify({ type: 'assistant', session_id: 'a', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: '/f/src/b.ts' } }, { type: 'tool_use', name: 'Edit', input: { file_path: 'src/a.ts' } }] } }));
+    r.line(JSON.stringify({ type: 'result', subtype: 'success', result: 'Slower now.' }));
+    assert.deepEqual([r.out.ok, r.out.text, r.out.sessionId, [...r.out.touched], seen], [true, 'Slower now.', 'a', [path.resolve('/f', 'src/a.ts')], ['Reading b.ts', 'Editing a.ts']]);
+  });
+  test('changed lines are counted', () => {
+    assert.deepEqual(countLines(Buffer.from('a\nb\nc\n'), Buffer.from('a\nx\ny\nc\n')), { added: 2, removed: 1 });
+    assert.deepEqual(countLines(null, Buffer.from('a\n')), { added: 1, removed: 0 });
+  });
+  test('the film is found from inside it', () => {
+    assert.equal(findProject(undefined, path.join(root, 'src/films')), root);
+    assert.throws(() => findProject('nowhere', root), ProjectError);
+  });
+});

@@ -9,3 +9,5 @@ src/films/_*/
 # render leftovers outside out/: a stopped joins run, a sheet --safe overlay
 .join.txt
 *.safe.png
+# the editor's builds, undo copies and edit log (npx launchxd edit)
+.launchxd/

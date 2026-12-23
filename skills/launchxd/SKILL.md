@@ -56,8 +56,11 @@ A launch film runs 30-45 s by default and may run 60 s; shorter only when the us
 (teasers, updates, stings: lengths in [formats.md](references/formats.md)). Do the steps in order; do not skip the story or the
 storyboard.
 
+**Taste first.** If `~/.launchxd/taste.json` or the film's own `taste.json` exists, read its `rules` before the story and the look: they are choices this person approved. The brief and the brand come first, then the film's rules, then the general ones. Never add a rule yourself.
+
 **1. Project.** `node <skill>/kit/scripts/new-film.mjs <folder> --name "<Product>"` creates a Remotion project with the
-kit, a blank film in `src/films/main/Film.tsx`, and the scripts. Work inside that folder from then on.
+kit, a blank film in `src/films/main/Film.tsx`, and the scripts. Work inside that folder from then on. The user can
+watch and edit it live with `npx launchxd edit <folder>`: tell them once the first section renders.
 
 **2. Brief (write `BRIEF.md`, 10 lines).** The product in one sentence; who it is for; the one promise the film makes;
 what the product *does* as input -> output; 3-5 features worth a beat; the format (launch, feature, update, loop, sting,

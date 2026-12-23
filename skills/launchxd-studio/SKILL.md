@@ -12,6 +12,8 @@ Deliver a playable movie and rebuildable source outside this folder. Make its po
 
 ## Choose a treatment
 
+If `~/.launchxd/taste.json` or the film folder’s `taste.json` exists, read its `rules` first. This person approved them. The brief and brand outrank them, and a film’s rules outrank the general ones. Do not add rules yourself.
+
 Honor the brief’s audience, tone, length, format, destination, sound, restrictions and approvals. If open, deliver 1920 × 1080 at 60 progressive fps with music and sound design. Compose for portrait from the start when requested. Use the actual frame rate for every timing decision.
 
 **Earn the running time.** For an open brief try 16–22 s for a single feature, 20–28 s for an update, 22–32 s for a launch, or 25–38 s for a visual article. Cut from the content and the music. Go longer when the story needs distinct additional evidence. For an explicit duration, preserve it and deepen the story with new consequences. Avoid stretching the same demonstration or speeding up a finished film.

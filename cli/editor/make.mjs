@@ -1,0 +1,270 @@
+// Makes a film from the start screen. The mechanical parts (folder, packages, fetching and measuring the reference) are
+// done here; the agent only gets the creative part, and only LaunchXd's own scripts to do it with.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { readBoard } from './board.mjs';
+import { skillDir } from './library.mjs';
+import { makePrompt, repairPrompt } from './prompt.mjs';
+import { runner } from './proc.mjs';
+import { loadTools } from './project.mjs';
+import { findPython } from './python.mjs';
+import { writeJson } from './taste.mjs';
+
+export const SHAPES = { wide: [1920, 1080], vertical: [1080, 1920], square: [1080, 1080] };
+export const LENGTHS = ['auto', '15', '30', '45', '60'];
+const LABELS = { setup: 'Set up the film', reference: 'Study the reference', build: 'Direct and build', check: 'Check the film' };
+const FILM = path.join('src', 'films', 'main', 'Film.tsx');
+
+const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-$/, '');
+export const webLink = (text) => {
+  const t = String(text ?? '').trim();
+  if (!t) return null;
+  let u;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`);
+  } catch {
+    u = null;
+  }
+  if (!u || !/^https?:$/.test(u.protocol) || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname) || u.username || u.password) throw new Error(`“${t.slice(0, 80)}” is not a web link.`);
+  return u.href;
+};
+
+/** Checks what the start screen sent. Throws words the person can act on. */
+export function readBrief(b, cwd) {
+  const prompt = String(b.prompt ?? '').trim();
+  const product = webLink(b.product);
+  if (!prompt && !product) throw new Error('Say what the film is about, or give the product’s link.');
+  if (prompt.length > 8000) throw new Error('Keep the brief under 8000 characters.');
+  if (!SHAPES[b.shape ?? 'wide']) throw new Error('Pick a shape.');
+  if (!LENGTHS.includes(b.length ?? 'auto')) throw new Error('Pick a length.');
+  const want = slug(String(b.name ?? '')) || (product ? slug(new URL(product).hostname.replace(/^www\./, '').split('.')[0]) : slug(prompt.split(/\s+/).slice(0, 4).join(' '))) || 'film';
+  const base = b.name || want.endsWith('film') ? want : `${want}-film`;
+  let name = base;
+  for (let i = 2; fs.existsSync(path.join(cwd, name)); i++) name = `${base}-${i}`;
+  return { prompt, product, reference: webLink(b.reference), shape: b.shape ?? 'wide', length: b.length ?? 'auto', name };
+}
+
+const referenceScript = (python, dir) => `// Runs the Inspire agent's scripts for this film: node scripts/reference.mjs <style|match> ...  (written by the editor)
+import { spawnSync } from 'node:child_process';
+const [name, ...args] = process.argv.slice(2);
+const scripts = ${JSON.stringify({ style: path.join(dir, 'style.py'), match: path.join(dir, 'match.py') }, null, 2)};
+if (!Object.hasOwn(scripts, name)) {
+  console.error('usage: node scripts/reference.mjs <style|match> ...');
+  process.exit(64);
+}
+process.exit(spawnSync(${JSON.stringify(python)}, [scripts[name], ...args], { stdio: 'inherit' }).status ?? 1);
+`;
+
+const file = (root) => path.join(root, '.launchxd', 'make.json');
+/** The making of a film opened again later; one cut off by closing the editor can be continued. */
+export function loadMake(root) {
+  try {
+    const m = JSON.parse(fs.readFileSync(file(root), 'utf8'));
+    return m.status === 'running' ? { ...m, status: 'stopped', activity: null } : m;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param state a new brief from readBrief with { root, images, clip }, or what loadMake gave back
+ * @param hooks { emit, opened(root), session() -> { build, check, taste }, ended() }
+ */
+export function createMaker({ state, agent, home = path.join(os.homedir(), '.launchxd'), hooks, tools = {} }) {
+  const m = { status: 'stopped', activity: null, error: null, summary: '', sessionId: null, done: [], log: [], ...state };
+  const { root } = m;
+  let ctl = null;
+  let going = null;
+  const has = (step) => m.done.includes(step);
+  const steps = () => (m.reference || m.clip ? ['setup', 'reference', 'build', 'check'] : ['setup', 'build', 'check']);
+  const view = () => ({ status: m.status, activity: m.activity, error: m.error, summary: m.summary, name: m.name, failedAt: m.failedAt ?? null, blank: blank(), log: m.log.slice(-12), board: readBoard(root, m.study), steps: steps().map((s) => ({ id: s, label: LABELS[s], state: has(s) ? 'done' : m.at === s && m.status === 'running' ? 'now' : 'next' })) });
+  const starter = () => (fs.existsSync(path.join(root, FILM)) ? createHash('sha256').update(fs.readFileSync(path.join(root, FILM))).digest('hex') : null);
+  // until the agent writes the film there is only the kit's placeholder, which nobody should mistake for theirs
+  const blank = () => m.status !== 'done' && (!has('setup') || starter() === m.starter);
+  let shown = '';
+  const put = (patch) => {
+    Object.assign(m, patch);
+    if (patch.activity) m.log = [...m.log, { at: Date.now(), text: patch.activity }].slice(-60);
+    if (fs.existsSync(path.join(root, 'src'))) writeJson(file(root), m);
+    hooks.emit('make', view());
+  };
+  /** Files appear between the agent's words: the page hears of them too, but only when something is new. */
+  const watch = () => {
+    const now = JSON.stringify([blank(), readBoard(root, m.study)]);
+    if (now === shown) return;
+    shown = now;
+    hooks.emit('make', view());
+  };
+  const must = async (p) => {
+    const r = await p;
+    if (!r.ok) throw new Error(r.out || 'It stopped without saying why.');
+    return r;
+  };
+
+  const work = {
+    async setup(run) {
+      const skill = skillDir(path.dirname(root), 'launchxd');
+      const make = skill && path.join(skill, 'kit', 'scripts', 'new-film.mjs');
+      if (!make || !fs.existsSync(make)) throw new Error('The LaunchXd agents are not installed. Install them, then continue.');
+      // an older kit's scripts run code out of the film's source, which an agent writes
+      if (!fs.existsSync(path.join(path.dirname(make), 'plain.mjs'))) throw new Error('The LaunchXd agents here are an older version. Update them with npx launchxd, then continue.');
+      const [w, h] = SHAPES[m.shape];
+      if (!fs.existsSync(root)) {
+        // copied beside its place and moved there whole, so stopping halfway leaves no half film
+        const half = path.join(path.dirname(root), `.${path.basename(root)}.making`);
+        fs.rmSync(half, { recursive: true, force: true });
+        await must(run(process.execPath, [make, half, '--name', m.name, '--no-install']));
+        fs.renameSync(half, root);
+        put({});
+      }
+      if (m.shape !== 'wide') {
+        const films = path.join(root, 'src', 'films.ts');
+        fs.writeFileSync(films, fs.readFileSync(films, 'utf8').replace('main: { component: Film, duration, fps: 30 }', `main: { component: Film, duration, fps: 30, width: ${w}, height: ${h} }`));
+      }
+      const move = (f, dir) => {
+        if (!f || f.startsWith(root + path.sep)) return f;
+        fs.mkdirSync(path.join(root, dir), { recursive: true });
+        const { name, ext } = path.parse(f);
+        let to = path.join(root, dir, name + ext);
+        for (let i = 2; fs.existsSync(to); i++) to = path.join(root, dir, `${name}-${i}${ext}`);
+        fs.copyFileSync(f, to);
+        fs.rmSync(path.dirname(f), { recursive: true, force: true });
+        return to;
+      };
+      put({ images: (m.images ?? []).map((f) => move(f, path.join('public', 'brand'))), clip: move(m.clip, path.join('refs', 'upload')) });
+      put({ activity: 'Installing packages' });
+      const installed = () => {
+        try {
+          return Boolean((tools.load ?? loadTools)(root));
+        } catch {
+          return false;
+        }
+      };
+      if (!fs.existsSync(path.join(root, 'node_modules', '.package-lock.json')) || !installed()) await must((tools.install ?? ((r) => r(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], { shell: process.platform === 'win32' })))(run));
+      m.starter = starter();
+      await hooks.opened(root);
+    },
+
+    async reference(run) {
+      const skill = skillDir(root, 'launchxd-inspire');
+      if (!skill) throw new Error('The Inspire agent is not installed. Install the LaunchXd agents, then continue.');
+      const s = (n) => path.join(skill, 'scripts', n);
+      const python = await (tools.python ?? findPython)(home, run, (activity) => put({ activity }));
+      put({ activity: m.clip ? 'Reading your clip' : 'Downloading the post' });
+      const got = await run(python, [s('grab.py'), m.clip ?? m.reference, '--out', 'refs', ...(m.clip && m.reference ? ['--link', m.reference] : [])]);
+      const posts = path.join(root, 'refs');
+      const post = got.ok && fs.readdirSync(posts, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(posts, d.name, 'source.json'))).map((d) => d.name).sort((a, b) => fs.statSync(path.join(posts, b, 'source.json')).mtimeMs - fs.statSync(path.join(posts, a, 'source.json')).mtimeMs)[0];
+      if (!post) throw new Error(`The reference could not be downloaded. Save the video yourself and choose the file, or continue without it.\n\n${got.out}`);
+      put({ activity: 'Measuring its pace, colours and layout' });
+      await must(run(python, [s('dna.py'), path.join('refs', post), '--out', path.join('study', post)]));
+      await must(run(python, [s('style.py'), 'init', path.join('study', post, 'dna.json')]));
+      put({ study: `study/${post}`, python });
+    },
+
+    async build(_, signal) {
+      const skill = skillDir(root, 'launchxd');
+      const inspire = m.study ? skillDir(root, 'launchxd-inspire') : null;
+      // one short name for the reference scripts: their real paths can hold spaces, which no permission rule survives
+      if (inspire) fs.writeFileSync(path.join(root, 'scripts', 'reference.mjs'), referenceScript(m.python, path.join(inspire, 'scripts')));
+      const hosts = [m.product, ...(m.prompt.match(/https?:\/\/[^\s<>"')]+/g) ?? [])].flatMap((u) => {
+        try {
+          return u ? [new URL(webLink(u)).hostname] : [];
+        } catch {
+          return []; // words that only look like a link
+        }
+      });
+      const access = {
+        // LaunchXd's own scripts only; scripts/ itself cannot be written, so these stay what they are
+        run: [...['frames', 'sfx', 'logos', 'assets'].map((n) => `Bash(node scripts/${n}.mjs *)`), 'Bash(npx tsc --noEmit)', ...(inspire ? ['Bash(node scripts/reference.mjs *)'] : [])],
+        helpers: true, // they get exactly these same permissions
+        write: ['src/**', 'public/**', '*.md', 'style.json', 'theme/**'],
+        web: [...new Set(hosts.flatMap((h) => [h, h.startsWith('www.') ? h.slice(4) : `www.${h}`]))],
+      };
+      const again = Boolean(m.sessionId);
+      const go = (prompt) =>
+        agent.run({ prompt, cwd: root, sessionId: m.sessionId, readDirs: [skill, inspire].filter(Boolean), access, signal, onStep: (activity) => activity !== m.activity && put({ activity }), onSession: (sessionId) => m.sessionId !== sessionId && put({ sessionId }) });
+      const full = makePrompt({ ...m, skill, inspire, size: SHAPES[m.shape], taste: hooks.session().taste.rules() });
+      let r = await go(again ? 'You were stopped before the film was finished. Look at the files as they are now and carry on to the end.' : full);
+      if (!r.ok && again && !signal.aborted && /no conversation|session/i.test(r.error ?? '')) {
+        m.sessionId = null;
+        r = await go(`${full}\n\nAn earlier run started this film. Read BRIEF.md, BEATS.md and src/films/main/ first and carry on from there.`);
+      }
+      if (signal.aborted) return;
+      if (!r.ok) throw new Error(r.error ?? 'The agent stopped.');
+      if (starter() === m.starter) throw new Error(r.text || 'The agent finished without making the film.');
+      put({ summary: r.text.trim().slice(0, 1200) });
+      m.go = go;
+    },
+
+    async check(_, signal) {
+      const look = async () => {
+        const [b, types] = await Promise.all([hooks.session().build(), hooks.session().check()]);
+        return [...(b.ok ? [] : b.errors.map((e) => `${e.file ?? ''}${e.line ? `:${e.line}` : ''} ${e.text}`.trim())), ...types].slice(0, 12);
+      };
+      let errors = await look();
+      if (errors.length && m.go) {
+        put({ activity: 'Fixing the build' });
+        await m.go(repairPrompt(errors));
+        if (signal.aborted) return;
+        errors = await look();
+      }
+      if (errors.length) throw new Error(errors.join('\n'));
+    },
+  };
+
+  const api = {
+    root,
+    view,
+    running: () => m.status === 'running',
+    /** False while there is only a half-made folder: it cannot be opened as a film yet. */
+    openable: () => has('setup'),
+    /** Ends once everything it started has. */
+    settled: () => going,
+    start() {
+      return (going ??= api.go().finally(() => (going = null)));
+    },
+    async go() {
+      if (ctl) return;
+      ctl = new AbortController();
+      const { signal } = ctl;
+      const run = (cmd, args, o) => runner(signal, fs.existsSync(root) ? root : path.dirname(root))(cmd, args, o);
+      put({ status: 'running', error: null, failedAt: null });
+      const eye = setInterval(watch, 1500);
+      try {
+        for (const step of steps()) {
+          if (has(step)) continue;
+          put({ at: step, activity: null });
+          await work[step](run, signal);
+          if (signal.aborted) break;
+          m.done.push(step);
+        }
+        put(signal.aborted ? { status: 'stopped', activity: null } : { status: 'done', activity: null });
+      } catch (e) {
+        put(signal.aborted ? { status: 'stopped', activity: null } : { status: 'failed', activity: null, error: e.message, failedAt: m.at });
+        // the last step sends the work back to the agent, not to a check that would only fail again
+        if (m.at === 'check') m.done = m.done.filter((s) => s !== 'build');
+      }
+      clearInterval(eye);
+      ctl = null;
+      hooks.ended?.();
+    },
+    stop: () => ctl?.abort(),
+    /** Goes on from the step that did not finish; `without` drops the reference, `clip` replaces it. */
+    resume({ without, clip } = {}) {
+      if (m.status === 'running' || m.status === 'done') throw new Error('There is nothing to continue.');
+      if (without) Object.assign(m, { reference: null, clip: null, study: null });
+      if (clip) {
+        const dir = path.join(root, 'refs', 'upload');
+        fs.mkdirSync(dir, { recursive: true });
+        const to = path.join(dir, path.basename(clip));
+        fs.copyFileSync(clip, to);
+        fs.rmSync(path.dirname(clip), { recursive: true, force: true });
+        m.clip = to;
+      }
+      void api.start();
+    },
+  };
+  return api;
+}

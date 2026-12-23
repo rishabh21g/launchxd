@@ -1,0 +1,40 @@
+import {
+  IconAlertTriangle, IconAppWindow, IconArrowBackUp, IconArrowsExchange, IconBackground, IconBoxMultiple, IconBrush, IconCamera, IconCheck, IconCircleCheckFilled, IconClock,
+  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMicrophone, IconMovie, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTypography, type Icon,
+} from '@tabler/icons-react';
+import type { BadgeVariant } from '@/components/wensity/badge';
+import type { EditStatus, Selection } from './types';
+
+/** The motion library's categories: their name and picture, the same everywhere they show. */
+export const KINDS: Record<string, { label: string; icon: Icon }> = {
+  type: { label: 'Type', icon: IconTypography },
+  turn: { label: 'Turns', icon: IconArrowsExchange },
+  fx: { label: 'Effects', icon: IconSparkles },
+  camera: { label: 'Camera', icon: IconCamera },
+  ui: { label: 'Product UI', icon: IconPointer },
+  host: { label: 'Real apps', icon: IconAppWindow },
+  object: { label: 'Objects', icon: IconCube },
+  ground: { label: 'Backgrounds', icon: IconBackground },
+  design: { label: 'Designs', icon: IconBrush },
+};
+export const SKILL_ICONS: Record<string, Icon> = {
+  launchxd: IconBoxMultiple,
+  'launchxd-inspire': IconLink,
+  'launchxd-assets': IconFileMusic,
+  'launchxd-studio': IconMovie,
+  'launchxd-talking-head': IconMicrophone,
+};
+/** The states an edit rests in. A running edit shimmers instead. */
+export const STATUS: Record<Exclude<EditStatus, 'working' | 'checking'>, { label: string; icon: Icon; tone: BadgeVariant }> = {
+  queued: { label: 'Waiting', icon: IconClock, tone: 'neutral' },
+  ready: { label: 'Ready', icon: IconCircleCheckFilled, tone: 'brand' },
+  failed: { label: 'Did not work', icon: IconAlertTriangle, tone: 'danger' },
+  stopped: { label: 'Stopped', icon: IconPlayerStop, tone: 'neutral' },
+  kept: { label: 'Kept', icon: IconCheck, tone: 'success' },
+  undone: { label: 'Undone', icon: IconArrowBackUp, tone: 'neutral' },
+};
+/** What kind of thing is selected: an area, a line of words, or a built part. */
+export function SelectionIcon({ selection: s, className }: { selection: Selection; className?: string }) {
+  const At = s.kind === 'area' ? IconSquareDashed : s.name === 'Whole frame' ? IconBackground : s.text && s.text.length < 60 && s.chain.length && !/Card|Row|Box|Tile/.test(s.name ?? '') ? IconTypography : IconLayoutDashboard;
+  return <At className={className} aria-hidden />;
+}
