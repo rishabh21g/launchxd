@@ -43,8 +43,8 @@ export const PixelatePortrait: React.FC<{
   if (t < 2) {
     return (
       <AbsoluteFill style={{ background: ground }}>
-        {t === 1 && <PixelFilter id={id} step={Math.round(W * 0.025)} />}
-        <Img src={srcOf(src)} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: t === 1 ? `url(#${id})` : undefined }} />
+        {Math.floor(t) === 1 && <PixelFilter id={id} step={Math.round(W * 0.025)} />}
+        <Img src={srcOf(src)} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: Math.floor(t) === 1 ? `url(#${id})` : undefined }} />
       </AbsoluteFill>
     );
   }

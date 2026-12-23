@@ -16,7 +16,7 @@ export const headColour = (f: number, i: number, text: string, times: number[], 
   const born = times[i];
   if (o.by === 'letter') {
     const age = f - born;
-    if (age === 0) return mixColor(o.ink === '#FFFFFF' ? '#000000' : '#FFFFFF', o.accent, 0.4);
+    if (age < 1) return mixColor(o.ink === '#FFFFFF' ? '#000000' : '#FFFFFF', o.accent, 0.4);
     return mixColor(o.accent, o.ink, clamp((age - o.hold) / Math.max(1, o.settle)));
   }
   // by word: the word stays in the accent until it is finished, then cools

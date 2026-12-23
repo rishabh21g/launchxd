@@ -137,7 +137,9 @@ the picture. Music: pick a licensed track for this film's world, never one reuse
 start that lands the film's main hit on a beat where the music lifts (for a bed that enters late, `--enter <frame>` with
 the `<Music enterAt>` frame). Duck it under the big hits, let it ring out under the end card.
 
-**11. Final.** `node scripts/frames.mjs final` renders picture and sound and sets the loudness. For long films (or a
+**11. Final.** `node scripts/frames.mjs final` renders the master: 60 fps with shutter blur on what moves (the
+film stays written at 30 fps), sound at the right loudness. It draws many pictures per film frame, so run it once, when
+the film is right; `--fast` leaves the blur out on a slow machine. For long films (or a
 time limit on each job) render silent parts and mux them ([rendering.md](references/rendering.md)). Write `CREDITS.md` with
 `node scripts/sfx.mjs credits` plus the logos and pictures used (`public/logos/logos.json`). Deliver the mp4, the
 sheet, `BRIEF.md`, `BEATS.md` (story, devices, beats, join test, polish lists), `CREDITS.md`.

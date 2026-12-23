@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { movingRuns } from '../../skills/launchxd/kit/scripts/master.mjs';
 import { fetchPublic, isInside, isPublic, plainName } from '../../skills/launchxd/kit/scripts/safe.mjs';
 
 const kit = fileURLToPath(new URL('../../skills/launchxd/kit/scripts/', import.meta.url));
@@ -54,4 +55,9 @@ test('in the editor, every script refuses paths outside the film', () => {
   }
   assert.doesNotMatch(run('sfx.mjs', ['roles'], { LAUNCHXD_FILM: film }).stderr, /outside/);
   assert.match(run('sfx.mjs', ['music', 'https://example.com/a.mp3', '--as', '../../../x', '--page', 'p', '--licence', 'cc0']).stderr, /letters/);
+});
+test('the master blurs every picture that moves, and only those', () => {
+  // picture 3 differs from 2, so the shutter sees movement on both; a still stretch is left alone
+  assert.deepEqual(movingRuns([0, 0, 0, 9, 0, 0, 0, 5, 5, 0]), [[2, 3], [6, 8]]);
+  assert.deepEqual(movingRuns([0, 0.5, 0.2]), []);
 });

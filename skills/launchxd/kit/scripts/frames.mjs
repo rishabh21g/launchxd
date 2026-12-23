@@ -8,9 +8,10 @@
 //   node scripts/frames.mjs still --frame 120 [--film main] [--out out/f120.png] [--full]
 //        one frame (half size unless --full)
 //   node scripts/frames.mjs render [--film main] [--final] [--range 0-449] [--muted] [--out out/film.mp4]
-//        a video. Preview: half size (fast). --final: 1920x1080. --range renders part of it, --muted without sound
-//   node scripts/frames.mjs final [--film main]
-//        the master in one pass: picture and sound, then loudness to -16 LUFS / -1.5 dBTP -> out/main.mp4
+//        a video. Preview: half size (fast). --final: as `final`. --range renders part of it, --muted without sound
+//   node scripts/frames.mjs final [--film main] [--fast]
+//        the master: 60 fps from a 30 fps film, shutter blur on what moves, sound at -16 LUFS / -1.5 dBTP -> out/main.mp4
+//        (master.mjs, which the editor's Export runs too). --fast leaves the blur out: about a quarter of the time.
 //   For a film too long to render in one go (or a machine with a time limit per job), the same master in steps:
 //   node scripts/frames.mjs render --final --muted --range 0-399 --out out/part-a.mp4      (one per part)
 //   node scripts/frames.mjs audio [--film main]                                           (out/audio.wav)
@@ -31,7 +32,8 @@
 //        holds fail: a stretch of more than 15 still frames before the last 1.5 s, or over 15 % of frames fully still.
 //   node scripts/frames.mjs motion <file.mp4> [--range a-b] [--out <image.png>] [--cuts f1,f2,...] [--json]
 //        every frame: cuts, pops, dead stops, hard starts, stepping, stillness and settling tails.
-//        Zero-based inclusive frame numbers, native timestamps and fps; no project needed. --cuts declares joins.
+//        Zero-based inclusive frame numbers in the film's own fps (a 60 fps master of a 30 fps
+//        film is read every second picture); outside a project, the file's own. No project needed. --cuts declares joins.
 //        Writes a 1600x500 PNG beside the video by default (<name>-motion.png); --json emits the full measurements.
 //        Stillness excludes the file's final 1.5 seconds; tail medians omit incomplete bursts.
 //        Good motion targets: median tail about 9.5 f at 30 fps, still share about 6.9 %,
@@ -73,6 +75,7 @@ import { CATEGORIES, loadLibrary } from './library-catalog.mjs';
 import { plain } from './plain.mjs';
 import { guardArgs } from './safe.mjs';
 import { staleKitWarning } from './kit-version.mjs';
+import { loudMux, renderMaster } from './master.mjs';
 
 const require = createRequire(path.join(process.cwd(), 'package.json'));
 guardArgs();
@@ -110,30 +113,6 @@ const run = (bin, a) => {
 };
 const remotion = (a) => run(process.execPath, [cli(), ...a, ...browser, ...timeout]);
 const ensureDir = (p) => fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true });
-
-/** Start time (s) of the first video stream: an encoder delay or edit list shifts it from 0. */
-const videoStart = (file) => {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=start_time', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  const t = parseFloat((r.stdout || '').trim());
-  return Number.isFinite(t) ? t : 0;
-};
-
-/** Picture from `video`, sound from `audioSrc` laid on the picture's own start time, loudness -16 LUFS / -1.5 dBTP. */
-const loudMux = (video, audioSrc, out) => {
-  const off = videoStart(video);
-  const a = off > 0.0005 ? ['-itsoffset', off.toFixed(4), '-i', audioSrc] : ['-i', audioSrc];
-  // Pass 1: measure the mix. Pass 2: ONE static gain to -16 LUFS (the quiet opener stays quiet, the dynamics stay), then
-  // an oversampled true-peak limiter with headroom for the AAC encode (which overshoots sharp transients).
-  const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', audioSrc, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' });
-  const I = parseFloat(((m.stderr || '').match(/I:\s+(-?[\d.]+) LUFS/g) || []).pop()?.match(/-?[\d.]+/)?.[0] ?? '-16');
-  const gain = Number.isFinite(I) ? Math.max(-20, Math.min(20, -16 - I)) : 0;
-  const af = `volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=0.74:attack=1:release=60:level=false,aresample=48000`;
-  // the sound is cut to the picture's length: joining parts with sound never lengthens the film (AAC priming and
-  // -shortest alone leave up to a tenth of a second of sound past the last frame)
-  const vd = parseFloat(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', video], { encoding: 'utf8' }).stdout);
-  const len = Number.isFinite(vd) && vd > 0 ? ['-t', vd.toFixed(4)] : [];
-  run('ffmpeg', ['-v', 'error', '-y', '-i', video, ...a, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k', '-shortest', ...len, '-movflags', '+faststart', out]);
-};
 
 /** Loudness and true peak of a file's sound: { I, TP } (LUFS, dBTP). */
 const loudness = (file) => {
@@ -368,6 +347,12 @@ function filmEntry() {
   };
 }
 
+/**
+ * Pictures in a rendered file per frame of the film: 2 for a 60 fps master of a 30 fps film. Frame numbers and limits
+ * here are the film's own, so a master is read one picture per film frame.
+ */
+const perFrame = (fps) => (fs.existsSync('src/films.ts') ? Math.max(1, Math.round(fps / filmEntry().fps)) : 1);
+
 /** The film's own source texts: its registered component's file first, then every file under src/films/<film>. */
 function filmTexts() {
   const { file } = filmEntry();
@@ -452,7 +437,7 @@ async function motionFrames(file, range) {
   if (pr.status !== 0) throw new Error(`cannot probe ${file}: ${pr.stderr || pr.error?.message}`);
   const s = JSON.parse(pr.stdout).streams?.[0];
   const rate = (v) => { const [a, b = 1] = String(v).split('/').map(Number); return a / b; };
-  const fps = rate(s?.avg_frame_rate) || rate(s?.r_frame_rate);
+  const native = rate(s?.avg_frame_rate) || rate(s?.r_frame_rate), step = perFrame(native), fps = native / step;
   if (!s?.width || !s.height || !(fps > 0)) throw new Error(`no readable video stream: ${file}`);
   const match = range === undefined ? null : /^(\d+)-(\d+)$/.exec(range);
   if (range !== undefined && (!match || Number(match[2]) < Number(match[1]))) throw new Error('--range needs inclusive zero-based frames a-b');
@@ -478,7 +463,7 @@ async function motionFrames(file, range) {
       tiles: Array.from(sums, (v, i) => { const mean = v / sizes[i]; return { mean, black: black[i] / sizes[i], flat: mean <= 4 && sq[i] / sizes[i] - mean * mean <= 3 && black[i] / sizes[i] >= 0.98, change: previous ? tileChanges[i] / sizes[i] : null }; }) });
     previous = Buffer.from(buf);
   };
-  const trim = `trim=start_frame=${first}${Number.isFinite(to) ? `:end_frame=${to + 1}` : ''}`;
+  const trim = `${step > 1 ? `select='not(mod(n,${step}))',` : ''}trim=start_frame=${first}${Number.isFinite(to) ? `:end_frame=${to + 1}` : ''}`;
   await new Promise((resolve, reject) => {
     const child = spawn('ffmpeg', ['-hide_banner', '-nostats', '-loglevel', 'info', '-copyts', '-hwaccel', 'none', '-threads', '2', '-i', file, '-an', '-sn', '-dn', '-vf', `${trim},scale=${W}:${H}:flags=area,format=gray,showinfo`, '-filter_threads', '1', '-fps_mode', 'passthrough', '-threads', '1', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { windowsHide: true });
     child.stdout.on('data', (chunk) => {
@@ -496,7 +481,7 @@ async function motionFrames(file, range) {
   });
   const start = Number(s.start_time) || 0;
   frames.forEach((f, i) => { f.time = Number.isFinite(times[i]) ? times[i] - start : f.frame / fps; });
-  const duration = Number(s.duration) || (Number(s.nb_frames) / fps) || (frames.at(-1).time + 1 / fps);
+  const duration = Number(s.duration) || (Number(s.nb_frames) / native) || (frames.at(-1).time + 1 / fps);
   return { file, fps, width: s.width, height: s.height, sampleWidth: W, sampleHeight: H, from, to: frames.at(-1).frame, duration, frames };
 }
 
@@ -720,8 +705,8 @@ function joinsFromFile(file, rows, plan, cols, cellW, dir, base) {
   const st = pr.status === 0 ? JSON.parse(pr.stdout).streams?.[0] : null;
   if (!st?.width) { console.error(`joins: cannot read a video stream from ${file}`); process.exit(1); }
   const rate = (v) => { const [a, b = 1] = String(v).split('/').map(Number); return a / b; };
-  const fps = rate(st.avg_frame_rate) || rate(st.r_frame_rate) || 30;
-  const total = Number(st.nb_read_packets) || Infinity;
+  const native = rate(st.avg_frame_rate) || rate(st.r_frame_rate) || 30, step = perFrame(native), fps = native / step;
+  const total = Math.floor(Number(st.nb_read_packets) / step) || Infinity;
   const cw = cellW % 2 ? cellW + 1 : cellW;
   const ch = Math.round((cw * st.height) / st.width / 2) * 2;
   const clampF = (f) => Math.max(0, Math.min(total - 1, f));
@@ -731,7 +716,7 @@ function joinsFromFile(file, rows, plan, cols, cellW, dir, base) {
   // select keeps the named frames in order, scaled to the cell (a long list goes in parts to keep the expression short)
   for (let i = 0; i < want.length; i += 120) {
     const part = want.slice(i, i + 120);
-    const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `select='${part.map((f) => `eq(n\\,${f})`).join('+')}',scale=${cw}:${ch}:flags=lanczos`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 2 ** 31 - 1 });
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', `select='${part.map((f) => `eq(n\\,${f * step})`).join('+')}',scale=${cw}:${ch}:flags=lanczos`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 2 ** 31 - 1 });
     const got = r.stdout ? Math.floor(r.stdout.length / size) : 0;
     if (r.status !== 0 && !got) { console.error(`joins: ffmpeg could not decode ${file}: ${String(r.stderr || r.error?.message).trim()}`); process.exit(1); }
     for (let k = 0; k < Math.min(got, part.length); k++) pics.set(part[k], r.stdout.subarray(k * size, (k + 1) * size));
@@ -1250,7 +1235,8 @@ if (cmd === 'sheet') {
   const range = opt('range');
   const out = opt('out', `out/${film}${final ? '' : '-preview'}${range ? `-${range}` : ''}.mp4`);
   ensureDir(out);
-  remotion(['render', 'src/index.ts', film, out, `--scale=${final ? 1 : 0.5}`, ...(range ? [`--frames=${range}`] : []), ...(has('muted') ? ['--muted'] : []), ...gl, ...conc, '--log=error']);
+  if (final) await renderMaster({ film, out, range, muted: has('muted'), fast: has('fast') });
+  else remotion(['render', 'src/index.ts', film, out, '--scale=0.5', ...(range ? [`--frames=${range}`] : []), ...(has('muted') ? ['--muted'] : []), ...gl, ...conc, '--log=error']);
   console.log(`video: ${out}`);
 } else if (cmd === 'audio') {
   const out = opt('out', 'out/audio.wav');
@@ -1258,13 +1244,7 @@ if (cmd === 'sheet') {
   remotion(['render', 'src/index.ts', film, out, '--codec=wav', '--scale=0.1', ...gl, ...conc, '--log=error']);
   console.log(`audio: ${out}`);
 } else if (cmd === 'final') {
-  const raw = 'out/.final-raw.mp4';
-  ensureDir(raw);
-  remotion(['render', 'src/index.ts', film, raw, '--scale=1', ...gl, ...conc, '--log=error']);
-  const out = opt('out', `out/${film}.mp4`);
-  loudMux(raw, raw, out);
-  fs.rmSync(raw);
-  report(out);
+  report(await renderMaster({ film, out: opt('out'), range: opt('range'), fast: has('fast') }));
 } else if (cmd === 'mux') {
   // an mp4 given as the sound source (--audio out/preview.mp4) is not a picture part
   const parts = args.slice(1).filter((a) => a.endsWith('.mp4') && a !== opt('out') && a !== opt('audio'));

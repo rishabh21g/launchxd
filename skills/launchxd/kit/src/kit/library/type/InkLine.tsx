@@ -203,7 +203,7 @@ export const InkLine: React.FC<{
       }
       if (enter === 'smear' && age < 2) {
         // the arrival frame: the word slides in from the right, drawn as a horizontal smear of copies
-        const d = (age === 0 ? 0.6 : 0.14) * size;
+        const d = (age < 1 ? 0.6 : 0.14) * size;
         for (let g = 0; g < 6; g++) out.push(<span key={`${i}-${g}`} style={{ ...base, transform: `translateX(${xx + (d * g) / 5}px)`, opacity: 0.3 }}>{words[i]}</span>);
       } else if (enter === 'blur' && age < 5) {
         out.push(<span key={i} style={{ ...base, filter: `blur(${(1 - age / 5) * 0.1 * size}px)` }}>{words[i]}</span>);

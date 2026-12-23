@@ -14,7 +14,7 @@ Treat the user's machine with care.
 | motion check | `node scripts/frames.mjs strip out/main-preview.mp4 --at 7.5 --dur 2` | seconds |
 | every join at real size | `node scripts/frames.mjs joins` (the film's `JOINS`, or `--at 120+14,245+20`; `--full` for 1920 px cells) | one render call: ~1-3 min with bundling for a few joins (every frame of each move) |
 | every join, from the final | `node scripts/frames.mjs joins --file out/main.mp4` (same joins, cut from the rendered file: what ships) | ffmpeg only, seconds to a minute |
-| final | `node scripts/frames.mjs final` (picture + sound + loudness in one pass) | ~0.5-2.5 s per frame on software GL (textures, blurs and photos are the slow ones) |
+| final | `node scripts/frames.mjs final` (60 fps, shutter blur, sound, loudness) | 2 pictures per film frame, plus 16 more where something moves; `--fast` draws only the 2. A picture takes ~0.05 s on a recent Mac, ~0.5-2.5 s on software GL (use `--fast` or parts there) |
 
 Read every sheet and strip you make (they are images): that is how you see the film. A sheet of many frames is a
 preview: small cells hide small faults, so a full-size still (`still --frame N --full`) or a join image is the proof of a
@@ -88,8 +88,10 @@ safe size.
 
 ## Master settings
 
-`remotion.config.ts`: H.264, CRF 16, yuv420p, BT.709, JPEG frames at quality 92. 1920x1080, 30 fps by default; use 60 fps
-only if the film has fast UI scrolling and the machine can afford twice the frames. For vertical films give the film
+The master is H.264, CRF 14, yuv420p, BT.709, 1920x1080 at 60 fps. Write the film at 30 fps all the same: `final` draws
+the moments between its frames, and on every picture that moves it averages 8 moments of a half-open shutter, as a camera
+does. So a frame number can be a fraction there (12.5): never look up a list with it (`list[Math.floor(f)]`) or wait for
+one exact frame (`f === 12`; write `f >= 12`). Checks (`check`, `motion`, `joins --file`) keep counting in film frames. For vertical films give the film
 `width: 1080, height: 1920` in `src/films.ts` (and lay the film out for it).
 
 ## Cost of effects (software GL)

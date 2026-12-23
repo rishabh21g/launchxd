@@ -1,6 +1,6 @@
 {
   "name": "launchxd",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Launch films made by agents, changed by you. Describe your launch, watch the film being made in your browser, then click anything in it and say what should change.",
   "bin": {
     "launchxd": "bin/launchxd.js"
@@ -12,7 +12,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "npm --prefix ../editor run build",
+    "build": "npm --prefix ../editor run build && node copy-render.mjs",
     "test": "node --test --test-timeout=20000 --test-force-exit \"test/*.test.mjs\"",
     "prepack": "npm run build"
   },

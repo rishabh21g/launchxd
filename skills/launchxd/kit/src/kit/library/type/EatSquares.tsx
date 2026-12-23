@@ -62,7 +62,7 @@ export const EatSquares: React.FC<{
         })();
         const age = frame - passAt;
         if (frame < at || age < 0) return null;
-        const k = GROW[Math.min(GROW.length - 1, age)] * s;
+        const k = GROW[Math.min(GROW.length - 1, Math.floor(age))] * s;
         return <div key={i} style={{ position: 'absolute', left: sx + (s - k) / 2, top: midY - k / 2, width: k, height: k, background: square ?? color }} />;
       })}
     </>

@@ -56,7 +56,8 @@ export const PlateSqueeze: React.FC<{
   return (
     <AbsoluteFill>
       {/* the field and its echo are clipped (sub-pixel edges), never laid out in whole pixels */}
-      {echo && t >= 6 && t <= 9 && <AbsoluteFill style={{ background: color, clipPath: inset(e, W * 0.012, H * 0.02) }} />}
+      {/* from just past 5: between frames the field must not shrink before its echo is there */}
+      {echo && t > 5 && t <= 9 && <AbsoluteFill style={{ background: color, clipPath: inset(e, W * 0.012, H * 0.02) }} />}
       <AbsoluteFill style={{ background: color, clipPath: inset(b, 0, 0) }} />
       {mark && <div style={{ position: 'absolute', left: 0, top: 0, transform: `translate(${b.x + b.w / 2}px, ${b.y + b.h / 2}px) translate(-50%, -50%) scale(${k})` }}>{mark}</div>}
     </AbsoluteFill>

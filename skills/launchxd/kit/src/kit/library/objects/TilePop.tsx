@@ -81,7 +81,7 @@ export const TilePop: React.FC<{
     if (sx + s / 2 < -40 || sx - s / 2 > W + 40) continue;
     const hold = 3 + Math.floor(rnd(seed, k, 6) * 4);
     const age = f - b;
-    const tone = age < hold ? 1 : age === hold ? 0.5 : 0;
+    const tone = age < hold ? 1 : age < hold + 1 ? 0.5 : 0;
     const crop = cropOf(k, seed);
     tiles.push(
       <PicTile key={k} src={pics[k % pics.length]} w={s} h={s} r={radius * s} tone={tone} filterId={id} pos={crop.pos} zoom={crop.zoom} style={{ left: sx - s / 2, top: sy - s / 2, zIndex: k }} />,

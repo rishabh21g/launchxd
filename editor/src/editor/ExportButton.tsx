@@ -75,7 +75,7 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{running ? 'Exporting your video' : 'Where should the video go?'}</DialogTitle>
-            {(running || blocked) && <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : 'The film is not ready to export yet.'}</DialogDescription>}
+            <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : 'Smooth 60 fps with motion blur. A long film can take many minutes.'}</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {

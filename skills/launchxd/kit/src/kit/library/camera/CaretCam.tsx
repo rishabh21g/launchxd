@@ -76,7 +76,7 @@ export const CaretCam: React.FC<{
   const zin = inAt ?? at + 20;
   const zout = outAt ?? (times[times.length - 1] ?? at) - 4;
   const macro = frame >= zin && frame < zout;
-  const passing = frame === zout;
+  const passing = frame >= zout && frame < zout + 1;
   const style: React.CSSProperties = { fontFamily: fonts.inter, fontSize: S, fontWeight: 450, letterSpacing: '-0.02em', whiteSpace: 'pre' };
   const L = useTextLayout(text, style);
   const caretX = (n: number) => (n <= 0 || !L.chars.length ? 0 : L.chars[Math.min(n, L.chars.length) - 1].x + L.chars[Math.min(n, L.chars.length) - 1].width);
@@ -88,7 +88,7 @@ export const CaretCam: React.FC<{
   const tgt = (i: number) => caretX(times.filter((t) => t <= starts[i]).length);
   const steps = [0.65, 0.9, 1];
   const d = frame - starts[k];
-  const p = k === 0 ? 1 : d < steps.length ? steps[d] : 1;
+  const p = k === 0 ? 1 : d < steps.length ? steps[Math.floor(d)] : 1;
   const off = glide > 0 ? follow(frame, starts.map((t, i) => [t, tgt(i)] as const), glide) : k === 0 ? tgt(0) : tgt(k - 1) + (tgt(k) - tgt(k - 1)) * p;
   const left = W * anchor - off;
 

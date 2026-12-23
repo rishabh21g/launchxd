@@ -20,7 +20,7 @@ const files = (root) => {
   walk(path.join('src', 'Sheet.tsx'));
   if (fs.existsSync(path.join(root, 'scripts')))
     for (const e of fs.readdirSync(path.join(root, 'scripts')).sort())
-      if (/\.(mjs|json)$/.test(e) && !['new-film.mjs', 'library-docs.mjs'].includes(e)) out.push(path.join('scripts', e));
+      if (/\.(mjs|json|tsx)$/.test(e) && !['new-film.mjs', 'library-docs.mjs'].includes(e)) out.push(path.join('scripts', e));
   return out;
 };
 

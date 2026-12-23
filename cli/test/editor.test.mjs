@@ -315,7 +315,9 @@ describe('exporting', () => {
     assert.deepEqual([job.status, job.file], ['done', path.join(to, 'Launch-2.mp4')]);
     assert.equal(fs.readFileSync(path.join(to, 'Launch.mp4'), 'utf8'), 'mine');
     assert.equal(fs.readFileSync(job.file, 'utf8'), 'video');
-    assert.deepEqual(ran[0].slice(1, 5), [path.join('scripts', 'frames.mjs'), 'final', '--film', 'main']);
+    assert.match(ran[0][1], /master\.mjs$/);
+    assert.ok(fs.existsSync(ran[0][1]));
+    assert.deepEqual(ran[0].slice(2, 4), ['--film', 'main']);
     assert.deepEqual(fs.readdirSync(path.join(root, 'out')), []);
     assert.equal((await hello()).export.folder, to); // asked again next time, starting from here
   });

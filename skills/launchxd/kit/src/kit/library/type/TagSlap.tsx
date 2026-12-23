@@ -46,7 +46,7 @@ export const TagSlap: React.FC<{
       {tags.map((t, i) => {
         const age = frame - t.at;
         if (age < 0) return null;
-        const open = OPEN[Math.min(age, OPEN.length - 1)];
+        const open = OPEN[Math.min(Math.floor(age), OPEN.length - 1)];
         return (
           <div key={i} style={{ position: 'absolute', left: t.x * width, top: t.y * height, transform: `translate(-50%, -50%) rotate(${t.rot ?? -3}deg)` }}>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: h * 0.18, height: h, padding: `0 ${h * 0.32}px`, background: color, color: ink, fontFamily: font, fontWeight: weight, fontSize: fs, letterSpacing: '0.005em', whiteSpace: 'pre', clipPath: `inset(0 ${((1 - open) / 2) * 100}% 0 ${((1 - open) / 2) * 100}%)` }}>

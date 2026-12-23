@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+// master.mjs: the finished video. `frames.mjs final` and the editor's Export both run this, so both give the same file.
+//
+//   node scripts/master.mjs [--film main] [--out out/main.mp4] [--range 0-199] [--muted] [--fast]
+//
+// Smooth motion: 60 pictures a second from a 30 fps film, drawn and not guessed (see master.tsx), and a camera's shutter
+// blur on every picture where something moves: 8 moments of it averaged. --fast leaves the blur out.
+// Uses only Node and FFmpeg beside the film's own Remotion, so the editor can run its copy on a film with an older kit.
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SAMPLES = 8;
+/**
+ * Grey levels (0-255) one part of the picture (120 px wide) has to change by before it is worth blurring: what one strong
+ * edge gives when it travels 2 px. Slower than that, the blur is under a pixel and cannot be seen.
+ */
+const MOVES = 3;
+const CRF = 14;
+
+const fail = (text) => {
+  throw new Error(text);
+};
+const run = (bin, a) => {
+  const r = spawnSync(bin, a, { stdio: 'inherit', windowsHide: true });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+};
+const probe = (file, entries) => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', `stream=${entries}`, '-of', 'json', file], { encoding: 'utf8' });
+const streamOf = (file) => JSON.parse(probe(file, 'width,height,r_frame_rate,start_time,duration').stdout || '{}').streams?.[0] ?? fail(`cannot read ${file}`);
+
+/** Remotion's own flags, from the same settings frames.mjs reads. */
+export function remotionFlags(env = process.env) {
+  return [
+    ...(env.LAUNCHXD_GL ? [`--gl=${env.LAUNCHXD_GL}`] : []),
+    `--concurrency=${env.LAUNCHXD_CONCURRENCY || 2}`,
+    ...(env.LAUNCHXD_BROWSER ? [`--browser-executable=${env.LAUNCHXD_BROWSER}`] : []),
+    ...(/^\d+$/.test(env.LAUNCHXD_TIMEOUT ?? '') ? [`--timeout=${env.LAUNCHXD_TIMEOUT}`] : []),
+    '--log=error',
+  ];
+}
+
+/** Which pictures move, as runs [first, last]. `changes[i]` is how much picture i differs from the one before it. */
+export function movingRuns(changes, limit = MOVES) {
+  const runs = [];
+  for (let i = 0; i < changes.length; i++) {
+    // the shutter opens on this picture and closes before the next: movement on either side shows in it
+    if (!(changes[i] > limit || changes[i + 1] > limit)) continue;
+    const run = runs.at(-1);
+    if (run && run[1] === i - 1) run[1] = i;
+    else runs.push([i, i]);
+  }
+  return runs;
+}
+
+/** Every picture of a video as raw bytes. */
+async function* pictures(file, filter, format, size) {
+  const child = spawn('ffmpeg', ['-v', 'error', '-i', file, '-an', '-vf', filter, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', format, '-'], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
+  const ended = new Promise((resolve, reject) => child.on('error', reject).on('close', resolve));
+  ended.catch(() => {});
+  let picture = Buffer.allocUnsafe(size);
+  let filled = 0;
+  for await (const chunk of child.stdout) {
+    for (let i = 0; i < chunk.length; ) {
+      const n = chunk.copy(picture, filled, i);
+      i += n;
+      filled += n;
+      if (filled < size) continue;
+      yield picture;
+      picture = Buffer.allocUnsafe(size);
+      filled = 0;
+    }
+  }
+  if ((await ended) !== 0 || filled) fail(`cannot decode ${file}`);
+}
+
+/** The largest change of any of 16x9 parts of the picture, picture by picture. */
+export async function changesIn(file) {
+  const W = 160, H = 90, cells = 16 * 9, inCell = (W * H) / cells;
+  const out = [];
+  let before = null;
+  for await (const p of pictures(file, `scale=${W}:${H}:flags=area,format=gray`, 'gray', W * H)) {
+    const sums = new Float64Array(cells);
+    if (before) for (let i = 0; i < p.length; i++) sums[Math.floor(i / W / 10) * 16 + Math.floor((i % W) / 10)] += Math.abs(p[i] - before[i]);
+    out.push(Math.max(...sums) / inCell);
+    before = p;
+  }
+  return out;
+}
+
+/** `plain` with the pictures in `runs` replaced by the averages of the moments in `moments`. */
+async function blend(plain, moments, runs, out) {
+  const { width, height, r_frame_rate: rate } = streamOf(plain);
+  const size = (width * height * 3) / 2;
+  const colour = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
+  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${width}x${height}`, '-r', rate, ...colour, '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(CRF), '-pix_fmt', 'yuv420p', ...colour, out], { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
+  const ended = new Promise((resolve, reject) => enc.on('error', reject).on('close', resolve));
+  enc.stdin.on('error', () => {}); // its exit code says why
+  const blurred = pictures(moments, `tmix=frames=${SAMPLES},select='eq(mod(n,${SAMPLES}),${SAMPLES - 1})'`, 'yuv420p', size);
+  let i = 0, r = 0;
+  for await (const p of pictures(plain, 'null', 'yuv420p', size)) {
+    while (runs[r] && i > runs[r][1]) r++;
+    const moving = runs[r] && i >= runs[r][0];
+    const picture = moving ? ((await blurred.next()).value ?? fail('the blurred pictures ended early')) : p;
+    if (!enc.stdin.write(picture)) await Promise.race([new Promise((ok) => enc.stdin.once('drain', ok)), ended]);
+    if (enc.exitCode !== null) break;
+    i++;
+  }
+  enc.stdin.end();
+  if ((await ended) !== 0) fail('the video could not be encoded');
+}
+
+/** Picture from `video`, sound from `audioSrc` laid on the picture's own start time, loudness -16 LUFS / -1.5 dBTP. */
+export function loudMux(video, audioSrc, out) {
+  const s = streamOf(video);
+  // an encoder delay or edit list shifts the first picture from 0
+  const off = parseFloat(s.start_time) || 0;
+  const a = off > 0.0005 ? ['-itsoffset', off.toFixed(4), '-i', audioSrc] : ['-i', audioSrc];
+  // Pass 1: measure the mix. Pass 2: ONE static gain to -16 LUFS (the quiet opener stays quiet, the dynamics stay), then
+  // an oversampled true-peak limiter with headroom for the AAC encode (which overshoots sharp transients).
+  const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', audioSrc, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' });
+  const I = parseFloat(((m.stderr || '').match(/I:\s+(-?[\d.]+) LUFS/g) || []).pop()?.match(/-?[\d.]+/)?.[0] ?? '-16');
+  const gain = Number.isFinite(I) ? Math.max(-20, Math.min(20, -16 - I)) : 0;
+  const af = `volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=0.74:attack=1:release=60:level=false,aresample=48000`;
+  // the sound is cut to the picture's length: joining parts with sound never lengthens the film (AAC priming and
+  // -shortest alone leave up to a tenth of a second of sound past the last frame)
+  const vd = parseFloat(s.duration);
+  const len = Number.isFinite(vd) && vd > 0 ? ['-t', vd.toFixed(4)] : [];
+  run('ffmpeg', ['-v', 'error', '-y', '-i', video, ...a, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k', '-shortest', ...len, '-movflags', '+faststart', out]);
+}
+
+/** Renders a film of the project in this folder to `out`. `range` is in the film's own frames, "0-199". */
+export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false }) {
+  const m = range === undefined ? null : (/^(\d+)-(\d+)$/.exec(range) ?? fail('--range needs the first and last frame, such as 0-199'));
+  let cli;
+  try {
+    const require = createRequire(path.join(process.cwd(), 'package.json'));
+    cli = path.join(path.dirname(require.resolve('@remotion/cli/package.json')), 'remotion-cli.js');
+  } catch {
+    fail('Remotion is not installed here: run npm install in the film project first.');
+  }
+  fs.mkdirSync('out', { recursive: true });
+  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+  const work = path.join('out', `.master-${process.pid}`);
+  const entry = `${work}.tsx`; // beside src/, as scripts/ is: its import of ../src/films holds
+  const clean = () => {
+    fs.rmSync(work, { recursive: true, force: true });
+    fs.rmSync(entry, { force: true });
+  };
+  process.once('exit', clean);
+  fs.mkdirSync(work);
+  fs.copyFileSync(fileURLToPath(new URL('./master.tsx', import.meta.url)), entry);
+  const file = (name) => path.join(work, name);
+  const remotion = (a) => run(process.execPath, [cli, ...a]);
+  const flags = remotionFlags();
+  const base = { film, ...(m ? { range: [Number(m[1]), Number(m[2])] } : {}) };
+  const props = (name, extra) => {
+    fs.writeFileSync(file(name), JSON.stringify({ ...base, ...extra }));
+    return `--props=${file(name)}`;
+  };
+  try {
+    const bundle = file('bundle');
+    remotion(['bundle', entry, `--out-dir=${bundle}`, '--log=error']);
+    const picture = (to, crf, p) => remotion(['render', bundle, 'Master', to, '--muted', '--scale=1', '--codec=h264', `--crf=${crf}`, '--jpeg-quality=95', p, ...flags]);
+    let silent = file('plain.mp4');
+    // what is encoded again starts from a cleaner copy
+    picture(silent, fast ? CRF : 8, props('plain.json'));
+    const runs = fast ? [] : movingRuns(await changesIn(silent));
+    if (runs.length) {
+      const moments = file('moments.mp4');
+      picture(moments, 8, props('moments.json', { runs, samples: SAMPLES }));
+      await blend(silent, moments, runs, file('blended.mp4'));
+      silent = file('blended.mp4');
+    }
+    if (muted) run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-c', 'copy', '-movflags', '+faststart', out]);
+    else {
+      remotion(['render', bundle, 'Sound', file('sound.wav'), '--codec=wav', '--scale=0.1', ...(range ? [`--frames=${range}`] : []), props('sound.json'), ...flags]);
+      loudMux(silent, file('sound.wav'), out);
+    }
+  } finally {
+    clean();
+  }
+  return out;
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const opt = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
+  try {
+    await renderMaster({ film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast') });
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+}

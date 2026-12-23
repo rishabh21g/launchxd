@@ -1,10 +1,17 @@
-// Exports the finished film: renders it with the film's own scripts, then puts it where the person asked.
+// Exports the finished film: renders it as `frames.mjs final` does, then puts it where the person asked.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { needFfmpeg } from './ffmpeg.mjs';
 import { runner } from './proc.mjs';
 import { writeJson } from './taste.mjs';
+
+/**
+ * The kit's master render, the one `frames.mjs final` runs. The editor uses its own copy, so a film made with an older
+ * kit gets the same quality. In this repository it is the kit's file; the npm package carries a copy (copy-render.mjs).
+ */
+const MASTER = ['../../skills/launchxd/kit/scripts/master.mjs', './dist/render/master.mjs'].map((p) => fileURLToPath(new URL(p, import.meta.url))).find((p) => fs.existsSync(p));
 
 const isFolder = (dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
 
@@ -90,7 +97,7 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
     const full = path.join(root, raw);
     try {
       await (tools.ffmpeg ?? needFfmpeg)(run);
-      const r = await run(process.execPath, [path.join('scripts', 'frames.mjs'), 'final', '--film', film, '--out', raw]);
+      const r = await run(process.execPath, [MASTER, '--film', film, '--out', raw]);
       if (signal.aborted) return put({ ...job, status: 'stopped' });
       if (!r.ok || !fs.existsSync(full)) throw new Error(r.out || 'The film could not be rendered.');
       put({ ...job, status: 'done', file: place(full, to, name) });
