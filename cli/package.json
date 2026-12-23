@@ -1,6 +1,6 @@
 {
   "name": "launchxd",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Launch films made by agents, changed by you. Describe your launch, watch the film being made in your browser, then click anything in it and say what should change.",
   "bin": {
     "launchxd": "bin/launchxd.js"

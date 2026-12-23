@@ -189,7 +189,7 @@ describe('making a film', () => {
       throw new Error('missing');
     };
     await ed.close();
-    await begin({ make: { load: missing, install: async () => ({ ok: false, out: 'no network' }) } });
+    await begin({ make: { ffmpeg: async () => {}, load: missing, install: async () => ({ ok: false, out: 'no network' }) } });
     await ok('start/create', { prompt: 'My film' });
     assert.match((await status('failed')).make.error, /no network/);
     await ed.close();
