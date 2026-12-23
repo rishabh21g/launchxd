@@ -1,0 +1,57 @@
+// The kit's guard: what its download and write scripts may touch.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { fetchPublic, isInside, isPublic, plainName } from '../../skills/launchxd/kit/scripts/safe.mjs';
+
+const kit = fileURLToPath(new URL('../../skills/launchxd/kit/scripts/', import.meta.url));
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'launchxd-')));
+after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+test('only addresses on the public internet are fetched', async () => {
+  for (const a of ['8.8.8.8', '2606:4700::1111', '::ffff:8.8.8.8']) assert.equal(isPublic(a), true, a);
+  for (const a of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1', 'nonsense']) assert.equal(isPublic(a), false, a);
+  let hits = 0;
+  const server = http.createServer((_, res) => (hits++, res.end('secret')));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  for (const u of [`http://127.0.0.1:${port}/`, `http://localhost:${port}/`, `http://2130706433:${port}/`, `http://[::ffff:127.0.0.1]:${port}/`]) await assert.rejects(fetchPublic(u), /public internet/, u);
+  await assert.rejects(fetchPublic('file:///etc/passwd'), /web links/);
+  assert.equal(hits, 0);
+  server.close();
+});
+test('a redirect to a private address is refused', async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest' } });
+  try {
+    await assert.rejects(fetchPublic('http://8.8.8.8/'), /public internet/);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+test('a name names a file in its folder and nothing else', () => {
+  assert.equal(plainName('your-breath_2'), 'your-breath_2');
+  for (const n of ['../x', 'a/b', '', '.env', 'a b', '-x', 'a\\b']) assert.throws(() => plainName(n), /letters/, n);
+});
+test('inside means inside, links followed', () => {
+  const film = path.join(dir, 'film');
+  fs.mkdirSync(film);
+  fs.symlinkSync(dir, path.join(film, 'up'));
+  assert.equal(isInside(film, path.join(film, 'out/new/x.png')), true);
+  for (const p of ['../x', path.join(dir, 'film-2/x'), path.join(film, 'up/x')]) assert.equal(isInside(film, path.resolve(film, p)), false, p);
+});
+test('in the editor, every script refuses paths outside the film', () => {
+  const film = path.join(dir, 'film2');
+  fs.mkdirSync(film);
+  const run = (script, args, env = {}) => spawnSync(process.execPath, [path.join(kit, script), ...args], { cwd: film, encoding: 'utf8', env: { ...process.env, ...env } });
+  for (const script of ['sfx.mjs', 'assets.mjs', 'logos.mjs', 'frames.mjs']) {
+    for (const p of ['../../x.png', '--out=../x.png', path.join(dir, 'x.png'), '~/.zshrc']) assert.match(run(script, ['sheet', '--out', p], { LAUNCHXD_FILM: film }).stderr, /outside this film/, `${script} ${p}`);
+  }
+  assert.doesNotMatch(run('sfx.mjs', ['roles'], { LAUNCHXD_FILM: film }).stderr, /outside/);
+  assert.match(run('sfx.mjs', ['music', 'https://example.com/a.mp3', '--as', '../../../x', '--page', 'p', '--licence', 'cc0']).stderr, /letters/);
+});

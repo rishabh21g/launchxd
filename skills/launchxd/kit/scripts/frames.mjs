@@ -71,9 +71,11 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CATEGORIES, loadLibrary } from './library-catalog.mjs';
 import { plain } from './plain.mjs';
+import { guardArgs } from './safe.mjs';
 import { staleKitWarning } from './kit-version.mjs';
 
 const require = createRequire(path.join(process.cwd(), 'package.json'));
+guardArgs();
 const args = process.argv.slice(2);
 const cmd = args[0];
 const opt = (name, dflt) => {

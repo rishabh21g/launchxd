@@ -18,6 +18,7 @@ Output: {"source", "duration", "engine", "words": [{"w": "Hi,", "s": 0.22, "e": 
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -32,7 +33,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from thlib import clock, die, load, need, probe, save, sentences  # noqa: E402
 
 CACHE = Path.home() / ".cache" / "launchxd" / "whisper"
-HF = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
+# One fixed revision of whisper.cpp's own models, and the SHA-256 of each file in it: what is downloaded is what was
+# checked, whatever the repository holds later.
+HF = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/"
+MODELS = {
+    "base": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+    "base.en": "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
+    "large-v1": "7d99f41a10525d0206bddadd86760181fa920438b6b33237e3118ff6c83bb53d",
+    "large-v2": "9a423fe4d40c82774b6af34115b8b935f34152246eb19e80e376071d3f999487",
+    "large-v3": "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2",
+    "large-v3-turbo": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
+    "medium": "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208",
+    "medium.en": "cc37e93478338ec7700281a7ac30a10128929eb8f427dda2e865faa8f6da4356",
+    "small": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+    "small.en": "c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d",
+    "tiny": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+    "tiny.en": "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f",
+}
 SEARCH = [
     CACHE,
     Path.home() / ".cache" / "whisper.cpp",
@@ -42,6 +59,18 @@ SEARCH = [
     Path("/usr/share/whisper-cpp/models"),
 ]
 PREFER = ["large-v3-turbo", "medium.en", "medium", "small.en", "small", "base.en", "base"]
+
+
+def fetch_model(url, to, sha256):
+    """Download to a side file and keep it only when it is the file that was checked."""
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(url, timeout=120) as r, to.open("wb") as fh:
+        while chunk := r.read(1 << 20):
+            digest.update(chunk)
+            fh.write(chunk)
+    if digest.hexdigest() != sha256:
+        to.unlink()
+        die(f"The model from {url} is not the expected file. Nothing was kept.")
 
 
 def find_model(explicit, size, lang):
@@ -67,12 +96,13 @@ def find_model(explicit, size, lang):
         if name in found and (english or not name.endswith(".en")):
             return found[name]
     name = f"{size or 'base'}{'.en' if english else ''}"
+    if name not in MODELS:
+        die(f"No whisper.cpp model called {name}. Choose from: {', '.join(MODELS)}; or pass a file with --model.")
     CACHE.mkdir(parents=True, exist_ok=True)
     dest = CACHE / f"ggml-{name}.bin"
     print(f"Downloading the whisper.cpp model ggml-{name}.bin to {CACHE} (one time).", file=sys.stderr)
     tmp = dest.with_suffix(".part")
-    with urllib.request.urlopen(HF + dest.name, timeout=120) as r, tmp.open("wb") as fh:
-        shutil.copyfileobj(r, fh, 1 << 20)
+    fetch_model(HF + dest.name, tmp, MODELS[name])
     tmp.rename(dest)
     return dest
 

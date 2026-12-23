@@ -58,7 +58,7 @@ python <T>/compose.py edit.json --plan                     # timeline, longest u
 python <T>/compose.py edit.json --stills 0,1.2 --grid      # read the face position off the grid
 python <T>/compose.py edit.json --stills 3.4,9.8,21        # look at the hardest frames
 python <T>/compose.py edit.json --out work/proof.mp4 --from 8 --to 16 --scale 0.5
-python <T>/compose.py edit.json --out out/film.mp4
+python <T>/compose.py edit.json --out out/film.mp4         # add --run-scenes when the edit has custom scenes you wrote or read
 ```
 
 Set `face` for each angle from a gridded still. Words and cards go in the open space on the other side of the face, never over it. A second camera needs an offset: `python <T>/sync.py footage/front.mp4 footage/side.mp4`. Build cutaways with the built-in `title`, `list` and `media` kinds. For anything richer, use a custom Python scene (`kind: custom`), or a clip rendered with LaunchXd Studio or the Remotion kit and placed as `media`. Keep one brand world: one accent, one sans family, one ground.

@@ -96,4 +96,4 @@ if (!args.includes('--no-install')) {
 }
 console.log('first: find in the library (node scripts/frames.mjs library [--category turn] [--purpose join]; --show <Name> gives its props, --strip <Name> its frames; render --film library-<type|turns|fx|camera|ui|hosts|objects|grounds|designs> to see a reel move)');
 console.log('next: BRIEF.md, BEATS.md (one row per beat, tagged by composition), then src/films/main/Film.tsx and: node scripts/frames.mjs sheet');
-console.log(`watch and edit it live: npx launchxd edit "${out}"`);
+console.log(`watch and edit it live: npx launchxd "${out}"`);

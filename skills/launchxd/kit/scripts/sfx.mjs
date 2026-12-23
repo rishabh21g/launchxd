@@ -28,6 +28,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fetchPublic, guardArgs, plainName } from './safe.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const film = process.cwd();
@@ -50,6 +51,7 @@ const rank = { strong: 0, plausible: 1, weak: 2 };
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const verdict = (s) => s.ear?.verdict ?? 'plausible';
 
+guardArgs();
 const args = process.argv.slice(2);
 const cmd = args[0];
 const flag = (name, dflt) => {
@@ -103,7 +105,7 @@ function measureTrack(file) {
 const readJson = (p, d) => (fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : d);
 
 async function download(url, out) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'launchxd-film/2 (sound fetch)' } });
+  const res = await fetchPublic(url, { headers: { 'User-Agent': 'launchxd-film/2 (sound fetch)' } });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length < 512) throw new Error(`file too small (${buf.length} B) from ${url}`);
@@ -275,11 +277,12 @@ ${list.length} tracks${mood.length ? `, ordered by fit to "${flag('mood')}"` : '
   const url = t ? t.file_url : ref;
   const name = flag('as', t ? 'bed' : undefined);
   if (!url || !name) throw new Error('usage: sfx.mjs music <shortlist id> [--as bed] | sfx.mjs music <url> --as <name> --page <url> --licence <id>');
+  plainName(name, '--as');
   const licence = t ? t.licence : flag('licence');
   if (!t && (!licence || !flag('page'))) throw new Error('a track outside the shortlist needs --page <the page you read> and --licence <id>');
   const dir = path.join(film, 'public', 'music');
   ensure(dir);
-  const ext = path.extname(new URL(url).pathname) || '.mp3';
+  const ext = /\.(mp3|wav|m4a|aac|ogg|flac)$/i.exec(new URL(url).pathname)?.[0].toLowerCase() ?? '.mp3';
   const out = path.join(dir, `${name}${ext}`);
   if (!fs.existsSync(out)) console.log(`got ${name} (${Math.round((await download(url, out)) / 1024)} kB)`);
   const idxPath = path.join(dir, 'music.json');

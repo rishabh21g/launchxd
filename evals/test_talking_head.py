@@ -1,6 +1,7 @@
 """Tests for the talking-head skill: transcript logic, the paper edit, references and a tiny render."""
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -63,6 +64,38 @@ class TranscriptLogic(unittest.TestCase):
 
     def test_prompt_is_given_as_a_sentence(self):
         self.assertTrue(transcribe.style("LaunchXd, Remotion").endswith("."))
+
+
+class Trust(unittest.TestCase):
+    """What the skill downloads and runs."""
+
+    def test_only_the_expected_model_is_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, to = Path(tmp) / "m.bin", Path(tmp) / "m.part"
+            src.write_bytes(b"model")
+            transcribe.fetch_model(src.as_uri(), to, hashlib.sha256(b"model").hexdigest())
+            self.assertEqual(to.read_bytes(), b"model")
+            with self.assertRaises(SystemExit):
+                transcribe.fetch_model(src.as_uri(), to, "0" * 64)
+            self.assertFalse(to.exists())
+        self.assertRegex(transcribe.HF, r"/resolve/[0-9a-f]{40}/$")
+
+    @unittest.skipUnless(importlib.util.find_spec("skia"), "needs skia-python")
+    def test_custom_scenes_stay_in_the_folder_and_need_a_yes(self):
+        import compose
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "edit"
+            base.mkdir()
+            (base / "hub.py").write_text("def scene(c, t, ctx): pass\n")
+            (Path(tmp) / "out.py").write_text("")
+            self.assertEqual(compose.scene_file(base, "hub.py:draw")[1], "draw")
+            for bad in ("../out.py", str(Path(tmp) / "out.py"), "hub.txt", "none.py"):
+                with self.assertRaises(SystemExit):
+                    compose.scene_file(base, bad)
+            ed = argparse.Namespace(base=base, layers=[{"type": "cutaway", "kind": "custom", "scene": "hub.py"}])
+            compose.ask_before_running(ed, True)
+            with self.assertRaises(SystemExit):
+                compose.ask_before_running(ed, False)
 
 
 class PaperEdit(unittest.TestCase):

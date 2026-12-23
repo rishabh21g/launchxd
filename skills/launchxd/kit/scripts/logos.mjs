@@ -73,6 +73,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { commonsLicence } from './assets.mjs';
+import { fetchPublic, guardArgs } from './safe.mjs';
 
 export const UA = 'launchxd-logos/1.2 (official marks for films; +https://github.com/rishabh21g/launchxd)';
 export const CHECKED = '2026-10-27';
@@ -208,7 +209,7 @@ export const looksLikeChallenge = (text) => /captcha|cf-chl|challenge-platform|v
 async function http(url, { as = 'text', ms = 25000 } = {}) {
   for (let attempt = 1; ; attempt++) {
     let r;
-    try { r = await fetch(url, { headers: { 'User-Agent': UA, Accept: as === 'json' ? 'application/json' : 'image/svg+xml,text/plain,*/*' }, signal: AbortSignal.timeout(ms), redirect: 'follow' }); }
+    try { r = await fetchPublic(url, { headers: { 'User-Agent': UA, Accept: as === 'json' ? 'application/json' : 'image/svg+xml,text/plain,*/*' }, signal: AbortSignal.timeout(ms), redirect: 'follow' }); }
     catch (e) {
       const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
       if (!timedOut && attempt < 2) { await sleep(800); continue; }
@@ -2008,5 +2009,6 @@ export async function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  guardArgs();
   main(process.argv.slice(2)).then((code) => process.exit(code));
 }

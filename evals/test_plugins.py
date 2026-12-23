@@ -1,4 +1,4 @@
-"""Verify the two installation paths in the README without touching a user profile."""
+"""Verify the two plugin installs in the guide without touching a user profile."""
 
 import json
 from pathlib import Path
@@ -30,7 +30,7 @@ class PluginTests(unittest.TestCase):
         codex = read(".agents/plugins/marketplace.json")
         claude = read(".claude-plugin/marketplace.json")
         name = read("plugin.json")["name"]
-        docs = (ROOT / "README.md").read_text("utf-8")
+        docs = (ROOT / "docs" / "GUIDE.md").read_text("utf-8")
         for market in (codex, claude):
             self.assertEqual(market["name"], "launchxd")
             self.assertIn(f"{name}@{market['name']}", docs)

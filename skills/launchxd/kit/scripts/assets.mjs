@@ -79,6 +79,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fetchPublic, guardArgs } from './safe.mjs';
 
 export const UA = 'launchxd-assets/1.2 (film imagery search; +https://github.com/rishabh21g/launchxd)';
 const AIC_HEADERS = { 'AIC-User-Agent': UA };
@@ -223,7 +224,7 @@ export const redact = (s) => String(s).replace(/([?&](key|client_id|api_key|acce
 async function http(url, { ms = 25000, headers = {}, json = true } = {}) {
   for (let attempt = 1; ; attempt++) {
     let r;
-    try { r = await fetch(url, { headers: { 'User-Agent': UA, Accept: json ? 'application/json' : 'text/html,*/*', ...headers }, signal: AbortSignal.timeout(ms), redirect: 'follow' }); }
+    try { r = await fetchPublic(url, { headers: { 'User-Agent': UA, Accept: json ? 'application/json' : 'text/html,*/*', ...headers }, signal: AbortSignal.timeout(ms), redirect: 'follow' }); }
     catch (e) {
       const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
       if (!timedOut && attempt < 2) { await sleep(800); continue; }
@@ -296,7 +297,7 @@ const imageHeaders = (url) => ({ 'User-Agent': UA, Accept: 'image/avif,image/web
 async function probeUrl(url, ms = 15000) {
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms);
   try {
-    const r = await fetch(url, { headers: { ...imageHeaders(url), Range: 'bytes=0-262143' }, signal: ac.signal, redirect: 'follow' });
+    const r = await fetchPublic(url, { headers: { ...imageHeaders(url), Range: 'bytes=0-262143' }, signal: ac.signal, redirect: 'follow' });
     if (!r.ok) { r.body?.cancel().catch(() => {}); return { ok: false, why: `HTTP ${r.status}` }; }
     const reader = r.body.getReader(); const chunks = []; let n = 0;
     while (n < 262144) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); n += value.length; }
@@ -1213,7 +1214,7 @@ async function fetchThumb(it, dir) {
   const file = path.join(dir, `${slug(it.ref.replace(':', '-'), 12) || 'x'}.img`);
   if (fs.existsSync(file)) return file;
   try {
-    const r = await fetch(url, { headers: imageHeaders(url), signal: AbortSignal.timeout(30000) });
+    const r = await fetchPublic(url, { headers: imageHeaders(url), signal: AbortSignal.timeout(30000) });
     if (!r.ok) return null;
     const b = Buffer.from(await r.arrayBuffer());
     if (!sniff(b) || sniff(b).media !== 'image') return null;
@@ -1434,7 +1435,7 @@ async function lookup(ref, o, hint) {
   return null;
 }
 async function download(url, file, capBytes) {
-  const r = await fetch(url, { headers: imageHeaders(url), signal: AbortSignal.timeout(900000), redirect: 'follow' });
+  const r = await fetchPublic(url, { headers: imageHeaders(url), signal: AbortSignal.timeout(900000), redirect: 'follow' });
   if (!r.ok) throw new Error(`the file did not load (HTTP ${r.status})`);
   const out = fs.createWriteStream(file); const hash = crypto.createHash('sha256'); let n = 0; const head = [];
   try {
@@ -2350,5 +2351,6 @@ export async function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  guardArgs();
   main(process.argv.slice(2)).then((code) => process.exit(code));
 }

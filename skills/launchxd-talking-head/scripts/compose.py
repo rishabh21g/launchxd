@@ -923,17 +923,37 @@ class Ctx:
         return self.images.get(path, height)
 
 
+def scene_file(base, scene):
+    """The Python file and function of a custom scene. Only a file in the edit's own folder can be one."""
+    mod, _, name = scene.partition(":")
+    base = Path(base).resolve()
+    file = (base / mod).resolve()
+    if file.suffix != ".py" or not file.is_relative_to(base):
+        die(f"A custom scene has to be a .py file in the edit's own folder: {mod}")
+    if not file.is_file():
+        die(f"No scene file at {file}.")
+    return file, name or "scene"
+
+
+def ask_before_running(ed, allowed):
+    """An edit can name Python to run. Running it is the caller's decision, not the edit's."""
+    files = sorted({scene_file(ed.base, L["scene"])[0] for L in ed.layers if L.get("kind") == "custom"})
+    if files and not allowed:
+        die("This edit runs Python from its own folder: " + ", ".join(map(str, files))
+            + ". Read it, and if you trust it, add --run-scenes.")
+
+
 def cutaway_state(P, c, t, L, ref):
     kind = L.get("kind", "title")
     ctx = Ctx(P, L, t)
     if kind == "custom":
         fn = P.custom.get(L["scene"])
         if fn is None:
-            mod, _, name = L["scene"].partition(":")
-            spec = importlib.util.spec_from_file_location(Path(mod).stem, P.ed.base / mod)
+            file, name = scene_file(P.ed.base, L["scene"])
+            spec = importlib.util.spec_from_file_location(file.stem, file)
             m = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(m)
-            fn = P.custom[L["scene"]] = getattr(m, name or "scene")
+            fn = P.custom[L["scene"]] = getattr(m, name)
         fn(c, ctx.t, ctx)
     elif kind == "title":
         cut_title(P, c, t, L, ctx)
@@ -1355,6 +1375,8 @@ def main():
     ap.add_argument("--workers", type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)))
     ap.add_argument("--crf", type=int, default=16)
     ap.add_argument("--no-audio", action="store_true")
+    ap.add_argument("--run-scenes", action="store_true",
+                    help="run the Python files the edit names as custom scenes; read them first")
     ap.add_argument("--_part", help=argparse.SUPPRESS)
     a = ap.parse_args()
     need("ffmpeg")
@@ -1368,6 +1390,7 @@ def main():
     if a.plan:
         plan(ed)
         return
+    ask_before_running(ed, a.run_scenes)
     if a.stills:
         outdir = Path(a.out or "work/stills")
         outdir.mkdir(parents=True, exist_ok=True)

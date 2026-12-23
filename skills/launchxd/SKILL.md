@@ -60,7 +60,7 @@ storyboard.
 
 **1. Project.** `node <skill>/kit/scripts/new-film.mjs <folder> --name "<Product>"` creates a Remotion project with the
 kit, a blank film in `src/films/main/Film.tsx`, and the scripts. Work inside that folder from then on. The user can
-watch and edit it live with `npx launchxd edit <folder>`: tell them once the first section renders.
+watch and edit it live with `npx launchxd <folder>`: tell them once the first section renders.
 
 **2. Brief (write `BRIEF.md`, 10 lines).** The product in one sentence; who it is for; the one promise the film makes;
 what the product *does* as input -> output; 3-5 features worth a beat; the format (launch, feature, update, loop, sting,

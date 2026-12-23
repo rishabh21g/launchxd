@@ -91,7 +91,7 @@ Cutaway kinds:
 - `title`: `text` (`\n` for lines), `size` (76), `accent`, `sub`, `y`. Each word appears as it is spoken.
 - `list`: `items` [`text`, `image`, `say`, `at`, `accent`, `aspect`], `layout` (`row` or `column`), `title`, `size` (46), `image_h` (0.36), `spacing`. Items share the space left by a `speaker` card.
 - `media`: `media` (image or video), `frame` (`full` or `card`), `from` (start inside a clip), `push` (0.05), `focus`, `label`, `size`, `radius`.
-- `custom`: `scene` = `"src/file.py:function"`, `data` (anything). The function receives `(canvas, t, ctx)`, with `t` in seconds from the cutaway's start, and draws the whole frame with skia-python.
+- `custom` (runs Python: the file must be in the edit's own folder, and `compose.py` needs `--run-scenes`; read a scene you did not write before you pass it): `scene` = `"src/file.py:function"`, `data` (anything). The function receives `(canvas, t, ctx)`, with `t` in seconds from the cutaway's start, and draws the whole frame with skia-python.
 
 `ctx` gives you `W`, `H`, `s` (scale from 1080p), `dur`, `theme`, `type`, `images`, `data` and:
 
