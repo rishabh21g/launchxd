@@ -39,6 +39,10 @@ export function countLines(before, after) {
   return { added: b.length - row[b.length], removed: a.length - row[b.length] };
 }
 
+/** The files in src/ that differ between two readings, as absolute paths: a file written by a command is in none of an agent's events. */
+export const differing = (root, before, after) =>
+  [...new Set([...before.keys(), ...after.keys()])].filter((f) => !before.has(f) || !after.has(f) || !before.get(f).equals(after.get(f))).map((f) => path.join(root, f));
+
 /** What differs from `before`, limited to the files the agent wrote: anything else is someone else's work. */
 export function changesSince(root, before, touched) {
   const now = readSrc(root);

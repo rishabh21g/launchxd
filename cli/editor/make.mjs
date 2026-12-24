@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readBoard } from './board.mjs';
+import { fetchVideo } from './download.mjs';
 import { needFfmpeg } from './ffmpeg.mjs';
 import { keepFile } from './files.mjs';
 import { originalOf, readFootage } from './footage.mjs';
@@ -13,7 +14,7 @@ import { createPages, linksIn, NeedsChrome, webLink } from './pages.mjs';
 import { makePrompt, repairPrompt } from './prompt.mjs';
 import { runner } from './proc.mjs';
 import { loadTools } from './project.mjs';
-import { readReference } from './reference.mjs';
+import { readReference, wantsVideo } from './reference.mjs';
 import { writeJson } from './taste.mjs';
 
 export const SHAPES = { wide: [1920, 1080], vertical: [1080, 1920], square: [1080, 1080] };
@@ -184,7 +185,7 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       if (problem) hooks.emit('notice', { message: problem });
     },
 
-    async pages(_, signal) {
+    async pages(run, signal) {
       const seen = [];
       for (const url of links()) {
         const page = await pages.look(url, { signal, say: (activity) => !signal.aborted && put({ activity }) }).catch((e) => {
@@ -197,6 +198,13 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
         seen.push(page);
       }
       put({ pages: seen });
+      const url = linksIn(m.prompt).find((u) => wantsVideo(u, m.prompt));
+      if (!url || m.footage) return;
+      const say = (activity, same) => !signal.aborted && put({ activity }, same);
+      const got = await fetchVideo({ root, home, url, run, say, signal, tools: { python: tools.python, ffmpeg: tools.ffmpeg, transcriber: tools.transcriber, ...tools.video } }).catch((e) => ({ problem: e.message }));
+      if (signal.aborted) return;
+      put({ footage: { url, ...got } });
+      if (!got.file) hooks.emit('notice', { message: got.problem });
     },
 
     async reference(run) {
@@ -218,7 +226,7 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
         }
       });
       const access = {
-        // LaunchXd's own scripts only; scripts/ itself cannot be written, so these stay what they are
+        // what runs without a check: LaunchXd's own scripts, which the agent may not change
         run: [...['frames', 'sfx', 'logos', 'assets'].map((n) => `Bash(node scripts/${n}.mjs *)`), 'Bash(npx tsc --noEmit)', ...(inspire ? ['Bash(node scripts/reference.mjs *)'] : [])],
         helpers: true, // they get exactly these same permissions
         write: ['src/**', 'public/**', '*.md', 'style.json', 'theme/**'],

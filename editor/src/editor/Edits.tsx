@@ -5,8 +5,10 @@ import { Badge } from '@/components/wensity/badge';
 import { Button } from '@/components/wensity/button';
 import { TextShimmer } from '@/components/wensity/text-shimmer';
 import { post } from './api';
+import { Ask } from './Ask';
 import { ChromeAsk } from './ChromeAsk';
 import { SelectionIcon, STATUS } from './icons';
+import { Said } from './Said';
 import { clock } from './Transport';
 import type { Edit } from './types';
 
@@ -52,13 +54,24 @@ function EditItem({ edit: e, onSeek }: { edit: Edit; onSeek: (e: Edit) => void }
             {rest.label}
           </Badge>
         ) : (
-          <span className="ml-auto shrink-0">
-            <TextShimmer text={e.step ?? 'Working'} />
+          <span className="ml-auto min-w-0 truncate">
+            {e.ask ? <span className="text-primary">Waiting for you</span> : <TextShimmer text={e.step ?? 'Working'} />}
           </span>
         )}
       </div>
-      {e.summary && !live && e.status !== 'failed' && <p className="mt-2 wrap-anywhere text-muted-foreground">{e.summary}</p>}
+      {e.summary && !live && e.status !== 'failed' && <p className="mt-2 wrap-anywhere whitespace-pre-wrap text-muted-foreground select-text"><Said text={e.summary} /></p>}
       {e.error && <p className="mt-2 max-h-32 overflow-auto text-xs whitespace-pre-wrap text-destructive select-text">{e.error}</p>}
+      {live && e.ask && <Ask key={e.ask.id} edit={e.id} ask={e.ask} />}
+      {(e.log?.length ?? 0) > 1 && (
+        <details className="mt-2 text-xs text-muted-foreground">
+          <summary className="w-fit cursor-pointer rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{e.log!.length} steps</summary>
+          <ol className="mt-1.5 flex max-h-40 flex-col gap-1 overflow-auto select-text">
+            {e.log!.map((l, i) => (
+              <li key={i} className="wrap-anywhere">{l}</li>
+            ))}
+          </ol>
+        </details>
+      )}
       {e.status === 'asking' && e.host && (
         <>
           <ChromeAsk host={e.host} />

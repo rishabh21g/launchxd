@@ -11,7 +11,7 @@ import { runner } from './proc.mjs';
 import { writeJson } from './taste.mjs';
 
 // the kit's own check of what is on the public internet; the npm package carries a copy (copy-render.mjs)
-const SAFE = ['../../skills/launchxd/kit/scripts/safe.mjs', './dist/render/safe.mjs'].map((p) => new URL(p, import.meta.url)).find((u) => fs.existsSync(fileURLToPath(u)));
+export const SAFE = ['../../skills/launchxd/kit/scripts/safe.mjs', './dist/render/safe.mjs'].map((p) => new URL(p, import.meta.url)).find((u) => fs.existsSync(fileURLToPath(u)));
 const FRESH = 36e5;
 const MAX_PICTURE = 8e6;
 const TYPES = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/avif': '.avif' };
@@ -51,6 +51,8 @@ export function linksIn(text) {
 }
 const plain = (u) => u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '').toLowerCase();
 export const sameLink = (a, b) => plain(a) === plain(b);
+/** The one of `links` that `asked` means. An agent often leaves off what follows the `?`, which counts only when it says nothing there itself. */
+export const givenLink = (links, asked) => links.find((u) => sameLink(u, asked)) ?? (asked.includes('?') ? undefined : links.find((u) => sameLink(u.split(/[?#]/)[0], asked)));
 
 const folder = (url) => {
   const u = new URL(url);

@@ -27,15 +27,20 @@ It needs Node.js 22 or later. The agents come from GitHub through the open `skil
 - **Export:** press Export, or type "export the video" where you type changes. It asks for a folder and a name, and never replaces a video that is already there. The video is 60 fps with motion blur, the same file `node scripts/frames.mjs final` makes in the film's folder; a long film can take many minutes. "Export to ~/Desktop as launch" starts at once.
 - **Pictures and references:** add up to six pictures and one clip to a change with the paperclip, by dropping them in the window, or by pasting. Say what they are for: "use this logo", "lay it out like this", "move like this clip". A clip, or a link to a video post, is measured for its pace, colours and layout, and never shown in the film.
 - **Links:** put one in your request, or in the brief, and the editor opens the page: its words, how it looks and its pictures go to the agent. Most sites open by themselves. A few, such as X, only open in a real browser; the editor then asks once whether to use your Chrome.
+- **Edit the video in a post:** "edit the video in this post" with its link, in the brief or in the chat, downloads it with yt-dlp and makes it the film's footage, with its sound and what is said in it. Use only videos you have the right to use.
+- **Ask anything:** the chat is your agent, so questions get an answer. With Claude Code it can also run commands, search the web and download files, as in a terminal.
+- **Skills and commands:** with Claude Code, type `/` for every skill and command your terminal has in that folder. Pick the mode, model and effort under the box. It asks its questions, and for a yes when it needs one, in the chat. The conversation goes on after you close the editor; `/clear` starts a new one.
 - **Shortcuts:** Space plays, the arrow keys step through frames, `/` starts a change, `K` keeps the newest one and `Cmd/Ctrl+Z` undoes it. Press `?` for all of them.
 - **Any agent:** changes made from another terminal show up too.
 
 It works with films made with the LaunchXd Remotion kit, and needs [Claude Code](https://claude.com/claude-code) installed and signed in; edits use your account. It runs on your machine only, and your film plays on its own local address so that nothing in it can reach the editor's controls. What the agent it starts can do:
 
-- **Changing a film:** read the film's folder and LaunchXd's guides, and write in the film's `src/`. No commands, no web.
-- **Making a film:** also write its pictures, notes and theme, run LaunchXd's own scripts, and read the websites named in your brief. Nothing else.
+- **Claude Code:** what it does in your terminal, making a film or changing one: run commands, use the web, and use your own settings, skills and MCP servers. It runs in Claude Code's auto mode, where a safety check looks at each action instead of asking you. That check can be wrong, and pages and videos you link are read by the agent, so link only what you trust.
+- **Codex:** read the film's folder and LaunchXd's guides, and write in the film's `src/`. No network; the editor opens links and downloads videos for it.
 
-Making a film needs [FFmpeg](https://ffmpeg.org); the editor checks for it first and says how to install it. A reference also needs Python 3.10+. If NumPy and yt-dlp are missing, they are installed in `~/.launchxd/python`, never into your system.
+Undo takes back changes in the film's `src/`. Files an agent adds or changes elsewhere, and commands it ran, are not undone.
+
+Making a film needs [FFmpeg](https://ffmpeg.org); the editor checks for it first and says how to install it. A reference, or a video from a link, also needs Python 3.10+. If NumPy and yt-dlp are missing, they are installed in `~/.launchxd/python`, never into your system.
 
 ### Links that open in your Chrome
 

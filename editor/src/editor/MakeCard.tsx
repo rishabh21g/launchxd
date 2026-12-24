@@ -7,6 +7,7 @@ import { TextShimmer } from '@/components/wensity/text-shimmer';
 import { post, upload } from './api';
 import { ChromeAsk } from './ChromeAsk';
 import { FileButton } from './FileButton';
+import { Said } from './Said';
 import type { Make } from './types';
 
 const TITLE: Record<Make['status'], string> = { running: 'Making your film', stopped: 'Stopped', failed: 'It needs you', done: 'Your film is ready' };
@@ -35,7 +36,7 @@ export function MakeCard({ make, onRestart, follow, onFollow }: Props) {
       {make.status === 'running' && <BorderBeam size={70} duration={6} colorFrom="var(--flare)" colorTo="var(--paper)" />}
       <h2 className="font-heading text-base font-medium tracking-[-0.02em]">{(make.kind === 'video' ? VIDEO_TITLE : TITLE)[make.status]}</h2>
       {make.status === 'done' ? (
-        <p className="mt-1.5 text-muted-foreground select-text">{make.summary}</p>
+        <p className="mt-1.5 whitespace-pre-wrap text-muted-foreground select-text"><Said text={make.summary} /></p>
       ) : (
         <ol className="mt-3 flex flex-col gap-2.5">
           {make.steps.map((s) => {

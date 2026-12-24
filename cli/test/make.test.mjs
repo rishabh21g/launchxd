@@ -145,6 +145,24 @@ describe('making a film', () => {
     assert.match(fs.readFileSync(path.join(h.root, notes), 'utf8'), /Rockets for everyone/);
     assert.match(runs[0].prompt, /gone\.example\/a: it could not be opened/);
   });
+  test('the video of a post they want edited is downloaded before the agent starts, and only then', async () => {
+    const got = [];
+    const video = { safe: async () => {}, read: async ({ original, reshape }) => (got.push([path.basename(original), reshape]), { problem: null }) };
+    const python = path.join(cwd, 'python.mjs');
+    put(python, `#!${process.execPath}\nimport fs from 'node:fs'; const a = process.argv; fs.writeFileSync(a[a.indexOf('-o') + 1].replace('%(ext)s', 'mp4'), a.at(-1));`);
+    fs.chmodSync(python, 0o755);
+    put(path.join(cwd, 'skills/launchxd/kit/src/kit/footage.tsx'), '');
+    const kit = path.join(cwd, 'skills/launchxd/kit/scripts/new-film.mjs');
+    fs.appendFileSync(kit, "fs.mkdirSync(path.join(d, 'src/kit'), { recursive: true }); fs.writeFileSync(path.join(d, 'src/kit/footage.tsx'), '');");
+    await ed.close();
+    await begin({ make: { install: async () => ({ ok: true }), load: () => tools, ffmpeg: async () => {}, python: async () => python, pages: web, video } });
+    steps = [film()];
+    await ok('start/create', { prompt: 'edit the first 30 sec of this https://vimeo.com/123', name: 'cut-film' });
+    await status('done');
+    assert.deepEqual(got, [['original.mp4', false]]);
+    assert.equal(fs.readFileSync(path.join(cwd, 'cut-film/footage/original.mp4'), 'utf8'), 'https://vimeo.com/123');
+    assert.match(runs[0].prompt, /public\/footage\/clip\.mp4/);
+  });
   test('a site that needs their Chrome asks once, then the film goes on', async () => {
     steps = [film()];
     await ok('start/create', { prompt: 'A film for x.com/ada' });

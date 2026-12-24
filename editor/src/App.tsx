@@ -2,12 +2,14 @@ import { IconBooks, IconHeart, IconKeyboard, IconPlus, IconWand } from '@tabler/
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useDefaultLayout } from 'react-resizable-panels';
+import { toast } from 'sonner';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { Button } from '@/components/wensity/button';
 import { Select } from '@/components/wensity/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/wensity/tabs';
 import { AgentPicker } from './editor/AgentPicker';
 import { post, useServer } from './editor/api';
+import { ChatOptions } from './editor/ChatOptions';
 import { Composer } from './editor/Composer';
 import { Edits } from './editor/Edits';
 import { type Asked, ExportButton, videoName } from './editor/ExportButton';
@@ -125,6 +127,10 @@ function Editor({ server }: { server: FilmServer }) {
   const send = async (request: string, selection: Selection | null, files?: Files) => {
     if (!film) return false;
     const ok = await post('edits', { request, film: film.film, frame: selection?.frame ?? stage.frame, fps: film.fps, selection, piece, ...files });
+    if (ok && ok.said) {
+      toast(String(ok.said));
+      return true;
+    }
     if (ok && ok.export) {
       // asked for the video in words: with a folder it starts at once, without one the window asks
       const { folder, name } = ok.export as { folder: string | null; name: string | null };
@@ -198,7 +204,8 @@ function Editor({ server }: { server: FilmServer }) {
             </TabsContent>
             {tab !== 'taste' && (
               <div className="shrink-0 border-t p-2.5">
-                <Composer id="change" piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : server.footage ? 'Say a change, like “cut the pauses”' : 'Say a change, or “export”'} takesDrops={!stage.selection} onSend={(t, files) => send(t, null, files)} />
+                <Composer id="change" piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : server.footage ? 'Say a change, like “cut the pauses”' : server.full ? 'Ask, say a change, or type / for skills' : 'Say a change, or “export”'} takesDrops={!stage.selection} commands={server.menu?.commands} onSend={(t, files) => send(t, null, files)} />
+                {server.full && server.options && <ChatOptions options={server.options} menu={server.menu ?? null} />}
               </div>
             )}
           </Tabs>

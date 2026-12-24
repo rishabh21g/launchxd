@@ -6,6 +6,7 @@ import { createExporter, exportRequest } from './export.mjs';
 import { createEdits, MAX_IMAGES, typeCheck } from './edits.mjs';
 import { isVideo } from './footage.mjs';
 import { loadPieces, loadSkills, referencesDir } from './library.mjs';
+import { fetchVideo } from './download.mjs';
 import { loadMake } from './make.mjs';
 import { createPages } from './pages.mjs';
 import { runner } from './proc.mjs';
@@ -14,7 +15,7 @@ import { createTaste } from './taste.mjs';
 
 const SUGGEST_AFTER = 3;
 
-export async function openSession({ root, tools, agent, home, film = null, emit, held: making, exporting, opening, python, take, check = () => typeCheck(root, tools.tsc) }) {
+export async function openSession({ root, tools, agent, home, film = null, emit, held: making, choose = () => {}, exporting, opening, downloading, python, take, check = () => typeCheck(root, tools.tsc) }) {
   const builder = await createBuilder(root, tools);
   let buildNo = 0;
   let last = { ok: false, errors: [] };
@@ -57,7 +58,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   const held = () => making() || exporter.busy();
   const made = loadMake(root);
   const study = async ({ clip, link, signal, say }) => (await readReference({ root, home, run: runner(signal, root), clip, link, say, python })).study;
-  const edits = createEdits({ study, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const video = ({ url, signal, say }) => fetchVideo({ root, home, url, run: runner(signal, root), say, signal, tools: { python, ...downloading } });
+  const edits = createEdits({ study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -103,6 +105,15 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       'export/browse': (b) => exporter.browse(b.folder),
       'export/reveal': () => exporter.reveal(),
       edits: (b) => {
+        // settings of the chat itself, typed as in a terminal
+        const typed = agent.full && /^\/(clear|new|model|effort)(?:\s+(\S+))?\s*$/i.exec(String(b.request ?? '').trim());
+        if (typed) {
+          const [, what, value] = typed;
+          if (/clear|new/i.test(what)) edits.clear();
+          else if (!value) throw new Error(`Say which, such as “/${what} ${what === 'model' ? 'sonnet' : 'high'}”, or pick it under the box.`);
+          else choose({ [what.toLowerCase()]: value });
+          return { said: /clear|new/i.test(what) ? 'New conversation. The film stays as it is.' : `The ${what.toLowerCase()} is now ${value}.` };
+        }
         const ids = Array.isArray(b.images) ? b.images : [];
         if (ids.length > MAX_IMAGES) throw new Error(`Add up to ${MAX_IMAGES} pictures to one change.`);
         const wanted = b.selection || b.piece || ids.length || b.clip ? null : exportRequest(b.request);
@@ -110,6 +121,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
         edits.ready(b); // a file handed over can be used once: not for a request that is refused
         return edits.add({ ...b, images: ids.map((id) => take(id, 'image')), clip: b.clip ? take(b.clip, 'clip') : null });
       },
+      'edits/answer': (b) => edits.answer(b.id, b.ask, b),
       'edits/stop': (b) => edits.stop(b.id),
       'edits/chrome': (b) => edits.openInChrome(b.id),
       'edits/keep': (b) => (edits.keep(b.id), afterDecision()),

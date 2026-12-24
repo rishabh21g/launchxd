@@ -68,16 +68,38 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   const emit = (type, data) => {
     for (const c of clients) c.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
   };
+  // what can be typed after a slash and which models there are: asked once for each folder and agent
+  const menus = new Map();
+  const menuKey = () => `${agent.id} ${session?.root ?? cwd}`;
+  const readMenu = async () => {
+    const key = menuKey();
+    if (!agent.full || !agent.menu || menus.has(key)) return;
+    menus.set(key, null);
+    const menu = await agent.menu(session?.root ?? cwd).catch(() => null);
+    if (!menu?.commands.length) return menus.delete(key);
+    menus.set(key, menu);
+    if (menuKey() === key) emit('menu', menu);
+  };
+  const choose = (b) => {
+    agent.choose?.(b);
+    emit('options', agent.options);
+  };
   const state = () => ({
     agent: agent.name,
     agentId: agent.id ?? null,
     agents: agent.agents?.() ?? [],
+    full: Boolean(agent.full),
+    options: agent.options ?? null,
+    menu: menus.get(menuKey()) ?? null,
     problem,
     make: maker?.view() ?? null,
     ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), skills: agentsReady(cwd), installing, blocked }),
   });
   /** The page starts over from here: another film, or the start screen. */
-  const renew = () => emit('hello', state());
+  const renew = () => {
+    emit('hello', state());
+    void readMenu();
+  };
 
   const held = () => Boolean(maker?.running());
   const busy = () => {
@@ -86,7 +108,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
   };
   const open = async (dir, first = null) => {
-    const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, exporting, opening: make.pages, python: make.python, take: (id, kind) => uploads.use(id, kind), ...(check ? { check } : {}) });
+    const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, choose, exporting, opening: make.pages, downloading: make.video, python: make.python, take: (id, kind) => uploads.use(id, kind), ...(check ? { check } : {}) });
     await session?.close();
     session = next;
   };
@@ -131,6 +153,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       }
       return { problem: await checkAgent() };
     },
+    'agent/options': (b) => choose(b),
     'start/create': async (b) => {
       busy();
       canMake();
@@ -303,6 +326,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   stageOrigin = `http://127.0.0.1:${await listen(stage, 0)}`;
   cookie = `launchxd_${at}`;
 
+  void readMenu();
   void checkAgent().catch(() => {}); // the page opens at once and hears of it
   const beat = setInterval(() => clients.forEach((c) => c.write(': still here\n\n')), 25_000);
 

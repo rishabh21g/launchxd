@@ -3,16 +3,18 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { changesSince, keepFile, readOrNull, readSrc } from './files.mjs';
+import { changesSince, differing, keepFile, readOrNull, readSrc } from './files.mjs';
 import { isVideo } from './footage.mjs';
 import { unpatch } from './merge.mjs';
-import { linksIn, NeedsChrome, sameLink } from './pages.mjs';
-import { editPrompt, pagePrompt, repairPrompt } from './prompt.mjs';
+import { givenLink, linksIn, NeedsChrome } from './pages.mjs';
+import { commandPrompt, editPrompt, pagePrompt, repairPrompt, systemPrompt, videoPrompt } from './prompt.mjs';
 import { isReference } from './reference.mjs';
+import { writeJson } from './taste.mjs';
 
 const OPEN = new Set(['queued', 'working', 'checking']);
 const MAX_REQUEST = 4000;
 const MAX_PAGES = 3;
+const MAX_LOG = 60;
 export const MAX_IMAGES = 6;
 
 /** Type errors as `file: message`, without line numbers, so ones that were there before an edit can be told apart. */
@@ -30,9 +32,9 @@ const place = (l) => l.replace(/\(\d+,\d+\)/, '');
 /**
  * `held` says whether something else is writing the film: edits wait for it. `pages` opens links (pages.mjs), and `brief`
  * is what the person wrote when the film was made: the links in it are theirs too. `study` measures a clip or a post to
- * take the feel of (reference.mjs).
+ * take the feel of (reference.mjs), and `fetchVideo` downloads the video of a link to be in the film (download.mjs).
  */
-export function createEdits({ held = () => false, pages, brief = '', study, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
   const write = (e) => {
@@ -83,8 +85,25 @@ export function createEdits({ held = () => false, pages, brief = '', study, root
     Object.assign(e, { status: 'stopped', step: null });
     write(e);
   }
+  // the conversation goes on after the editor was closed, as long as the same agent has it
+  const talk = path.join(work, 'session.json');
   let sessionId = null;
+  let saved = null;
+  try {
+    ({ sessionId = null, agent: saved = null } = JSON.parse(fs.readFileSync(talk, 'utf8')));
+  } catch {
+    // none yet
+  }
+  const keepSession = (id) => {
+    if (id === sessionId && !saved) return;
+    sessionId = id;
+    saved = null;
+    if (id) writeJson(talk, { version: 1, agent: agent.id ?? null, sessionId: id });
+    else fs.rmSync(talk, { force: true });
+  };
+  let undone = []; // what was taken back since the agent last heard from the person
   let running = null;
+  let asking = null;
   let closing = false;
   // errors the film already had are not an edit's fault
   let known = null;
@@ -92,7 +111,10 @@ export function createEdits({ held = () => false, pages, brief = '', study, root
 
   const set = (e, patch) => {
     Object.assign(e, patch);
-    if (!OPEN.has(e.status)) write(e);
+    if (!OPEN.has(e.status)) {
+      e.ask = null;
+      write(e);
+    }
     emit('edits', api.state());
   };
   const get = (id) => {
@@ -107,6 +129,30 @@ export function createEdits({ held = () => false, pages, brief = '', study, root
     const fresh = errors.filter((l) => !had.has(place(l)));
     return [...(b.ok ? [] : b.errors.map((x) => `${x.file ?? ''}${x.line ? `:${x.line}` : ''} ${x.text}`.trim())), ...fresh].slice(0, 12);
   }
+
+  /** Puts what the agent asks to the person and waits for them. One at a time: helpers can ask at once. */
+  let turn = Promise.resolve();
+  const put = (e, { tool, input, description }, signal) => {
+    const one = () =>
+      new Promise((resolve) => {
+        if (signal.aborted) return resolve(null);
+        const done = (answer) => {
+          signal.removeEventListener('abort', gone);
+          asking = null;
+          set(e, { ask: null });
+          resolve(answer);
+        };
+        const gone = () => done(null);
+        signal.addEventListener('abort', gone, { once: true });
+        const questions = tool === 'AskUserQuestion' && Array.isArray(input.questions) ? input.questions : null;
+        const ask = { id: randomUUID(), tool, questions, about: String(description ?? ''), detail: questions ? '' : String(input.command ?? input.plan ?? input.file_path ?? input.url ?? JSON.stringify(input, null, 1)).slice(0, 6000) };
+        asking = { edit: e.id, ask, done };
+        set(e, { ask });
+      });
+    const mine = turn.then(one);
+    turn = mine.catch(() => {});
+    return mine;
+  };
 
   /** The links this person gave for this film, the newest first. Only these are ever opened. */
   const given = () => [...new Set([...list.toReversed().map((x) => x.request), brief].flatMap(linksIn))];
@@ -123,8 +169,11 @@ export function createEdits({ held = () => false, pages, brief = '', study, root
       return page;
     };
     const say = (step) => !signal.aborted && set(e, { step });
-    if (e.clip && !e.study) set(e, { study: await study({ clip: path.join(root, e.clip), signal, say }) });
-    if (pages) {
+    const piece = pieces.find((p) => p.name === e.piece);
+    // a command goes as it is typed: what it does with a link or a clip is its own business
+    const command = agent.full ? commandPrompt({ ...e, piece }) : null;
+    if (e.clip && !e.study && !command) set(e, { study: await study({ clip: path.join(root, e.clip), signal, say }) });
+    if (pages && !command) {
       for (const url of linksIn(e.request).slice(0, MAX_PAGES)) {
         if (signal.aborted) return;
         // one that cannot be measured, such as a post with no video, is still a page
@@ -148,31 +197,44 @@ export function createEdits({ held = () => false, pages, brief = '', study, root
       return files;
     };
     const run = async (prompt, session) => {
-      const r = await agent.run({ prompt, cwd: root, sessionId: session, readDirs: skillDir ? [skillDir] : [], signal, onStep: (step) => set(e, { step }) });
+      const r = await agent.run({ prompt, cwd: root, sessionId: session, saved, readDirs: skillDir ? [skillDir] : [], system: systemPrompt(e.film), ask: (request) => put(e, request, signal), signal, onStep: (step) => step !== e.step && set(e, { step, log: [...(e.log ?? []), step].slice(-MAX_LOG) }) });
       r.touched.forEach((f) => touched.add(f));
-      if (r.sessionId) sessionId = r.sessionId;
+      if (r.sessionId) keepSession(r.sessionId);
       return r;
     };
-    const prompt = editPrompt({ ...e, piece: pieces.find((p) => p.name === e.piece), taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null });
+    const prompt = command ?? editPrompt({ ...e, undone, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full) });
+    if (!command) undone = [];
     let r = await run(prompt, sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet
     if (!r.ok && !signal.aborted && sessionId && /no conversation|session/i.test(r.error ?? '') && !touched.size) {
-      sessionId = null;
+      keepSession(null);
       r = await run(prompt, null);
     }
-    // it cannot open a page itself, so it asks for one by name
+    // what the editor does better than it can, it asks for by name: a page to be opened, a video to be downloaded
+    const downloaded = new Set();
     for (let n = 0; pages && n < MAX_PAGES && r.ok && !touched.size && !signal.aborted; n++) {
-      const asked = /^\W*LOOK:\s*<?(\S+?)>?\W*$/m.exec(r.text)?.[1];
+      const [, what, asked] = /^\W*(LOOK|FETCH):\s*<?(\S+?)>?\W*$/m.exec(r.text) ?? [];
       if (!asked) break;
-      const url = given().find((u) => sameLink(u, asked));
-      if (!url) return set(e, { status: 'failed', step: null, error: 'It wants to see a page you have not given a link to. Put the link in your request and send it again.' });
-      r = await run(pagePrompt(await lookAt(url)), sessionId);
+      const url = givenLink(given(), asked);
+      if (!url) return set(e, { status: 'failed', step: null, error: 'It wants to open a link you have not given. Put the link in your request and send it again.' });
+      if (what === 'LOOK') r = await run(pagePrompt(await lookAt(url)), sessionId);
+      else {
+        const video = fetchVideo ? await fetchVideo({ url, signal, say }).catch((err) => ({ problem: err.message })) : { problem: 'This editor cannot download videos.' };
+        // its cut and its words are written in src/ by the editor: undone with the edit
+        const now = readSrc(root);
+        for (const f of differing(root, before, now)) if (/\/(cut\.ts|words\.json)$/.test(f.split(path.sep).join('/'))) downloaded.add(f);
+        if (signal.aborted) break;
+        say('Working');
+        r = await run(videoPrompt({ url, ...video }, skillDir), sessionId);
+      }
     }
+    downloaded.forEach((f) => touched.add(f));
     let files = record();
     if (signal.aborted) return set(e, { status: 'stopped', step: null, files });
     if (!r.ok) return set(e, { status: 'failed', step: null, files, error: r.error });
-    if (!files.length) return set(e, { status: 'failed', step: null, files, error: r.text || 'The agent changed nothing.' });
-    set(e, { status: 'checking', step: 'Checking the film', files, summary: r.text.trim().slice(0, 400) });
+    // nothing in the film changed: it was a question, or a reason why not
+    if (!files.length) return set(e, r.text.trim() ? { status: 'answered', step: null, files, summary: r.text.trim().slice(0, 20_000) } : { status: 'failed', step: null, files, error: 'The agent changed nothing.' });
+    set(e, { status: 'checking', step: 'Checking the film', files, summary: r.text.trim().slice(0, 2000) });
     let errors = await verify();
     if (errors.length && !signal.aborted) {
       set(e, { status: 'working', step: 'Fixing the build' });
@@ -238,6 +300,21 @@ export function createEdits({ held = () => false, pages, brief = '', study, root
       if (e.status === 'queued' || e.status === 'asking') set(e, { status: 'stopped' });
       else if (running?.id === id) running.ctl.abort();
     },
+    /** The person's answer to what the agent asked: `answers` by question, or a yes or no with words. */
+    answer(id, askId, { allow, answers, why } = {}) {
+      if (asking?.edit !== id || asking.ask.id !== askId) throw new Error('That question is no longer open.');
+      const { ask, done } = asking;
+      if (!ask.questions || allow === false) return done({ allow: allow === true, why: String(why ?? '').slice(0, MAX_REQUEST) });
+      const given = Object.fromEntries(ask.questions.map((q) => [q.question, String(answers?.[q.question] ?? '').trim().slice(0, MAX_REQUEST)]));
+      if (Object.values(given).some((a) => !a)) throw new Error('Answer every question.');
+      done({ allow: true, answers: given });
+    },
+    /** A new conversation, as /clear starts in a terminal. */
+    clear() {
+      if (running) throw new Error('Wait for the edit that is running, or stop it first.');
+      keepSession(null);
+      undone = [];
+    },
     /** Their Chrome may be used, now and from here on: the edit that asked goes on. */
     openInChrome(id) {
       const e = get(id);
@@ -270,8 +347,8 @@ export function createEdits({ held = () => false, pages, brief = '', study, root
         else fs.writeFileSync(to, f.text);
       }
       known = null;
-      // the agent's session still remembers the undone code as current
-      sessionId = null;
+      // the agent's session still remembers the undone code as current: it goes on, and is told
+      undone.push(e.request);
       const decision = e.status === 'ready' || e.status === 'kept';
       set(e, { status: decision ? 'undone' : e.status, files: decision ? e.files : [], reverted: true });
       await build();

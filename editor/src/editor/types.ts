@@ -11,7 +11,12 @@ export type Selection = {
   frame: number;
   inside?: { text: string; chain: Source[] }[];
 };
-export type EditStatus = 'queued' | 'asking' | 'working' | 'checking' | 'ready' | 'failed' | 'stopped' | 'kept' | 'undone';
+/** Something the agent waits for: an answer to its questions, or a yes to what it wants to do. */
+export type Ask = { id: string; tool: string; about: string; detail: string; questions: { question: string; header?: string; multiSelect?: boolean; options: { label: string; description?: string }[] }[] | null };
+/** The person's choices for the chat, and what its agent offers. */
+export type Options = { model: string; effort: string; mode: string };
+export type Menu = { commands: { name: string; about: string; hint: string }[]; models: { id: string; name: string; efforts: string[] }[] };
+export type EditStatus = 'queued' | 'asking' | 'working' | 'checking' | 'ready' | 'answered' | 'failed' | 'stopped' | 'kept' | 'undone';
 export type Edit = {
   id: string;
   at: string;
@@ -30,6 +35,9 @@ export type Edit = {
   /** pictures and a reference clip that came with it, as paths in the film */
   images?: string[];
   clip?: string | null;
+  /** what it did, one line each */
+  log?: string[];
+  ask?: Ask | null;
   /** the site that only opens in their own Chrome, while the edit waits for a yes */
   host?: string;
 };
@@ -69,6 +77,6 @@ export type Make = {
 export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped'; film: string; file: string | null; error: string | null; at: number } | null; folder: string; browse: boolean };
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
-type Agents = { agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };
+type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };
 export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
 export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };

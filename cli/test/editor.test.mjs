@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, afterEach, describe, test } from 'node:test';
-import { claudeReader, loginCommand } from '../editor/agent.mjs';
+import { chooseAgent, claudeAnswers, claudeArgs, claudeReader, loginCommand } from '../editor/agent.mjs';
 import { exportRequest, place, readFolder, readName } from '../editor/export.mjs';
 import { countLines } from '../editor/files.mjs';
 import { plain } from '../editor/plain.mjs';
@@ -275,15 +275,94 @@ describe('edits', () => {
     await post('edits/undo', { id: 'e1' });
     assert.equal(read(), 'one\ntwo\nthree\n');
   });
-  test('an agent that changes nothing says so', async () => {
-    steps = [() => ({ text: 'I need to know which card.' })];
-    assert.equal((await until(await ask(), 'failed')).error, 'I need to know which card.');
+  test('words without a change are an answer; silence is a failure', async () => {
+    steps = [() => ({ text: 'I need to know which card.' }), () => ({ text: '' })];
+    const e = await until(await ask(), 'answered');
+    assert.deepEqual([e.summary, e.error], ['I need to know which card.', null]);
+    assert.equal((await until(await ask(), 'failed')).error, 'The agent changed nothing.');
   });
   test('a lost session is started again', async () => {
     steps = [write('A\n'), () => ({ ok: false, sessionId: null, error: 'No conversation found with session ID' }), write('B\n')];
     await until(await ask(), 'ready');
     await until(await ask(), 'ready');
     assert.deepEqual(prompts.map((p) => p.sessionId), [null, 's1', null]);
+  });
+});
+
+describe('a chat as in a terminal', () => {
+  const real = { ...agent };
+  beforeEach(() => Object.assign(agent, { id: 'fake', full: true }));
+  afterEach(() => {
+    delete agent.id;
+    delete agent.full;
+    Object.assign(agent, real);
+  });
+  test('a slash command or skill goes as it is typed; a path does not count as one', async () => {
+    steps = [write('A\n'), write('B\n')];
+    await until(await ask('/launchxd-assets find a font'), 'ready');
+    await until(await ask('/Users/me/logo.png is the logo'), 'ready');
+    assert.equal(prompts[0].prompt, '/launchxd-assets find a font');
+    assert.match(prompts[0].system, /LaunchXd film editor/);
+    assert.match(prompts[1].prompt, /<request>/);
+  });
+  test('its question waits for an answer, and the answer reaches it', async () => {
+    let got;
+    const question = { question: 'Red or blue?', options: [{ label: 'Red' }, { label: 'Blue' }] };
+    steps = [async (o) => ((got = await o.ask({ tool: 'AskUserQuestion', input: { questions: [question] } })), { text: 'Blue then.' })];
+    const id = await ask();
+    let e;
+    for (let i = 0; i < 200 && !e?.ask; i++) e = await until(id, 'working');
+    assert.equal((await post('edits/answer', { id, ask: e.ask.id, answers: {} })).status, 400);
+    assert.equal((await post('edits/answer', { id, ask: 'other', answers: {} })).status, 400);
+    await post('edits/answer', { id, ask: e.ask.id, answers: { 'Red or blue?': 'Blue' } });
+    assert.equal((await until(id, 'answered')).summary, 'Blue then.');
+    assert.deepEqual(got, { allow: true, answers: { 'Red or blue?': 'Blue' } });
+  });
+  test('stopping an edit that waits for a yes is a no', async () => {
+    let got = 'nothing yet';
+    steps = [async (o) => ((got = await o.ask({ tool: 'Bash', input: { command: 'rm x' } })), {})];
+    const id = await ask();
+    for (let i = 0; i < 200 && !(await until(id, 'working')).ask; i++);
+    await post('edits/stop', { id });
+    await until(id, 'stopped');
+    assert.equal(got, null);
+  });
+  test('the conversation outlives the editor and an undo, until it is cleared', async () => {
+    steps = [write('A\n'), write('B\n'), write('C\n')];
+    const first = await ask('Bigger');
+    await until(first, 'ready');
+    await post('edits/undo', { id: first });
+    await until(await ask(), 'ready');
+    assert.equal(prompts[1].sessionId, 's1');
+    assert.match(prompts[1].prompt, /took back: "Bigger"/);
+    await ed.close();
+    ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [] });
+    await until(await ask(), 'ready');
+    assert.deepEqual([prompts[2].sessionId, prompts[2].saved], ['s1', 'fake']);
+    assert.match(JSON.parse((await post('edits', { request: '/clear' })).text).said, /New conversation/);
+    await until(await ask(), 'failed', 'answered');
+    assert.equal(prompts[3].sessionId, null);
+  });
+  test('model, effort and mode are kept, checked and passed on', async () => {
+    const seen = [];
+    const o = { home: temp(), adapters: [{ id: 'claude', name: 'C', run: async (x) => (seen.push(x.options), {}) }], pick: 'claude' };
+    (await chooseAgent(o)).choose({ model: 'sonnet', mode: 'plan' });
+    const again = await chooseAgent({ ...o, pick: undefined });
+    await again.run({});
+    assert.deepEqual(seen, [{ model: 'sonnet', effort: 'default', mode: 'plan' }]);
+    for (const bad of [{ model: '--dangerously-skip-permissions' }, { mode: 'bypassPermissions' }, { effort: 'x' }]) assert.throws(() => again.choose(bad));
+    const args = claudeArgs({ options: again.options });
+    assert.deepEqual([args[args.indexOf('--model') + 1], args[args.indexOf('--permission-mode') + 1]], ['sonnet', 'plan']);
+    assert.ok(!args.some((a) => a.startsWith('Edit(src')), 'planning may not edit');
+  });
+  test('Claude Code’s questions get its own kind of answer, and nobody there is a no', async () => {
+    const sent = [];
+    const input = { write: (t) => sent.push(JSON.parse(t).response.response), end: () => sent.push('end') };
+    const raw = JSON.stringify({ type: 'control_request', request_id: 'r', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' } } });
+    await claudeAnswers({ ask: async () => ({ allow: true }) })(raw, input);
+    await claudeAnswers({})(raw, input);
+    await claudeAnswers({})('{"type":"result"}', input);
+    assert.deepEqual([sent[0], sent[1].behavior, sent[2]], [{ behavior: 'allow', updatedInput: { command: 'ls' } }, 'deny', 'end']);
   });
 });
 
@@ -483,6 +562,19 @@ describe('small parts', () => {
     const p = editPrompt({ request: 'Say less', film: 'main', frame: 75, fps: 30, taste: [], selection: { kind: 'element', filmBox: { x: 1, y: 2, w: 3, h: 4 }, text: 'Too much', chain } });
     assert.match(p, /frame 75 \(2\.50 s/);
     assert.match(p, /Words at src\/films\/main\/Film\.tsx:282/);
+  });
+  test('Claude Code has its tools as in a terminal, under its safety check; words only has none', () => {
+    const args = claudeArgs({ sessionId: 's' });
+    assert.equal(args[args.indexOf('--permission-mode') + 1], 'auto');
+    assert.ok(!args.some((a) => /^--(restricted|tools|strict-mcp-config)$|bypass|dangerous/.test(a)));
+    assert.ok(args.slice(args.indexOf('--disallowedTools')).includes('Edit(scripts/**)'));
+    const shut = claudeArgs({ tools: false });
+    assert.ok(shut.includes('--restricted') && shut[shut.indexOf('--tools') + 1] === '');
+  });
+  test('only an agent with a terminal is told it has one', () => {
+    const e = { request: 'x', film: 'main', frame: 0, fps: 30, taste: [] };
+    assert.match(editPrompt({ ...e, full: true }), /run commands/);
+    assert.match(editPrompt(e), /You cannot run commands/);
   });
   test('Claude Code’s stream is read', () => {
     const seen = [];

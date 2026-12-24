@@ -7,6 +7,11 @@ import { findPython } from './python.mjs';
 const POST = /^https?:\/\/(www\.|m\.|mobile\.)?((youtube\.com\/(watch|shorts)|youtu\.be\/|vimeo\.com\/\d|tiktok\.com\/.+\/video\/|instagram\.com\/(reel|p)\/)|((x|twitter)\.com\/[^/]+\/status\/|linkedin\.com\/(posts|feed\/update)\/))/i;
 const ALIKE = /\b(like|same as|similar|style|feel|vibe|pace|pacing|inspired|reference|ref|copy|match)\b/i;
 
+const FOOTAGE = /\b(re-?edit|edit|cut|trim|shorten|caption|subtitle|video|clip|footage|download)/i;
+
+/** Does a brief ask for the video of this post itself? Then it is downloaded for the film. */
+export const wantsVideo = (url, brief) => POST.test(url) && FOOTAGE.test(brief.replaceAll(/https?:\/\/\S+/g, ''));
+
 /** Is this link in a request a post to take the feel of? A video always is; a post may also be something to show. */
 export function isReference(url, request) {
   const m = POST.exec(url);

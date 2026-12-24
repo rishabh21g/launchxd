@@ -394,9 +394,9 @@ function register(root, { width, height, fps }) {
 
 /**
  * Turns the original into a project's footage. `run` starts programs in the project's folder and ends them on Stop.
- * `say(text, same)` tells the person what is happening; `same` replaces the last line. Gives back { source, problem }.
+ * `say(text, same)` tells the person what is happening; `same` replaces the last line. `reshape: false` leaves the film its own size and rate. Gives back { source, problem }.
  */
-export async function readFootage({ root, original, home, run, say, signal, transcriber }) {
+export async function readFootage({ root, original, home, run, say, signal, transcriber, reshape = true }) {
   const put = (rel, text) => {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.writeFileSync(path.join(root, rel), text);
@@ -441,6 +441,6 @@ export async function readFootage({ root, original, home, run, say, signal, tran
       '',
     ].join('\n'),
   );
-  register(root, source);
+  if (reshape) register(root, source);
   return { source, problem: heard.why ? `Captions and cutting by words are not available for this video: ${heard.why}. Everything else works.` : null };
 }

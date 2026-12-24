@@ -1,19 +1,23 @@
 // The agents that make the edits, and which of them is in use. An adapter has a name, says whether it `makes` films as
 // well as editing them, what the `problem()` is when it cannot work, and one function that does the work:
-//   run({ prompt, cwd, sessionId, readDirs, tools, access, onStep, onSession, signal }) -> { ok, text, sessionId, touched, error }
-// `tools: false` asks for words only. `access` ({ run, write, web, helpers }) is what making a film needs beyond editing src/. `touched` lists the absolute paths the agent wrote.
+//   run({ prompt, cwd, sessionId, readDirs, tools, access, system, options, ask, onStep, onSession, signal }) -> { ok, text, sessionId, touched, error }
+// `tools: false` asks for words only. `access` ({ run, write, web, helpers }) is what making a film needs beyond editing src/.
+// `full` says that it can run commands and use the web, as in a terminal: then `system` is added to its own instructions,
+// `options` ({ model, effort, mode }) are the person's choices, `ask(request)` puts its questions and permission prompts to
+// them, and `menu(cwd)` lists its commands and models. `touched` lists the absolute paths the agent wrote.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { codex } from './codex.mjs';
+import { differing, readSrc } from './files.mjs';
 import { claudeCommand, converse, runner, withFolder } from './proc.mjs';
 import { ProjectError } from './project.mjs';
 import { writeJson } from './taste.mjs';
 
 const STEP = { Read: 'Reading', Edit: 'Editing', MultiEdit: 'Editing', Write: 'Writing', Grep: 'Searching', Glob: 'Searching' };
 
-/** What a command is for, in the person's words. */
-function doing(command) {
+/** What a command is for, in the person's words, or in the agent's own when it gave some. */
+function doing(command, said) {
   const c = String(command ?? '');
   if (/frames\.mjs (sheet|still|strip|joins)/.test(c)) return 'Looking at the frames';
   if (/frames\.mjs (render|final|mux)/.test(c)) return 'Rendering a preview';
@@ -22,11 +26,41 @@ function doing(command) {
   if (/sfx\.mjs/.test(c)) return 'Choosing sound';
   if (/logos\.mjs|assets\.mjs/.test(c)) return 'Finding logos and assets';
   if (/tsc/.test(c)) return 'Checking the code';
-  return 'Working';
+  if (/yt[-_]dlp|\bcurl\b|\bwget\b/.test(c)) return 'Downloading';
+  if (/\bff(mpeg|probe)\b/.test(c)) return 'Working on the video';
+  return said ? String(said).slice(0, 120) : 'Working';
 }
 
 /** The sign-in command for the account in use: CLAUDE_CONFIG_DIR picks one, and an alias that sets it is not seen here. */
 export const loginCommand = (env = process.env, win) => withFolder('CLAUDE_CONFIG_DIR', env, 'claude auth login', win);
+
+const launchxdHome = () => process.env.LAUNCHXD_HOME || path.join(os.homedir(), '.launchxd');
+/** The person's PATH, then LaunchXd's own Python, so that its yt-dlp is found where they have none. */
+const withTools = (env = process.env) => [env.PATH ?? env.Path ?? '', path.join(launchxdHome(), 'python', process.platform === 'win32' ? 'Scripts' : 'bin')].join(path.delimiter);
+
+/**
+ * The arguments of one run. With tools it is Claude Code as in a terminal: every tool, and the person's own settings,
+ * skills and MCP servers. In auto mode a check looks at each action in the person's place; what still needs a yes is put
+ * to them in the chat. What is allowed by name goes on working for an account without auto mode. Words only stays shut in.
+ */
+export function claudeArgs({ tools = true, access, readDirs = [], sessionId, system, options = {} } = {}) {
+  const args = ['-p', '--output-format', 'stream-json', '--verbose'];
+  if (options.model && options.model !== 'default') args.push('--model', options.model);
+  if (options.effort && options.effort !== 'default') args.push('--effort', options.effort);
+  if (tools) {
+    const { run = [], write = ['src/**'], web = [], helpers = false } = access ?? {};
+    // a film is made without stopping, whatever the chat is set to
+    const mode = access ? 'auto' : (options.mode ?? 'auto');
+    args.push('--permission-mode', mode, '--input-format', 'stream-json', '--permission-prompt-tool', 'stdio');
+    if (system) args.push('--append-system-prompt', system);
+    args.push('--allowedTools', 'Read', 'Glob', 'Grep', ...(helpers ? ['Agent'] : []), ...(['manual', 'plan'].includes(mode) ? [] : write).flatMap((w) => [`Edit(${w})`, `Write(${w})`]), ...run, ...web.map((h) => `WebFetch(domain:${h})`));
+    // the film's scripts run unasked: they have to stay what they are
+    args.push('--disallowedTools', 'Edit(scripts/**)', 'Write(scripts/**)', ...(access ? ['AskUserQuestion'] : []));
+    if (readDirs.length) args.push('--add-dir', ...readDirs);
+  } else args.push('--restricted', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--tools', '');
+  if (sessionId) args.push('--resume', sessionId);
+  return args;
+}
 
 /** Reads Claude Code's stream-json lines into one result. Exported for the tests. */
 export function claudeReader({ cwd, onStep, onSession }) {
@@ -49,9 +83,12 @@ export function claudeReader({ cwd, onStep, onSession }) {
           if (c.type !== 'tool_use') continue;
           const file = c.input?.file_path ? path.resolve(cwd, c.input.file_path) : null;
           if (file && ['Edit', 'MultiEdit', 'Write'].includes(c.name)) out.touched.add(file);
-          if (c.name === 'Bash') onStep?.(doing(c.input?.command));
+          if (c.name === 'Bash') onStep?.(doing(c.input?.command, c.input?.description));
+          if (c.name === 'Skill') onStep?.(`Using the ${c.input?.skill ?? ''} skill`);
+          if (/^mcp__/.test(c.name)) onStep?.(`Using ${c.name.split('__').slice(1).join(': ').replaceAll('_', ' ')}`);
           if (c.name === 'Agent') onStep?.(`Starting an agent: ${String(c.input?.description ?? 'one scene').slice(0, 60)}`);
-          if (c.name === 'WebFetch') onStep?.('Reading the product’s site');
+          if (c.name === 'WebFetch') onStep?.('Reading a website');
+          if (c.name === 'WebSearch') onStep?.('Searching the web');
           if (STEP[c.name]) onStep?.(file ? `${STEP[c.name]} ${path.basename(file)}` : `${STEP[c.name]} the film`);
         }
       }
@@ -64,10 +101,32 @@ export function claudeReader({ cwd, onStep, onSession }) {
   };
 }
 
+/** The answer to one permission prompt or question, as Claude Code reads it. */
+const reply = (id, response) => `${JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: id, response } })}\n`;
+export const NOBODY = 'Nobody can answer now. Decide yourself, or do it another way.';
+
+/** Answers what Claude Code asks while it works, and closes its input once it has its result. Exported for the tests. */
+export function claudeAnswers({ ask }) {
+  return async (raw, input) => {
+    let m;
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (m.type === 'result') return input.end();
+    if (m.type !== 'control_request' || m.request?.subtype !== 'can_use_tool') return;
+    const { tool_name: tool, input: wants = {}, description } = m.request;
+    const a = (await ask?.({ tool, input: wants, description }).catch(() => null)) ?? { allow: false, why: NOBODY };
+    input.write(reply(m.request_id, a.allow ? { behavior: 'allow', updatedInput: a.answers ? { ...wants, answers: a.answers } : wants } : { behavior: 'deny', message: a.why || 'The person said no. Do not try another way round it.' }));
+  };
+}
+
 export const claude = {
   id: 'claude',
   name: 'Claude Code',
   makes: true,
+  full: true,
   command: claudeCommand,
   /** null when it can work; otherwise what the person has to do first. */
   async problem() {
@@ -78,29 +137,44 @@ export const claude = {
     // only a clear "no" counts: an older version may not know the question
     return !ok && /"loggedIn":\s*false/.test(all) ? { say: 'Claude Code is signed out. Sign in, then come back here.', link: null, command: loginCommand() } : null;
   },
-  async run({ prompt, cwd, sessionId, readDirs = [], tools = true, access, onStep, onSession, signal }) {
-    // Restricted: whatever the person's own settings allow, the agent gets what is listed here and nothing else. An
-    // edit writes in src/ with no shell and no web; making a film adds the named scripts and the product's own site.
-    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--restricted', '--strict-mcp-config', '--permission-mode', 'dontAsk'];
-    if (tools) {
-      const { run = [], write = ['src/**'], web = [], helpers = false } = access ?? {};
-      args.push('--tools', ['Read', 'Edit', 'Write', 'Glob', 'Grep', ...(run.length ? ['Bash'] : []), ...(web.length ? ['WebFetch'] : []), ...(helpers ? ['Agent'] : [])].join(','));
-      args.push('--allowedTools', 'Read', 'Glob', 'Grep', ...(helpers ? ['Agent'] : []), ...write.flatMap((w) => [`Edit(${w})`, `Write(${w})`]), ...run, ...web.map((h) => `WebFetch(domain:${h})`));
-      if (readDirs.length) args.push('--add-dir', ...readDirs);
-    } else args.push('--tools', '');
-    if (sessionId) args.push('--resume', sessionId);
+  async run({ prompt, cwd, sessionId, readDirs = [], tools = true, access, system, options, ask, onStep, onSession, signal }) {
     const reader = claudeReader({ cwd, onStep, onSession });
+    const answers = claudeAnswers({ ask });
+    const before = tools ? readSrc(cwd) : null;
     // the film's scripts read LAUNCHXD_FILM and refuse paths outside it (scripts/safe.mjs)
-    const { code, err, missing } = await converse(claudeCommand(), args, { cwd, prompt, signal, line: reader.line, env: { LAUNCHXD_FILM: cwd } });
+    const { code, err, missing } = await converse(claudeCommand(), claudeArgs({ tools, access, readDirs, sessionId, system, options }), { cwd, prompt: tools ? `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null, session_id: '' })}\n` : prompt, open: tools, signal, line: (l, input) => (reader.line(l), tools && void answers(l, input)), env: { LAUNCHXD_FILM: cwd, PATH: withTools() } });
     const { out } = reader;
+    if (tools) differing(cwd, before, readSrc(cwd)).forEach((f) => out.touched.add(f));
     let error = null;
     if (missing) error = missing.code === 'ENOENT' ? 'Claude Code is not installed. Get it at https://claude.com/claude-code, then try again.' : missing.message;
     else if (code !== 0 && !out.ok && !out.error) error = err || `Claude Code ended with code ${code}.`;
     return { ...out, touched: [...out.touched], ok: out.ok && !error, error: error ?? out.error };
   },
+  /** Its slash commands, skills included, and the models of this account. Asks Claude Code itself; no model is run. */
+  async menu(cwd) {
+    let got = null;
+    const line = (l, input) => {
+      try {
+        const m = JSON.parse(l);
+        if (m.type !== 'control_response') return;
+        got = m.response?.response;
+      } catch {
+        return;
+      }
+      input.end();
+    };
+    await converse(claudeCommand(), claudeArgs(), { cwd, prompt: `${JSON.stringify({ type: 'control_request', request_id: 'menu', request: { subtype: 'initialize' } })}\n`, open: true, signal: AbortSignal.timeout(20_000), line });
+    return {
+      commands: (got?.commands ?? []).map((c) => ({ name: c.name, about: String(c.description ?? '').slice(0, 200), hint: c.argumentHint || '' })),
+      models: (got?.models ?? []).map((m) => ({ id: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [] })),
+    };
+  },
 };
 
 export const ADAPTERS = [claude, codex];
+export const EFFORTS = ['default', 'low', 'medium', 'high', 'xhigh', 'max'];
+export const MODES = ['auto', 'acceptEdits', 'manual', 'plan'];
+const DEFAULTS = { model: 'default', effort: 'default', mode: 'auto' };
 
 const installed = async (a) => {
   const [cmd, ...before] = a.command();
@@ -118,13 +192,28 @@ export async function chooseAgent({ pick, home = process.env.LAUNCHXD_HOME || pa
   // Sessions the agent in use has started since it was picked. Any other is another agent's, or older than another
   // agent's work on the same files: it is dropped, and the edit starts a new one.
   let own = new Set();
+  let options = { ...DEFAULTS };
+  const save = () => writeJson(file, { version: 1, agent: now.id, ...(JSON.stringify(options) === JSON.stringify(DEFAULTS) ? {} : { options }) });
+  const setOptions = (next) => {
+    const clean = { ...options };
+    for (const k of Object.keys(DEFAULTS)) if (next[k] !== undefined) clean[k] = String(next[k]);
+    if (!/^[\w.[\]:/@-]{1,80}$/.test(clean.model) || clean.model.startsWith('-')) throw new ProjectError('That is not the name of a model.');
+    if (!EFFORTS.includes(clean.effort)) throw new ProjectError(`Pick one of these: ${EFFORTS.join(', ')}.`);
+    if (!MODES.includes(clean.mode)) throw new ProjectError(`Pick one of these: ${MODES.join(', ')}.`);
+    return clean;
+  };
   const use = (id) => {
     const next = find(id);
     if (!next) throw new ProjectError(`Pick one of these agents: ${adapters.map((a) => a.id).join(', ')}.`);
     if (next !== now) own = new Set();
     now = next;
-    writeJson(file, { version: 1, agent: id });
+    save();
   };
+  try {
+    options = setOptions(JSON.parse(fs.readFileSync(file, 'utf8')).options ?? {});
+  } catch {
+    // none kept, or not ones it can use
+  }
   if (pick !== undefined) use(pick);
   else {
     try {
@@ -145,14 +234,26 @@ export async function chooseAgent({ pick, home = process.env.LAUNCHXD_HOME || pa
     get makes() {
       return now.makes;
     },
+    get full() {
+      return Boolean(now.full);
+    },
+    get options() {
+      return { ...options };
+    },
+    /** Which model, how hard it thinks and what it asks about, from the next message on. Kept for next time. */
+    choose(next) {
+      options = setOptions(next);
+      save();
+    },
+    menu: async (cwd) => (await now.menu?.(cwd).catch(() => null)) ?? { commands: [], models: [] },
     agents: () => adapters.map(({ id, name, makes }) => ({ id, name, makes })),
     use,
     problem: () => now.problem(),
     async run(o) {
       const mine = own; // an answer that comes after a switch must not bring its session back
       // a film being made keeps its session on disk, so it is known there and not here
-      const sessionId = o.sessionId && (mine.has(o.sessionId) || o.access) ? o.sessionId : null;
-      const r = await now.run({ ...o, sessionId });
+      const sessionId = o.sessionId && (mine.has(o.sessionId) || o.access || o.saved === now.id) ? o.sessionId : null;
+      const r = await now.run({ ...o, sessionId, options });
       if (r.sessionId) mine.add(r.sessionId);
       return r;
     },

@@ -96,7 +96,7 @@ describe('opening a page', () => {
 });
 
 describe('an edit about a page', () => {
-  const setup = ({ brief = '', replies, open = async () => ({ title: 'Ada', text: 'Ada Example', images: [], screens: [] }) }) => {
+  const setup = ({ brief = '', replies, fetchVideo, open = async () => ({ title: 'Ada', text: 'Ada Example', images: [], screens: [] }) }) => {
     const root = temp();
     const file = path.join(root, 'src/films/main/Film.tsx');
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -114,7 +114,7 @@ describe('an edit about a page', () => {
     };
     const pages = createPages({ root, home: temp(), tools: { open: async (u) => (looked.push(u), open(u)), chrome: async () => ({ title: 'Ada', text: 'Ada Example', screens: [], pictures: [] }) } });
     const seen = [];
-    const edits = createEdits({ root, agent, pages, brief, taste: { rules: () => [], learn: () => {} }, build: async () => ({ ok: true, errors: [] }), check: async () => [], emit: (type, list) => type === 'edits' && seen.push({ ...list.at(-1) }) });
+    const edits = createEdits({ root, agent, pages, brief, fetchVideo: fetchVideo?.(root), taste: { rules: () => [], learn: () => {} }, build: async () => ({ ok: true, errors: [] }), check: async () => [], emit: (type, list) => type === 'edits' && seen.push({ ...list.at(-1) }) });
     const until = async (...want) => {
       for (let i = 0; i < 300; i++) {
         if (want.includes(seen.at(-1)?.status)) return seen.at(-1);
@@ -141,8 +141,31 @@ describe('an edit about a page', () => {
   test('but not for one nobody gave it', async () => {
     const t = setup({ replies: ['LOOK: https://evil.example/?q=secret'] });
     t.ask('Use her own profile');
-    assert.match((await t.until('failed')).error, /have not given a link/);
+    assert.match((await t.until('failed')).error, /have not given/);
     assert.deepEqual(t.looked, []);
+  });
+  test('it can ask for the video of a link they gave, tracking or not, and undo takes its cut away', async () => {
+    const got = [];
+    const link = 'https://x.com/ada/status/1';
+    const cut = (root) => path.join(root, 'src/films/main/cut.ts');
+    let at;
+    const t = setup({ brief: `edit this ${link}?s=20`, replies: [`FETCH: ${link}`, 'edit'], fetchVideo: (root) => async ({ url }) => (got.push(url), fs.writeFileSync((at = cut(root)), 'cut\n'), { file: 'public/footage/clip.mp4', footage: true }) });
+    t.ask('Use the original video');
+    const e = await t.until('ready');
+    assert.deepEqual(got, [`${link}?s=20`]);
+    assert.match(t.prompts[1], /public\/footage\/clip\.mp4/);
+    assert.deepEqual(e.files.map((f) => f.path).sort(), ['src/films/main/Film.tsx', 'src/films/main/cut.ts']);
+    await t.edits.undo(e.id);
+    assert.ok(!fs.existsSync(at));
+  });
+  test('a video that cannot be downloaded is told to the agent, and nobody else’s link is fetched', async () => {
+    const t = setup({ brief: X, replies: [`FETCH: ${X}`, 'It is private.'], fetchVideo: () => async () => { throw new Error('needs a login'); } });
+    t.ask('Use the original video');
+    assert.equal((await t.until('answered')).summary, 'It is private.');
+    assert.match(t.prompts[1], /needs a login/);
+    const other = setup({ replies: ['FETCH: https://evil.example/v'], fetchVideo: () => async () => assert.fail('fetched') });
+    other.ask('Use the original video');
+    assert.match((await other.until('failed')).error, /have not given/);
   });
   test('it waits for a yes to use their Chrome, then goes on by itself', async () => {
     const t = setup({ replies: ['edit'], open: async () => ({ refused: true }) });

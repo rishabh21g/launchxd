@@ -1,6 +1,6 @@
 import {
   IconAlertTriangle, IconAppWindow, IconArrowBackUp, IconArrowsExchange, IconBackground, IconBoxMultiple, IconBrandChrome, IconBrush, IconCamera, IconCheck, IconCircleCheckFilled, IconClock,
-  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMicrophone, IconMovie, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTypography, type Icon,
+  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMessage, IconMicrophone, IconMovie, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTypography, type Icon,
 } from '@tabler/icons-react';
 import type { BadgeVariant } from '@/components/wensity/badge';
 import type { EditStatus, Selection } from './types';
@@ -29,6 +29,7 @@ export const STATUS: Record<Exclude<EditStatus, 'working' | 'checking'>, { label
   queued: { label: 'Waiting', icon: IconClock, tone: 'neutral' },
   asking: { label: 'Your OK?', icon: IconBrandChrome, tone: 'brand' },
   ready: { label: 'Ready', icon: IconCircleCheckFilled, tone: 'brand' },
+  answered: { label: 'Answer', icon: IconMessage, tone: 'neutral' },
   failed: { label: 'Did not work', icon: IconAlertTriangle, tone: 'danger' },
   stopped: { label: 'Stopped', icon: IconPlayerStop, tone: 'neutral' },
   kept: { label: 'Kept', icon: IconCheck, tone: 'success' },

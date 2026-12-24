@@ -74,27 +74,32 @@ function agentCommand(name, npm, env, win) {
 export const claudeCommand = (env = process.env, win = WIN) => agentCommand('claude', '@anthropic-ai/claude-code', env, win);
 export const codexCommand = (env = process.env, win = WIN) => agentCommand('codex', '@openai/codex', env, win);
 
-/** Starts an agent on a prompt and hands `line` each line it prints. Ends with { code, err, missing } once it and all it started have. */
-export function converse([cmd, ...before], args, { cwd, prompt, env, signal, line }) {
+/**
+ * Starts an agent on a prompt and hands `line` each line it prints. Ends with { code, err, missing } once it and all it started have.
+ * With `open` its input stays open after the prompt: `line` also gets { write, end } to answer it with.
+ */
+export function converse([cmd, ...before], args, { cwd, prompt, env, signal, line, open = false }) {
   return new Promise((resolve) => {
     const child = launch(cmd, [...before, ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
     let rest = '';
     let err = '';
     let missing = null;
+    const input = { write: (text) => child.stdin.writable && child.stdin.write(text), end: () => child.stdin.end() };
     const stop = () => end(child);
     if (signal?.aborted) stop();
     signal?.addEventListener('abort', stop, { once: true });
     child.stdout.setEncoding('utf8').on('data', (d) => {
       const lines = (rest + d).split('\n');
       rest = lines.pop();
-      lines.forEach(line);
+      lines.forEach((l) => line(l, input));
     });
     child.stderr.setEncoding('utf8').on('data', (d) => (err = (err + d).slice(-2000)));
     child.stdin.on('error', () => {}); // the process may end before it has read the prompt
-    child.stdin.end(prompt);
+    if (open) child.stdin.write(prompt);
+    else child.stdin.end(prompt);
     child.on('error', (e) => (missing = e));
     child.on('close', (code) => {
-      if (rest) line(rest);
+      if (rest) line(rest, input);
       signal?.removeEventListener('abort', stop);
       resolve({ code, err: err.trim(), missing });
     });

@@ -2,7 +2,7 @@
 // and the guides it is given, write in the film's src/ and nowhere else, and it has no network. Nothing the person set for their own work is loaded.
 import fs from 'node:fs';
 import path from 'node:path';
-import { readSrc } from './files.mjs';
+import { differing, readSrc } from './files.mjs';
 import { codexCommand, converse, runner, withFolder } from './proc.mjs';
 
 const LINK = 'https://developers.openai.com/codex/cli';
@@ -112,10 +112,6 @@ export function codexReader({ cwd, onStep, onSession }) {
     },
   };
 }
-
-/** The files in src/ that differ between two readings, as absolute paths. */
-const differing = (root, before, after) =>
-  [...new Set([...before.keys(), ...after.keys()])].filter((f) => !before.has(f) || !after.has(f) || !before.get(f).equals(after.get(f))).map((f) => path.join(root, f));
 
 export const codex = {
   id: 'codex',
