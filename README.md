@@ -8,7 +8,7 @@
 <p align="center">
   <strong>Launch films made by agents, changed by you.</strong><br>
   Describe your launch and watch it being made. Then click anything in it and say what should change.<br>
-  Or attach your own video and edit it by typing.
+  Or attach your own video, and edit it by typing or on a timeline.
 </p>
 
 <p align="center">
@@ -41,7 +41,7 @@ That is all. It installs the five agents, then opens the start screen in your br
 
 **The chat is Claude Code.** Ask questions, type `/` for your skills and commands, and pick the mode, model and effort. It can run commands and use the web, as in your terminal: [what it can do](cli/README.md#what-the-agent-can-do).
 
-**Have a video already?** Choose *Edit a video*, drop it in, and say what to do: "cut the pauses", "add captions", "zoom in when I say the price". Your file is copied and never changed.
+**Have a video already?** Choose *Edit a video*, drop it in, and say what to do: "cut the pauses", "add captions", "zoom in when I say the price". Or cut it by hand: split and trim on a timeline, or delete words from the transcript. Save the look as a style and use it on your next video. Your file is copied and never changed.
 
 When it is ready, press Export, or type "export the video", and choose where to save it. Films are 60 fps with motion blur, so a long one can take many minutes.
 

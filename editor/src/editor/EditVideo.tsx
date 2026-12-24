@@ -152,10 +152,22 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
               <IconPlus /> {i.label}
             </Button>
           ))}
-          {server.styles.length > 0 && <Select aria-label="Style" selectSize="sm" fullWidth={false} leadingIcon={<IconPalette />} options={[{ value: 'none', label: 'No style' }, ...server.styles.map((s) => ({ value: s.id, label: s.name }))]} value={style} onValueChange={setStyle} />}
-          <Button className="ml-auto" loading={busy} disabled={!server.skills} onClick={open}>
-            Open in the editor {!busy && <IconArrowRight />}
-          </Button>
+          <div className="ml-auto flex items-center gap-1.5">
+            {server.styles.length > 0 && (
+              <Select
+                aria-label="Style"
+                selectSize="sm"
+                fullWidth={false}
+                leadingIcon={<IconPalette />}
+                options={[{ value: 'none', label: 'No style' }, ...server.styles.map((s) => ({ value: s.id, label: s.name }))]}
+                value={style}
+                onValueChange={setStyle}
+              />
+            )}
+            <Button loading={busy} disabled={!server.skills} onClick={open}>
+              Open in the editor {!busy && <IconArrowRight />}
+            </Button>
+          </div>
         </div>
       </section>
       {asked && why && !error && (
