@@ -9,15 +9,23 @@ const PRIVATE = new BlockList();
 for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 4], ['240.0.0.0', 4]]) PRIVATE.addSubnet(net, bits, 'ipv4');
 for (const [net, bits] of [['::', 127], ['64:ff9b::', 96], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]]) PRIVATE.addSubnet(net, bits, 'ipv6');
 
+/** The IPv4 inside an address of an IPv6-only network (NAT64, 64:ff9b::/96), which stands for just that machine. */
+function translated(address) {
+  const last = /^64:ff9b::(?:([0-9a-f]{1,4}):)?([0-9a-f]{1,4})$/i.exec(address);
+  if (!last) return /^64:ff9b::(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
+  const [hi, lo] = [parseInt(last[1] ?? '0', 16), parseInt(last[2], 16)];
+  return [hi >> 8, hi & 255, lo >> 8, lo & 255].join('.');
+}
+
 /** Is this address on the public internet? IPv4 written inside IPv6 is read as the IPv4 it is. */
 export function isPublic(address) {
-  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1] ?? translated(address);
   const ip = v4 ?? address;
   const kind = isIP(ip);
   return kind !== 0 && !/^::ffff:/i.test(ip) && !PRIVATE.check(ip, kind === 4 ? 'ipv4' : 'ipv6');
 }
 
-async function mustBePublic(url) {
+export async function mustBePublic(url) {
   const u = new URL(url);
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error(`only web links can be fetched, not ${u.protocol}`);
   const host = u.hostname.replace(/^\[|\]$/g, '');

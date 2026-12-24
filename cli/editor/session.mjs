@@ -6,11 +6,13 @@ import { createExporter, exportRequest } from './export.mjs';
 import { createEdits, typeCheck } from './edits.mjs';
 import { isVideo } from './footage.mjs';
 import { loadPieces, loadSkills, referencesDir } from './library.mjs';
+import { loadMake } from './make.mjs';
+import { createPages } from './pages.mjs';
 import { createTaste } from './taste.mjs';
 
 const SUGGEST_AFTER = 3;
 
-export async function openSession({ root, tools, agent, home, film = null, emit, held: making, exporting, check = () => typeCheck(root, tools.tsc) }) {
+export async function openSession({ root, tools, agent, home, film = null, emit, held: making, exporting, opening, check = () => typeCheck(root, tools.tsc) }) {
   const builder = await createBuilder(root, tools);
   let buildNo = 0;
   let last = { ok: false, errors: [] };
@@ -51,7 +53,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   });
   // a film that changes halfway through a render comes out as two films: edits wait for the export too
   const held = () => making() || exporter.busy();
-  const edits = createEdits({ root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const made = loadMake(root);
+  const edits = createEdits({ pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -101,6 +104,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
         return wanted ? { export: wanted } : edits.add(b);
       },
       'edits/stop': (b) => edits.stop(b.id),
+      'edits/chrome': (b) => edits.openInChrome(b.id),
       'edits/keep': (b) => (edits.keep(b.id), afterDecision()),
       'edits/undo': async (b) => (await edits.undo(b.id), afterDecision()),
       'taste/suggest': async () => ({ found: await suggest() }),

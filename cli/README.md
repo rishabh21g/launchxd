@@ -25,6 +25,7 @@ It needs Node.js 22 or later. The agents come from GitHub through the open `skil
 - **Library:** watch the kit's motion pieces move, pick one, and click where it goes.
 - **Taste:** the edits you keep and undo turn into suggested rules, such as "slower entrances". Only the ones you approve are used, in every film or just this one. They are saved in `~/.launchxd/taste.json` and in the film's `taste.json`.
 - **Export:** press Export, or type "export the video" where you type changes. It asks for a folder and a name, and never replaces a video that is already there. The video is 60 fps with motion blur, the same file `node scripts/frames.mjs final` makes in the film's folder; a long film can take many minutes. "Export to ~/Desktop as launch" starts at once.
+- **Links:** put one in your request, or in the brief, and the editor opens the page: its words, how it looks and its pictures go to the agent. Most sites open by themselves. A few, such as X, only open in a real browser; the editor then asks once whether to use your Chrome.
 - **Shortcuts:** Space plays, the arrow keys step through frames, `/` starts a change, `K` keeps the newest one and `Cmd/Ctrl+Z` undoes it. Press `?` for all of them.
 - **Any agent:** changes made from another terminal show up too.
 
@@ -34,6 +35,12 @@ It works with films made with the LaunchXd Remotion kit, and needs [Claude Code]
 - **Making a film:** also write its pictures, notes and theme, run LaunchXd's own scripts, and read the websites named in your brief. Nothing else.
 
 Making a film needs [FFmpeg](https://ffmpeg.org); the editor checks for it first and says how to install it. A reference also needs Python 3.10+. If NumPy and yt-dlp are missing, they are installed in `~/.launchxd/python`, never into your system.
+
+### Links that open in your Chrome
+
+This needs Claude Code and the [Claude extension for Chrome](https://claude.com/chrome), signed in to the same account, also when Codex makes the edits. Claude opens the link you gave in a tab of its own, looks, scrolls, and closes it. The editor refuses every click, every key and every address outside that page. It sees the page as you do, signed in if you are, and what it reads goes to the agent you use. To be asked again, delete `~/.launchxd/chrome.json`.
+
+What was read is kept in the film, in `pages/` and `public/pages/`. A page being public does not make its pictures free to use: ask before you publish a film with someone's photo in it.
 
 ### More than one Claude account
 

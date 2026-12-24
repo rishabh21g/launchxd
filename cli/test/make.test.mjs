@@ -29,6 +29,20 @@ let cwd;
 let ed;
 let runs;
 let steps;
+let looks;
+// the web, as these tests see it: x.com turns a browser of its own away, gone.example is not there
+const web = {
+  open: async (url) => {
+    looks.push(url);
+    if (url.includes('x.com')) return { refused: true };
+    if (url.includes('gone')) throw new Error('The page is not there (it answered 404).');
+    return { title: 'Acme', text: 'Rockets for everyone', images: [], screens: [] };
+  },
+  chrome: async (o) => {
+    looks.push(`chrome ${o.url}`);
+    return { title: 'Ada on X', text: 'Ada Example, builds rockets', screens: [], pictures: [] };
+  },
+};
 const agent = {
   name: 'Fake',
   async run(o) {
@@ -44,12 +58,13 @@ const tools = {
   tsc: null,
   esbuild: { context: async () => ({ rebuild: async () => ({ outputFiles: [{ path: '/x/stage.js', contents: Buffer.from('ok') }] }), dispose: async () => {} }) },
 };
-const begin = async (o = {}) => (ed = await startEditor({ cwd, agent, home: path.join(cwd, 'home'), load: () => tools, check: async () => [], make: { install: async () => ({ ok: true }), load: () => tools, ffmpeg: async () => {}, python: async () => process.execPath }, ...o }));
+const begin = async (o = {}) => (ed = await startEditor({ cwd, agent, home: path.join(cwd, 'home'), load: () => tools, check: async () => [], make: { install: async () => ({ ok: true }), load: () => tools, ffmpeg: async () => {}, python: async () => process.execPath, pages: web }, ...o }));
 
 beforeEach(async () => {
   cwd = temp();
   runs = [];
   steps = [];
+  looks = [];
   const kit = path.join(cwd, 'skills/launchxd');
   put(path.join(kit, 'SKILL.md'), '');
   put(path.join(kit, 'references/library.md'), '');
@@ -120,6 +135,33 @@ describe('making a film', () => {
     assert.deepEqual(access.web, ['www.acme.com', 'acme.com']);
     assert.ok(access.write.every((w) => !w.startsWith('scripts') && w !== '**'));
     assert.ok(access.run.every((r) => /^Bash\((node scripts\/\w+\.mjs \*|npx tsc --noEmit)\)$/.test(r)), access.run.join());
+  });
+  test('the links in the brief are opened before the agent starts', async () => {
+    steps = [film()];
+    await ok('start/create', { prompt: 'A film about https://gone.example/a.', product: 'acme.com' });
+    const h = await status('done');
+    assert.deepEqual(looks, ['https://acme.com/', 'https://gone.example/a']);
+    const notes = /read (pages\/\S+PAGE\.md)/.exec(runs[0].prompt)[1];
+    assert.match(fs.readFileSync(path.join(h.root, notes), 'utf8'), /Rockets for everyone/);
+    assert.match(runs[0].prompt, /gone\.example\/a: it could not be opened/);
+  });
+  test('a site that needs their Chrome asks once, then the film goes on', async () => {
+    steps = [film()];
+    await ok('start/create', { prompt: 'A film for x.com/ada' });
+    const h = await status('failed');
+    assert.deepEqual([h.make.failedAt, h.make.chrome, runs.length], ['pages', 'x.com', 0]);
+    await ok('make/continue', { chrome: true });
+    assert.equal((await status('done')).make.chrome, null);
+    assert.equal(looks.at(-1), 'chrome https://x.com/ada');
+  });
+  test('or the film is made without that page, and their Chrome is left alone', async () => {
+    steps = [film()];
+    await ok('start/create', { prompt: 'A film for x.com/ada' });
+    await status('failed');
+    await ok('make/continue', { without: true });
+    await status('done');
+    assert.ok(looks.every((l) => !l.startsWith('chrome')));
+    assert.match(runs[0].prompt, /x\.com\/ada: it could not be opened/);
   });
   test('a reference that cannot be fetched stops before the agent, and can be left out or replaced', async () => {
     await ok('start/create', { prompt: 'My film', reference: 'x.com/locked/1' });

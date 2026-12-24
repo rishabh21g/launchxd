@@ -6,10 +6,12 @@ import path from 'node:path';
 import { changesSince, readOrNull, readSrc } from './files.mjs';
 import { isVideo } from './footage.mjs';
 import { unpatch } from './merge.mjs';
-import { editPrompt, repairPrompt } from './prompt.mjs';
+import { linksIn, NeedsChrome, sameLink } from './pages.mjs';
+import { editPrompt, pagePrompt, repairPrompt } from './prompt.mjs';
 
 const OPEN = new Set(['queued', 'working', 'checking']);
 const MAX_REQUEST = 4000;
+const MAX_PAGES = 3;
 
 /** Type errors as `file: message`, without line numbers, so ones that were there before an edit can be told apart. */
 export function typeCheck(root, tsc) {
@@ -23,10 +25,17 @@ export function typeCheck(root, tsc) {
 }
 const place = (l) => l.replace(/\(\d+,\d+\)/, '');
 
-/** `held` says whether something else is writing the film: edits wait for it. */
-export function createEdits({ held = () => false, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+/**
+ * `held` says whether something else is writing the film: edits wait for it. `pages` opens links (pages.mjs), and `brief`
+ * is what the person wrote when the film was made: the links in it are theirs too.
+ */
+export function createEdits({ held = () => false, pages, brief = '', root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
+  const write = (e) => {
+    fs.mkdirSync(work, { recursive: true });
+    fs.appendFileSync(log, JSON.stringify(e) + '\n');
+  };
   const list = [];
   const byId = new Map();
   if (fs.existsSync(log)) {
@@ -69,7 +78,7 @@ export function createEdits({ held = () => false, root, pieces = [], agent, tast
       fs.rmSync(aside(e), { recursive: true, force: true });
     }
     Object.assign(e, { status: 'stopped', step: null });
-    fs.appendFileSync(log, JSON.stringify(e) + '\n');
+    write(e);
   }
   let sessionId = null;
   let running = null;
@@ -80,7 +89,7 @@ export function createEdits({ held = () => false, root, pieces = [], agent, tast
 
   const set = (e, patch) => {
     Object.assign(e, patch);
-    if (!OPEN.has(e.status)) fs.appendFileSync(log, JSON.stringify(e) + '\n');
+    if (!OPEN.has(e.status)) write(e);
     emit('edits', api.state());
   };
   const get = (id) => {
@@ -96,12 +105,26 @@ export function createEdits({ held = () => false, root, pieces = [], agent, tast
     return [...(b.ok ? [] : b.errors.map((x) => `${x.file ?? ''}${x.line ? `:${x.line}` : ''} ${x.text}`.trim())), ...fresh].slice(0, 12);
   }
 
+  /** The links this person gave for this film, the newest first. Only these are ever opened. */
+  const given = () => [...new Set([...list.toReversed().map((x) => x.request), brief].flatMap(linksIn))];
+
   async function work1(e, signal) {
+    // first the pages it is about: without them there may be nothing to do
+    const opened = [];
+    const lookAt = async (url) => {
+      const page = await pages.look(url, { signal, say: (step) => set(e, { step }) }).catch((err) => {
+        if (err instanceof NeedsChrome) throw err;
+        return { url, problem: err.message };
+      });
+      opened.push(page);
+      return page;
+    };
+    if (pages) for (const url of linksIn(e.request).slice(0, MAX_PAGES)) if (!signal.aborted) await lookAt(url);
     await baseline();
     if (signal.aborted) return;
     const before = readSrc(root);
     fs.cpSync(path.join(root, 'src'), path.join(aside(e), 'src'), { recursive: true });
-    fs.appendFileSync(log, JSON.stringify(e) + '\n');
+    write(e);
     const touched = new Set();
     const record = () => {
       const files = changesSince(root, before, [...touched]);
@@ -114,12 +137,20 @@ export function createEdits({ held = () => false, root, pieces = [], agent, tast
       if (r.sessionId) sessionId = r.sessionId;
       return r;
     };
-    const prompt = editPrompt({ ...e, piece: pieces.find((p) => p.name === e.piece), taste: taste.rules(), skillDir, footage: isVideo(root) });
+    const prompt = editPrompt({ ...e, piece: pieces.find((p) => p.name === e.piece), taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [] });
     let r = await run(prompt, sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet
     if (!r.ok && !signal.aborted && sessionId && /no conversation|session/i.test(r.error ?? '') && !touched.size) {
       sessionId = null;
       r = await run(prompt, null);
+    }
+    // it cannot open a page itself, so it asks for one by name
+    for (let n = 0; pages && n < MAX_PAGES && r.ok && !touched.size && !signal.aborted; n++) {
+      const asked = /^\W*LOOK:\s*<?(\S+?)>?\W*$/m.exec(r.text)?.[1];
+      if (!asked) break;
+      const url = given().find((u) => sameLink(u, asked));
+      if (!url) return set(e, { status: 'failed', step: null, error: 'It wants to see a page you have not given a link to. Put the link in your request and send it again.' });
+      r = await run(pagePrompt(await lookAt(url)), sessionId);
     }
     let files = record();
     if (signal.aborted) return set(e, { status: 'stopped', step: null, files });
@@ -152,7 +183,8 @@ export function createEdits({ held = () => false, root, pieces = [], agent, tast
       await work1(e, ctl.signal);
       if (ctl.signal.aborted && OPEN.has(e.status)) set(e, { status: 'stopped', step: null });
     } catch (err) {
-      set(e, { status: 'failed', step: null, error: err.message });
+      if (err instanceof NeedsChrome) set(e, { status: 'asking', step: null, host: err.host });
+      else set(e, { status: 'failed', step: null, error: err.message });
     }
     fs.rmSync(aside(e), { recursive: true, force: true });
     running = null;
@@ -179,8 +211,16 @@ export function createEdits({ held = () => false, root, pieces = [], agent, tast
     },
     stop(id) {
       const e = get(id);
-      if (e.status === 'queued') set(e, { status: 'stopped' });
+      if (e.status === 'queued' || e.status === 'asking') set(e, { status: 'stopped' });
       else if (running?.id === id) running.ctl.abort();
+    },
+    /** Their Chrome may be used, now and from here on: the edit that asked goes on. */
+    openInChrome(id) {
+      const e = get(id);
+      if (e.status !== 'asking') throw new Error('That edit is not waiting for a page.');
+      pages.allow();
+      set(e, { status: 'queued' });
+      next();
     },
     keep(id) {
       const e = get(id);

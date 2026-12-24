@@ -11,7 +11,7 @@ export type Selection = {
   frame: number;
   inside?: { text: string; chain: Source[] }[];
 };
-export type EditStatus = 'queued' | 'working' | 'checking' | 'ready' | 'failed' | 'stopped' | 'kept' | 'undone';
+export type EditStatus = 'queued' | 'asking' | 'working' | 'checking' | 'ready' | 'failed' | 'stopped' | 'kept' | 'undone';
 export type Edit = {
   id: string;
   at: string;
@@ -27,6 +27,8 @@ export type Edit = {
   error: string | null;
   reverted?: boolean;
   piece?: string | null;
+  /** the site that only opens in their own Chrome, while the edit waits for a yes */
+  host?: string;
 };
 /** One entry of the motion library, with the frames of its reel that show it. */
 export type Piece = { name: string; category: string; looks: string; use: string; tags: string[]; film: string | null; from: number | null; to: number | null };
@@ -53,6 +55,8 @@ export type Make = {
   summary: string;
   name: string;
   failedAt: string | null;
+  /** the site that only opens in their own Chrome, when that is what it waits for */
+  chrome?: string | null;
   /** nothing of the person's film is on screen yet */
   blank: boolean;
   log: { at: number; text: string }[];

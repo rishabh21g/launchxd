@@ -8,6 +8,7 @@ import { readBoard } from './board.mjs';
 import { needFfmpeg } from './ffmpeg.mjs';
 import { originalOf, readFootage } from './footage.mjs';
 import { skillDir } from './library.mjs';
+import { createPages, linksIn, NeedsChrome, webLink } from './pages.mjs';
 import { makePrompt, repairPrompt } from './prompt.mjs';
 import { runner } from './proc.mjs';
 import { loadTools } from './project.mjs';
@@ -16,23 +17,10 @@ import { writeJson } from './taste.mjs';
 
 export const SHAPES = { wide: [1920, 1080], vertical: [1080, 1920], square: [1080, 1080] };
 export const LENGTHS = ['auto', '15', '30', '45', '60'];
-const LABELS = { setup: 'Set up the film', footage: 'Read your video', reference: 'Study the reference', build: 'Direct and build', check: 'Check the film' };
+const LABELS = { setup: 'Set up the film', footage: 'Read your video', pages: 'Open your links', reference: 'Study the reference', build: 'Direct and build', check: 'Check the film' };
 const FILM = path.join('src', 'films', 'main', 'Film.tsx');
 
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-$/, '');
-export const webLink = (text) => {
-  const t = String(text ?? '').trim();
-  if (!t) return null;
-  let u;
-  try {
-    u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`);
-  } catch {
-    u = null;
-  }
-  if (!u || !/^https?:$/.test(u.protocol) || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname) || u.username || u.password) throw new Error(`“${t.slice(0, 80)}” is not a web link.`);
-  return u.href;
-};
-
 /** A folder name nothing has yet. */
 const freeName = (base, cwd) => {
   let name = base;
@@ -99,8 +87,10 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
   let going = null;
   const has = (step) => m.done.includes(step);
   const video = m.kind === 'video';
-  const steps = () => (video ? ['setup', 'footage'] : m.reference || m.clip ? ['setup', 'reference', 'build', 'check'] : ['setup', 'build', 'check']);
-  const view = () => ({ kind: m.kind ?? 'film', status: m.status, activity: m.activity, error: m.error, summary: m.summary, name: m.name, failedAt: m.failedAt ?? null, blank: blank(), log: m.log.slice(-12), board: readBoard(root, m.study), steps: steps().map((s) => ({ id: s, label: LABELS[s], state: has(s) ? 'done' : m.at === s && m.status === 'running' ? 'now' : 'next' })) });
+  const pages = createPages({ root, home, tools: tools.pages });
+  const links = () => (video ? [] : linksIn(`${m.product ?? ''} ${m.prompt}`).slice(0, 4));
+  const steps = () => (video ? ['setup', 'footage'] : ['setup', ...(links().length ? ['pages'] : []), ...(m.reference || m.clip ? ['reference'] : []), 'build', 'check']);
+  const view = () => ({ kind: m.kind ?? 'film', status: m.status, activity: m.activity, error: m.error, summary: m.summary, name: m.name, failedAt: m.failedAt ?? null, chrome: (m.status === 'failed' && m.chrome) || null, blank: blank(), log: m.log.slice(-12), board: readBoard(root, m.study), steps: steps().map((s) => ({ id: s, label: LABELS[s], state: has(s) ? 'done' : m.at === s && m.status === 'running' ? 'now' : 'next' })) });
   const starter = () => (fs.existsSync(path.join(root, FILM)) ? createHash('sha256').update(fs.readFileSync(path.join(root, FILM))).digest('hex') : null);
   // until the agent writes the film there is only the kit's placeholder, which nobody should mistake for theirs
   const blank = () => m.status !== 'done' && (!has('setup') || starter() === m.starter);
@@ -202,6 +192,21 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       if (problem) hooks.emit('notice', { message: problem });
     },
 
+    async pages(_, signal) {
+      const seen = [];
+      for (const url of links()) {
+        const page = await pages.look(url, { signal, say: (activity) => !signal.aborted && put({ activity }) }).catch((e) => {
+          // a page the film may be all about: they decide whether it is made without it
+          if (e instanceof NeedsChrome) m.chrome = e.host;
+          if ((e instanceof NeedsChrome || pages.allowed()) && !m.withoutPages) throw e;
+          return { url, problem: e.message };
+        });
+        if (signal.aborted) return;
+        seen.push(page);
+      }
+      put({ pages: seen });
+    },
+
     async reference(run) {
       const skill = skillDir(root, 'launchxd-inspire');
       if (!skill) throw new Error('The Inspire agent is not installed. Install the LaunchXd agents, then continue.');
@@ -285,7 +290,7 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       ctl = new AbortController();
       const { signal } = ctl;
       const run = (cmd, args, o) => runner(signal, fs.existsSync(root) ? root : path.dirname(root))(cmd, args, o);
-      put({ status: 'running', error: null, failedAt: null });
+      put({ status: 'running', error: null, failedAt: null, chrome: null });
       const eye = setInterval(watch, 1500);
       try {
         for (const step of steps()) {
@@ -308,10 +313,12 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       if (video && m.status === 'done' && m.prompt) hooks.session().edits.add({ request: m.prompt, film: 'main', frame: 0, fps: filmFps(root) });
     },
     stop: () => ctl?.abort(),
-    /** Goes on from the step that did not finish; `without` drops the reference, `clip` replaces it. */
-    resume({ without, clip } = {}) {
+    /** Goes on from the step that did not finish; `without` leaves out what that step was after, `clip` replaces the reference, `chrome` lets links open in their Chrome. */
+    resume({ without, clip, chrome } = {}) {
       if (m.status === 'running' || m.status === 'done') throw new Error('There is nothing to continue.');
-      if (without) Object.assign(m, { reference: null, clip: null, study: null });
+      if (chrome) pages.allow();
+      if (without && m.failedAt === 'pages') m.withoutPages = true;
+      else if (without) Object.assign(m, { reference: null, clip: null, study: null });
       if (clip) {
         const dir = path.join(root, 'refs', 'upload');
         fs.mkdirSync(dir, { recursive: true });

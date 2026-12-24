@@ -1,10 +1,11 @@
-import { IconAlertTriangle, IconCircle, IconCircleCheckFilled, IconCircleDotted, IconEye, IconEyeOff, IconPlayerPlayFilled, IconPlayerStopFilled, IconRefresh, IconUpload } from '@tabler/icons-react';
+import { IconAlertTriangle, IconBrandChrome, IconCircle, IconCircleCheckFilled, IconCircleDotted, IconEye, IconEyeOff, IconPlayerPlayFilled, IconPlayerStopFilled, IconRefresh, IconUpload } from '@tabler/icons-react';
 import { useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Button } from '@/components/wensity/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/wensity/collapsible';
 import { TextShimmer } from '@/components/wensity/text-shimmer';
 import { post, upload } from './api';
+import { ChromeAsk } from './ChromeAsk';
 import { FileButton } from './FileButton';
 import type { Make } from './types';
 
@@ -57,7 +58,8 @@ export function MakeCard({ make, onRestart, follow, onFollow }: Props) {
           })}
         </ol>
       )}
-      {make.error && <p className="mt-3 max-h-40 overflow-auto text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{make.error}</p>}
+      {make.chrome && <ChromeAsk host={make.chrome} />}
+      {make.error && !make.chrome && <p className="mt-3 max-h-40 overflow-auto text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{make.error}</p>}
       {make.status === 'running' && make.log.length > 1 && (
         <Collapsible className="mt-3">
           <CollapsibleTrigger>What it has done</CollapsibleTrigger>
@@ -87,9 +89,20 @@ export function MakeCard({ make, onRestart, follow, onFollow }: Props) {
       )}
       {resting && (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy} onClick={() => act('make/continue')}>
-            <IconPlayerPlayFilled /> {make.failedAt ? 'Try again' : 'Continue'}
-          </Button>
+          {make.chrome ? (
+            <Button size="sm" disabled={busy} onClick={() => act('make/continue', { chrome: true })}>
+              <IconBrandChrome /> Open in my Chrome
+            </Button>
+          ) : (
+            <Button size="sm" disabled={busy} onClick={() => act('make/continue')}>
+              <IconPlayerPlayFilled /> {make.failedAt ? 'Try again' : 'Continue'}
+            </Button>
+          )}
+          {make.failedAt === 'pages' && (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => act('make/continue', { without: true })}>
+              Continue without it
+            </Button>
+          )}
           {make.failedAt === 'reference' && (
             <>
               <FileButton size="sm" variant="secondary" accept="video/*" disabled={busy} onFiles={useClip}>

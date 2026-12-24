@@ -1,10 +1,11 @@
-import { IconArrowBackUp, IconCheck, IconPointer, IconPlayerStopFilled, IconScissors } from '@tabler/icons-react';
+import { IconArrowBackUp, IconBrandChrome, IconCheck, IconPointer, IconPlayerStopFilled, IconScissors } from '@tabler/icons-react';
 import { useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Badge } from '@/components/wensity/badge';
 import { Button } from '@/components/wensity/button';
 import { TextShimmer } from '@/components/wensity/text-shimmer';
 import { post } from './api';
+import { ChromeAsk } from './ChromeAsk';
 import { SelectionIcon, STATUS } from './icons';
 import { clock } from './Transport';
 import type { Edit } from './types';
@@ -48,6 +49,19 @@ function EditItem({ edit: e, onSeek }: { edit: Edit; onSeek: (e: Edit) => void }
       </div>
       {e.summary && !live && e.status !== 'failed' && <p className="mt-2 wrap-anywhere text-muted-foreground">{e.summary}</p>}
       {e.error && <p className="mt-2 max-h-32 overflow-auto text-xs whitespace-pre-wrap text-destructive select-text">{e.error}</p>}
+      {e.status === 'asking' && e.host && (
+        <>
+          <ChromeAsk host={e.host} />
+          <div className="mt-2.5 flex items-center gap-1.5">
+            <Button size="sm" disabled={busy} onClick={() => act('chrome')}>
+              <IconBrandChrome /> Open in my Chrome
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => act('stop')}>
+              Not now
+            </Button>
+          </div>
+        </>
+      )}
       {(live || e.status === 'queued' || canUndo) && (
         <div className="mt-2.5 flex items-center gap-1.5">
           {e.status === 'ready' && (

@@ -85,7 +85,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
   };
   const open = async (dir, first = null) => {
-    const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, exporting, ...(check ? { check } : {}) });
+    const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, exporting, opening: make.pages, ...(check ? { check } : {}) });
     await session?.close();
     session = next;
   };
@@ -192,7 +192,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       if (!maker) throw new Error('There is nothing to continue.');
       busy();
       if (maker.view().kind !== 'video') canMake(); // a video project is set up without an agent
-      maker.resume({ without: b.without === true, clip: b.clip ? uploads.use(b.clip, 'clip') : null });
+      maker.resume({ without: b.without === true, chrome: b.chrome === true, clip: b.clip ? uploads.use(b.clip, 'clip') : null });
     },
   };
 

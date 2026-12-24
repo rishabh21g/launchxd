@@ -15,8 +15,8 @@ const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'launchxd-')))
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 test('only addresses on the public internet are fetched', async () => {
-  for (const a of ['8.8.8.8', '2606:4700::1111', '::ffff:8.8.8.8']) assert.equal(isPublic(a), true, a);
-  for (const a of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1', 'nonsense']) assert.equal(isPublic(a), false, a);
+  for (const a of ['8.8.8.8', '2606:4700::1111', '::ffff:8.8.8.8', '64:ff9b::a29f:8ce5', '64:ff9b::8.8.8.8']) assert.equal(isPublic(a), true, a);
+  for (const a of ['127.0.0.1', '10.1.2.3', '172.20.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '64:ff9b::7f00:1', '64:ff9b::a9fe:a9fe', '64:ff9b::1', '64:ff9b::192.168.1.1', 'nonsense']) assert.equal(isPublic(a), false, a);
   let hits = 0;
   const server = http.createServer((_, res) => (hits++, res.end('secret')));
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
