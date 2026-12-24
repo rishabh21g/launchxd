@@ -47,3 +47,14 @@ export function changesSince(root, before, touched) {
     .filter((p) => mine.has(p) && hash(before.get(p) ?? null) !== hash(now.get(p) ?? null))
     .map((p) => ({ path: p, created: !before.has(p), ...countLines(before.get(p) ?? null, now.get(p) ?? null) }));
 }
+
+/** Takes in a file the person handed over: into `dir`, under a name nothing there has. Returns where it is now. */
+export function keepFile(file, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const { name, ext } = path.parse(file);
+  let to = path.join(dir, name + ext);
+  for (let i = 2; fs.existsSync(to); i++) to = path.join(dir, `${name}-${i}${ext}`);
+  fs.copyFileSync(file, to);
+  fs.rmSync(path.dirname(file), { recursive: true, force: true }); // an upload has a folder of its own
+  return to;
+}

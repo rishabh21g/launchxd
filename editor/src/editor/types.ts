@@ -27,6 +27,9 @@ export type Edit = {
   error: string | null;
   reverted?: boolean;
   piece?: string | null;
+  /** pictures and a reference clip that came with it, as paths in the film */
+  images?: string[];
+  clip?: string | null;
   /** the site that only opens in their own Chrome, while the edit waits for a yes */
   host?: string;
 };

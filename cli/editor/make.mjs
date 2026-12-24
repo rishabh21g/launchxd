@@ -6,13 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { readBoard } from './board.mjs';
 import { needFfmpeg } from './ffmpeg.mjs';
+import { keepFile } from './files.mjs';
 import { originalOf, readFootage } from './footage.mjs';
 import { skillDir } from './library.mjs';
 import { createPages, linksIn, NeedsChrome, webLink } from './pages.mjs';
 import { makePrompt, repairPrompt } from './prompt.mjs';
 import { runner } from './proc.mjs';
 import { loadTools } from './project.mjs';
-import { findPython } from './python.mjs';
+import { readReference } from './reference.mjs';
 import { writeJson } from './taste.mjs';
 
 export const SHAPES = { wide: [1920, 1080], vertical: [1080, 1920], square: [1080, 1080] };
@@ -156,16 +157,7 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
         const films = path.join(root, 'src', 'films.ts');
         fs.writeFileSync(films, fs.readFileSync(films, 'utf8').replace('main: { component: Film, duration, fps: 30 }', `main: { component: Film, duration, fps: 30, width: ${w}, height: ${h} }`));
       }
-      const move = (f, dir) => {
-        if (!f || f.startsWith(root + path.sep)) return f;
-        fs.mkdirSync(path.join(root, dir), { recursive: true });
-        const { name, ext } = path.parse(f);
-        let to = path.join(root, dir, name + ext);
-        for (let i = 2; fs.existsSync(to); i++) to = path.join(root, dir, `${name}-${i}${ext}`);
-        fs.copyFileSync(f, to);
-        fs.rmSync(path.dirname(f), { recursive: true, force: true });
-        return to;
-      };
+      const move = (f, dir) => (!f || f.startsWith(root + path.sep) ? f : keepFile(f, path.join(root, dir)));
       put({ images: (m.images ?? []).map((f) => move(f, path.join('public', 'brand'))), clip: move(m.clip, path.join('refs', 'upload')) });
       put({ activity: 'Installing packages' });
       const installed = () => {
@@ -208,19 +200,9 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
     },
 
     async reference(run) {
-      const skill = skillDir(root, 'launchxd-inspire');
-      if (!skill) throw new Error('The Inspire agent is not installed. Install the LaunchXd agents, then continue.');
-      const s = (n) => path.join(skill, 'scripts', n);
-      const python = await (tools.python ?? findPython)(home, run, (activity) => put({ activity }));
-      put({ activity: m.clip ? 'Reading your clip' : 'Downloading the post' });
-      const got = await run(python, [s('grab.py'), m.clip ?? m.reference, '--out', 'refs', ...(m.clip && m.reference ? ['--link', m.reference] : [])]);
-      const posts = path.join(root, 'refs');
-      const post = got.ok && fs.readdirSync(posts, { withFileTypes: true }).filter((d) => d.isDirectory() && fs.existsSync(path.join(posts, d.name, 'source.json'))).map((d) => d.name).sort((a, b) => fs.statSync(path.join(posts, b, 'source.json')).mtimeMs - fs.statSync(path.join(posts, a, 'source.json')).mtimeMs)[0];
-      if (!post) throw new Error(`The reference could not be downloaded. Save the video yourself and choose the file, or continue without it.\n\n${got.out}`);
-      put({ activity: 'Measuring its pace, colours and layout' });
-      await must(run(python, [s('dna.py'), path.join('refs', post), '--out', path.join('study', post)]));
-      await must(run(python, [s('style.py'), 'init', path.join('study', post, 'dna.json')]));
-      put({ study: `study/${post}`, python });
+      const { study, python, inspire, must } = await readReference({ root, home, run, clip: m.clip, link: m.reference, say: (activity) => put({ activity }), python: tools.python });
+      await must([path.join(inspire, 'scripts', 'style.py'), 'init', path.join(study, 'dna.json')]);
+      put({ study, python });
     },
 
     async build(_, signal) {

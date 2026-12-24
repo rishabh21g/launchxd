@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconBrandChrome, IconCheck, IconPointer, IconPlayerStopFilled, IconScissors } from '@tabler/icons-react';
+import { IconArrowBackUp, IconBrandChrome, IconCheck, IconMovie, IconPhoto, IconPointer, IconPlayerStopFilled, IconScissors } from '@tabler/icons-react';
 import { useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Badge } from '@/components/wensity/badge';
@@ -26,6 +26,16 @@ function EditItem({ edit: e, onSeek }: { edit: Edit; onSeek: (e: Edit) => void }
     <li data-surface="panel" className="relative rounded-lg border p-3 text-sm">
       {live && <BorderBeam size={60} duration={5} colorFrom="var(--flare)" colorTo="var(--paper)" />}
       <p className="wrap-anywhere select-text">{e.request}</p>
+      {(e.images?.length || e.clip) && (
+        <ul aria-label="Added files" className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {[...(e.images ?? []), ...(e.clip ? [e.clip] : [])].map((f) => (
+            <li key={f} className="flex min-w-0 items-center gap-1">
+              {f === e.clip ? <IconMovie className="size-3.5 shrink-0" aria-hidden /> : <IconPhoto className="size-3.5 shrink-0" aria-hidden />}
+              <span className="truncate">{f.split('/').at(-1)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
         <button type="button" className="rounded font-mono tabular-nums outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onSeek(e)} aria-label={`Go to ${clock(e.frame, e.fps)}`}>
           {clock(e.frame, e.fps)}

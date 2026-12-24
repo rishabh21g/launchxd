@@ -3,15 +3,17 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { changesSince, readOrNull, readSrc } from './files.mjs';
+import { changesSince, keepFile, readOrNull, readSrc } from './files.mjs';
 import { isVideo } from './footage.mjs';
 import { unpatch } from './merge.mjs';
 import { linksIn, NeedsChrome, sameLink } from './pages.mjs';
 import { editPrompt, pagePrompt, repairPrompt } from './prompt.mjs';
+import { isReference } from './reference.mjs';
 
 const OPEN = new Set(['queued', 'working', 'checking']);
 const MAX_REQUEST = 4000;
 const MAX_PAGES = 3;
+export const MAX_IMAGES = 6;
 
 /** Type errors as `file: message`, without line numbers, so ones that were there before an edit can be told apart. */
 export function typeCheck(root, tsc) {
@@ -27,9 +29,10 @@ const place = (l) => l.replace(/\(\d+,\d+\)/, '');
 
 /**
  * `held` says whether something else is writing the film: edits wait for it. `pages` opens links (pages.mjs), and `brief`
- * is what the person wrote when the film was made: the links in it are theirs too.
+ * is what the person wrote when the film was made: the links in it are theirs too. `study` measures a clip or a post to
+ * take the feel of (reference.mjs).
  */
-export function createEdits({ held = () => false, pages, brief = '', root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+export function createEdits({ held = () => false, pages, brief = '', study, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
   const write = (e) => {
@@ -119,7 +122,20 @@ export function createEdits({ held = () => false, pages, brief = '', root, piece
       opened.push(page);
       return page;
     };
-    if (pages) for (const url of linksIn(e.request).slice(0, MAX_PAGES)) if (!signal.aborted) await lookAt(url);
+    const say = (step) => !signal.aborted && set(e, { step });
+    if (e.clip && !e.study) set(e, { study: await study({ clip: path.join(root, e.clip), signal, say }) });
+    if (pages) {
+      for (const url of linksIn(e.request).slice(0, MAX_PAGES)) {
+        if (signal.aborted) return;
+        // one that cannot be measured, such as a post with no video, is still a page
+        if (study && !e.study && isReference(url, e.request)) {
+          const found = await study({ link: url, signal, say }).catch(() => null);
+          if (found) set(e, { study: found });
+          if (found || signal.aborted) continue;
+        }
+        await lookAt(url);
+      }
+    }
     await baseline();
     if (signal.aborted) return;
     const before = readSrc(root);
@@ -137,7 +153,7 @@ export function createEdits({ held = () => false, pages, brief = '', root, piece
       if (r.sessionId) sessionId = r.sessionId;
       return r;
     };
-    const prompt = editPrompt({ ...e, piece: pieces.find((p) => p.name === e.piece), taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [] });
+    const prompt = editPrompt({ ...e, piece: pieces.find((p) => p.name === e.piece), taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null });
     let r = await run(prompt, sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet
     if (!r.ok && !signal.aborted && sessionId && /no conversation|session/i.test(r.error ?? '') && !touched.size) {
@@ -196,13 +212,21 @@ export function createEdits({ held = () => false, pages, brief = '', root, piece
     state: () => list.slice(-60),
     decided: () => list.filter((e) => e.status === 'kept' || e.status === 'undone'),
     busy: () => Boolean(running),
-    add({ request, film, frame, fps, selection, piece }) {
+    /** Checks a request before anything is done for it. */
+    ready({ request, piece }) {
       const used = piece ? pieces.find((p) => p.name === piece) : null;
       if (piece && !used) throw new Error('This film’s kit does not have that piece.');
       const words = String(request ?? '').trim() || (used ? `Use ${used.name} here` : '');
       if (!words) throw new Error('Say what should change.');
       if (words.length > MAX_REQUEST) throw new Error(`Keep it under ${MAX_REQUEST} characters.`);
-      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, status: 'queued', step: null, files: [], summary: '', error: null };
+      return { used, words };
+    },
+    /** `images` and `clip` are files handed over with it; they move into the film. */
+    add({ request, film, frame, fps, selection, piece, images = [], clip = null }) {
+      const { used, words } = api.ready({ request, piece });
+      const into = (f, ...dir) => path.relative(root, keepFile(f, path.join(root, ...dir))).split(path.sep).join('/');
+      const files = { images: images.map((f) => into(f, 'public', 'brand')), clip: clip && into(clip, 'refs', 'upload') };
+      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, ...files, status: 'queued', step: null, files: [], summary: '', error: null };
       list.push(e);
       byId.set(e.id, e);
       emit('edits', api.state());

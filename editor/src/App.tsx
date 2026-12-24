@@ -18,6 +18,7 @@ import { Scenes } from './editor/Scenes';
 import { control, Shortcuts, TABS } from './editor/Shortcuts';
 import { TastePanel } from './editor/TastePanel';
 import { Transport } from './editor/Transport';
+import type { Files } from './editor/useAttachments';
 import type { Edit, FilmServer, Scene, Selection } from './editor/types';
 import { useStage } from './editor/useStage';
 import { Viewer } from './editor/Viewer';
@@ -121,9 +122,9 @@ function Editor({ server }: { server: FilmServer }) {
   }, [stage.key]);
 
 
-  const send = async (request: string, selection: Selection | null) => {
+  const send = async (request: string, selection: Selection | null, files?: Files) => {
     if (!film) return false;
-    const ok = await post('edits', { request, film: film.film, frame: selection?.frame ?? stage.frame, fps: film.fps, selection, piece });
+    const ok = await post('edits', { request, film: film.film, frame: selection?.frame ?? stage.frame, fps: film.fps, selection, piece, ...files });
     if (ok && ok.export) {
       // asked for the video in words: with a folder it starts at once, without one the window asks
       const { folder, name } = ok.export as { folder: string | null; name: string | null };
@@ -197,7 +198,7 @@ function Editor({ server }: { server: FilmServer }) {
             </TabsContent>
             {tab !== 'taste' && (
               <div className="shrink-0 border-t p-2.5">
-                <Composer id="change" piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : server.footage ? 'Say a change, like “cut the pauses”' : 'Say a change, or “export the video”'} onSend={(t) => send(t, null)} />
+                <Composer id="change" piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : server.footage ? 'Say a change, like “cut the pauses”' : 'Say a change, or “export”'} takesDrops={!stage.selection} onSend={(t, files) => send(t, null, files)} />
               </div>
             )}
           </Tabs>

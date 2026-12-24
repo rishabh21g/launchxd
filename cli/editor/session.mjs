@@ -3,16 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createBuilder } from './build.mjs';
 import { createExporter, exportRequest } from './export.mjs';
-import { createEdits, typeCheck } from './edits.mjs';
+import { createEdits, MAX_IMAGES, typeCheck } from './edits.mjs';
 import { isVideo } from './footage.mjs';
 import { loadPieces, loadSkills, referencesDir } from './library.mjs';
 import { loadMake } from './make.mjs';
 import { createPages } from './pages.mjs';
+import { runner } from './proc.mjs';
+import { readReference } from './reference.mjs';
 import { createTaste } from './taste.mjs';
 
 const SUGGEST_AFTER = 3;
 
-export async function openSession({ root, tools, agent, home, film = null, emit, held: making, exporting, opening, check = () => typeCheck(root, tools.tsc) }) {
+export async function openSession({ root, tools, agent, home, film = null, emit, held: making, exporting, opening, python, take, check = () => typeCheck(root, tools.tsc) }) {
   const builder = await createBuilder(root, tools);
   let buildNo = 0;
   let last = { ok: false, errors: [] };
@@ -54,7 +56,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   // a film that changes halfway through a render comes out as two films: edits wait for the export too
   const held = () => making() || exporter.busy();
   const made = loadMake(root);
-  const edits = createEdits({ pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const study = async ({ clip, link, signal, say }) => (await readReference({ root, home, run: runner(signal, root), clip, link, say, python })).study;
+  const edits = createEdits({ study, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -100,8 +103,12 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       'export/browse': (b) => exporter.browse(b.folder),
       'export/reveal': () => exporter.reveal(),
       edits: (b) => {
-        const wanted = b.selection || b.piece ? null : exportRequest(b.request);
-        return wanted ? { export: wanted } : edits.add(b);
+        const ids = Array.isArray(b.images) ? b.images : [];
+        if (ids.length > MAX_IMAGES) throw new Error(`Add up to ${MAX_IMAGES} pictures to one change.`);
+        const wanted = b.selection || b.piece || ids.length || b.clip ? null : exportRequest(b.request);
+        if (wanted) return { export: wanted };
+        edits.ready(b); // a file handed over can be used once: not for a request that is refused
+        return edits.add({ ...b, images: ids.map((id) => take(id, 'image')), clip: b.clip ? take(b.clip, 'clip') : null });
       },
       'edits/stop': (b) => edits.stop(b.id),
       'edits/chrome': (b) => edits.openInChrome(b.id),

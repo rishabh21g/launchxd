@@ -2,6 +2,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mayShow } from './board.mjs';
@@ -53,7 +54,7 @@ const readBody = (req) =>
  * Starts the editor on a film (`root`), or on the start screen of a folder (`cwd`) when there is no film yet.
  * `load`, `check` and `make` are replaced in tests.
  */
-export async function startEditor({ root = null, cwd = root ? path.dirname(root) : process.cwd(), name = '', agent, port = 0, film = null, home, tools, load = (r) => tools ?? loadTools(r), check, make = {}, exporting = {} }) {
+export async function startEditor({ root = null, cwd = root ? path.dirname(root) : process.cwd(), name = '', agent, port = 0, film = null, home = process.env.LAUNCHXD_HOME || path.join(os.homedir(), '.launchxd'), tools, load = (r) => tools ?? loadTools(r), check, make = {}, exporting = {} }) {
   const token = randomBytes(24).toString('base64url');
   const clients = new Set();
   const uploads = createUploads();
@@ -85,7 +86,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
   };
   const open = async (dir, first = null) => {
-    const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, exporting, opening: make.pages, ...(check ? { check } : {}) });
+    const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, exporting, opening: make.pages, python: make.python, take: (id, kind) => uploads.use(id, kind), ...(check ? { check } : {}) });
     await session?.close();
     session = next;
   };

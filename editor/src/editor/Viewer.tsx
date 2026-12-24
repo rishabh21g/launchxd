@@ -4,6 +4,7 @@ import { BorderBeam } from '@/components/magicui/border-beam';
 import { Button } from '@/components/wensity/button';
 import { Composer } from './Composer';
 import { SelectionIcon } from './icons';
+import type { Files } from './useAttachments';
 import type { Box, Build, Make, Selection } from './types';
 import { Workboard } from './Workboard';
 import type { Stage } from './useStage';
@@ -55,7 +56,7 @@ function Problem({ build, crash }: { build: Build; crash: string | null }) {
   );
 }
 
-export function Viewer({ stage, build, making, piece, onDropPiece, onSend }: { stage: Stage; build: Build; making: Make | null; piece: string | null; onDropPiece: () => void; onSend: (text: string, s: Selection) => Promise<boolean> }) {
+export function Viewer({ stage, build, making, piece, onDropPiece, onSend }: { stage: Stage; build: Build; making: Make | null; piece: string | null; onDropPiece: () => void; onSend: (text: string, s: Selection, files: Files) => Promise<boolean> }) {
   const room = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -103,7 +104,7 @@ export function Viewer({ stage, build, making, piece, onDropPiece, onSend }: { s
                     </Button>
                   </span>
                 </div>
-                <Composer autoFocus piece={piece} onDropPiece={onDropPiece} placeholder="What should change?" onEscape={stage.clear} onSend={(t) => onSend(t, sel)} />
+                <Composer autoFocus takesDrops piece={piece} onDropPiece={onDropPiece} placeholder="What should change?" onEscape={stage.clear} onSend={(t, files) => onSend(t, sel, files)} />
               </div>
             </>
           )}

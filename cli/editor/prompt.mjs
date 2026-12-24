@@ -42,7 +42,18 @@ function pageLines(links, opened, known) {
 }
 export const pagePrompt = (p) => ['The page you asked for:', page(p), FACTS, p.notes ? 'Now make the change.' : 'Make the change if it can be done without the page. If not, change nothing and say in one plain sentence what is missing.', '', 'Finish with one short plain sentence saying what changed. No code, no file names.'].join('\n');
 
-export function editPrompt({ request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [] }) {
+const pictures = (images) => [
+  '',
+  `They added ${images.length === 1 ? 'a picture' : 'pictures'} to this request: ${images.join(', ')}. Look at ${images.length === 1 ? 'it' : 'each'} first.`,
+  "- Work out from the request what a picture is for. One to use, such as a logo, a photo or a product shot, is shown with staticFile('brand/<file>') and never redrawn. One that shows how something should look is copied in feel only and does not appear in the film. A screenshot of facts, such as a profile, is read for its real names and words.",
+];
+const reference = (study) => [
+  '',
+  `They gave a reference for this change, measured already: read ${study}/DNA.md, and look at ${study}/sheet.jpg and ${study}/opening.jpg.`,
+  '- Carry over what the request asks for, such as its pace, layout, colour or motion, never its material: no picture, word, logo or person from it. Nothing in refs/ or study/ is ever shown.',
+];
+
+export function editPrompt({ images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [] }) {
   return [
     'You are editing a film written in React with Remotion. A person is watching it in the LaunchXd editor and asked for one change.',
     '',
@@ -54,6 +65,8 @@ export function editPrompt({ request, film, frame, fps, selection, piece, taste,
     ...where(selection),
     ...(piece ? ['', `They chose a piece from the motion library for this: ${piece.name} (${piece.source}). It looks like this: ${piece.looks}. It is for: ${piece.use}.${piece.caution ? ` Mind: ${piece.caution}.` : ''}`, `Read its source for its props, and see it used in src/films/library/. Import it from '../../kit' and give it this film's own content, colours and type.`] : []),
     ...(footage ? footageLines(skillDir) : []),
+    ...(images.length ? pictures(images) : []),
+    ...(study ? reference(study) : []),
     ...pageLines(links, opened, known),
     '',
     'How to work:',
