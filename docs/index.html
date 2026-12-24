@@ -388,6 +388,9 @@
     .ed-item .ed-btn { background: var(--ed-panel); }
     .ed-item .ed-btn.go { background: var(--flare); }
     .ed-side > .ed-field { margin: 10px; }
+    .ed-fill { flex: 1; }
+    .ed-given { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; }
+    .ed-win .ed-on { color: var(--on-dark); }
     .ed-notes { margin: 28px auto 0; max-width: 760px; text-align: center; font-size: 15px; color: var(--muted); }
     .ed-notes p { margin: 0 0 8px; }
     @media (min-width: 480px) { .ed-split.make { grid-template-columns: minmax(0, 1fr) 190px; } }
@@ -558,7 +561,7 @@
   </style>
 </head>
 <body>
-  <a class="announce" href="#editor"><span class="tag">New</span><span>Edit your own video by typing, with Claude or Codex →</span></a>
+  <a class="announce" href="#editor"><span class="tag">New</span><span>Add pictures, references and links to any change →</span></a>
 
   <header class="top">
     <div class="wrap bar">
@@ -712,13 +715,40 @@
                       <div class="ed-row dim"><span class="mono">0:14.05</span><span class="ed-end">Kept</span></div>
                     </div>
                   </div>
-                  <div class="ed-field"><span class="dim">Say a change, or “export the video”</span><span class="ed-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
+                  <div class="ed-field"><span class="dim">Say a change, or “export”</span><span class="ed-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
                 </div>
               </div>
             </div>
           </li>
           <li>
-            <div class="ed-cap"><span class="n">04</span><h3>Or bring your own video</h3><p>Drop in a video you already have. Your file is copied and never changed.</p></div>
+            <div class="ed-cap"><span class="n">04</span><h3>Show it what you mean</h3><p>Add pictures or a reference clip to any change. A clip gives its pace, colours and layout, and is never shown in the film.</p></div>
+            <div class="ed-win" role="img" aria-label="The change box with a logo and a reference clip attached, above two finished edits that used them.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">fernway-launch</span><span class="dim ed-end">Codex</span></div>
+              <div class="ed-panel ed-side ed-fill">
+                <div class="ed-list">
+                  <div class="ed-item"><span>Lay the pricing out like this</span><div class="ed-row dim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-4 4 3 3-3 5 4"/></svg><span class="ed-cut">pricing-sketch.png</span><span class="hot ed-end">Ready</span></div></div>
+                </div>
+                <div class="ed-given"><span class="ed-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 18l5-4 4 3 3-3 5 4"/></svg>fernway-logo.png</span><span class="ed-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14"/></svg>pace.mp4</span></div>
+                <div class="ed-field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/></svg><span>End on this logo, at the pace of this clip<span class="ed-caret"></span></span><span class="ed-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="ed-cap"><span class="n">05</span><h3>Give it a link</h3><p>The editor opens the page, so the film can use its real words and pictures.</p></div>
+            <div class="ed-win" role="img" aria-label="Two edits that name a link. One is ready. The other asks whether to open x.com in the person's own Chrome.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">fernway-launch</span><span class="dim ed-end">Claude Code</span></div>
+              <div class="ed-panel ed-list ed-fill">
+                <div class="ed-item">
+                  <span>Use the real profile, x.com/fernway</span>
+                  <span class="dim"><b class="ed-on">x.com</b> only opens in a real browser. Open it in your Chrome?</span>
+                  <div class="ed-row"><span class="ed-btn go">Open in my Chrome</span><span class="ed-btn">Not now</span></div>
+                </div>
+                <div class="ed-item"><div class="ed-row"><span class="ed-cut">Use the headline from fernway.example/pricing</span><span class="hot ed-end">Ready</span></div></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="ed-cap"><span class="n">06</span><h3>Or bring your own video</h3><p>Drop in a video you already have. Your file is copied and never changed.</p></div>
             <div class="ed-win" role="img" aria-label="The Edit a video screen: an attached video file, a box saying what should change first, and an Open in the editor button.">
               <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-end">Codex</span></div>
               <div class="ed-ask">Edit your video</div>
@@ -730,7 +760,7 @@
             </div>
           </li>
           <li>
-            <div class="ed-cap"><span class="n">05</span><h3>Edit it by typing</h3><p>Cut pauses, add captions and titles, zoom or change the speed. They stay in time with what is said.</p></div>
+            <div class="ed-cap"><span class="n">07</span><h3>Edit it by typing</h3><p>Cut pauses, add captions and titles, zoom or change the speed. They stay in time with what is said.</p></div>
             <div class="ed-win" role="img" aria-label="The editor with the person's own video: a caption over the picture, and two finished edits, Cut the pauses and Zoom in when I say the price.">
               <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">founder-intro-video</span><span class="dim ed-end">Codex</span></div>
               <div class="ed-panel ed-wait ed-cc"><span>and it sends every invoice for you.</span></div>
@@ -929,6 +959,10 @@ npx launchxd</code></pre>
           <details>
             <summary>Can I edit a video I already have?<span class="plus" aria-hidden="true">+</span></summary>
             <p>Yes. Choose Edit a video, drop in one MP4, MOV, WebM or MKV up to 4 GB, and say what should change. Speech is transcribed on your computer, as English for now, so check the captions for misheard words. The transcriber may need a one-time download. Joining several clips is not possible yet.</p>
+          </details>
+          <details>
+            <summary>Can it use a real page, such as my X profile?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>Yes. Put the link in your brief or in a change. Most sites open by themselves. A few, such as X, only open in a real browser, so the editor asks once and then looks at the page in your own Chrome. It can look and scroll there; clicks, typing and other addresses are refused. This needs Claude Code and the <a href="https://claude.com/chrome">Claude extension for Chrome</a>, also when Codex makes the edits. Ask before you publish a film with someone else’s photo in it.</p>
           </details>
           <details>
             <summary>Is my video uploaded anywhere?<span class="plus" aria-hidden="true">+</span></summary>
