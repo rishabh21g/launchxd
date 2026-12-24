@@ -7,9 +7,9 @@ const PICTURE = /\.(png|jpe?g|webp|gif|avif)$/i;
 const SCENES = 'src/films/main/scenes.json';
 /** The folders the page may show files from. */
 const SHOWN = ['study/', 'out/', 'public/brand/', 'public/music/'];
-const SHEET = /^footage\/sheet-\d+\.jpg$/; // of that folder only these: the video as it was given is never served
+const FOOTAGE = /^footage\/((sheet|strip)-\d+\.jpg|wave\.bin)$/; // of that folder only these: the video as it was given is never served
 const SHOWN_TYPES = /\.(png|jpe?g|webp|gif|avif|mp3|wav|m4a|ogg)$/i;
-export const mayShow = (rel) => SHEET.test(rel) || (SHOWN.some((d) => rel.startsWith(d)) && SHOWN_TYPES.test(rel));
+export const mayShow = (rel) => FOOTAGE.test(rel) || (SHOWN.some((d) => rel.startsWith(d)) && SHOWN_TYPES.test(rel));
 
 const at = (file) => {
   try {
