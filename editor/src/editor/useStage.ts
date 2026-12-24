@@ -22,6 +22,8 @@ export function useStage(origin: string, build: number, wanted: string | null, q
   const [key, setKey] = useState<{ key: string; shift: boolean; n: number } | null>(null);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const until = useRef<number | null>(null);
+  const held = useRef(false);
+  const letGo = useRef(0);
   const now = useRef({ frame, muted, playing, selection, shown, loading, film });
   now.current = { frame, muted, playing, selection, shown, loading, film };
 
@@ -56,6 +58,7 @@ export function useStage(origin: string, build: number, wanted: string | null, q
         setLoading(null);
         setCrash(null);
         setHover(null);
+        held.current = false;
         if (!sameFilm) {
           setFrame(0);
           setPlaying(false);
@@ -71,7 +74,7 @@ export function useStage(origin: string, build: number, wanted: string | null, q
         return;
       }
       if (m.build !== n.shown?.key) return;
-      if (m.type === 'frame') {
+      if (m.type === 'frame' && !held.current) {
         setFrame(m.frame as number);
         if (until.current !== null && (m.frame as number) >= until.current) {
           until.current = null;
@@ -93,8 +96,20 @@ export function useStage(origin: string, build: number, wanted: string | null, q
     return () => removeEventListener('message', listen);
   }, [origin, post]);
 
+  /** The film is about to be another one: the playhead waits at its place in that one, while the last picture stays up. */
+  const hold = useCallback(
+    (frame: number) => {
+      held.current = true;
+      setFrame(frame);
+      // the other film may never come, as when it does not build
+      clearTimeout(letGo.current);
+      letGo.current = window.setTimeout(() => (held.current = false), 5000);
+    },
+    [],
+  );
   const seek = useCallback(
     (to: number) => {
+      held.current = false;
       const f = Math.max(0, Math.min((now.current.film?.duration ?? 1) - 1, Math.round(to)));
       setFrame(f);
       post('seek', { frame: f });
@@ -103,6 +118,7 @@ export function useStage(origin: string, build: number, wanted: string | null, q
   );
   const toggle = useCallback(() => {
     until.current = null;
+    held.current = false;
     if (!now.current.playing) {
       setHover(null);
       post('clear');
@@ -113,6 +129,7 @@ export function useStage(origin: string, build: number, wanted: string | null, q
   const playFrom = useCallback(
     (from: number, to: number) => {
       until.current = to;
+      held.current = false;
       post('seek', { frame: from });
       post('play');
     },
@@ -132,6 +149,6 @@ export function useStage(origin: string, build: number, wanted: string | null, q
     else frames.current.delete(id);
   }, []);
 
-  return { film, slots: [shown, loading].filter((s): s is Slot => Boolean(s)), shown, frame, playing, muted, hover, selection, area, crash, key, ref, seek, playFrom, toggle, mute, clear, pause: () => post('pause'), parent: () => post('parent') };
+  return { film, slots: [shown, loading].filter((s): s is Slot => Boolean(s)), shown, frame, playing, muted, hover, selection, area, crash, key, ref, seek, hold, playFrom, toggle, mute, clear, pause: () => post('pause'), parent: () => post('parent') };
 }
 export type Stage = ReturnType<typeof useStage>;

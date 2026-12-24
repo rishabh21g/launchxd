@@ -43,6 +43,10 @@ export type Edit = {
 };
 /** One entry of the motion library, with the frames of its reel that show it. */
 export type Piece = { name: string; category: string; looks: string; use: string; tags: string[]; film: string | null; from: number | null; to: number | null };
+/** Small pictures and the loudness of the person's video, for the timeline (cli/editor/strip.mjs). */
+export type Strip = { rate: number; sound: boolean; every: number; cols: number; rows: number; cell: [number, number]; count: number; files: string[]; clip: string };
+/** What plays of the person's own video. `rev` is the version of the file it was read from; `why` says what keeps it from being cut by hand. */
+export type Cut = { rev: string; segments: { from: number; to: number; speed?: number }[]; source: { seconds: number; fps: number; width: number; height: number; sound: boolean } | null; why: string | null; undo: number; redo: number; strip: Strip | null; /** changes when what is said does */ words: number };
 /** One of the bundle's agents. */
 export type Skill = { name: string; title: string; about: string; builtIn?: boolean; ask?: string; installed: boolean };
 export type Scope = 'all' | 'film';
@@ -78,5 +82,5 @@ export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped';
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
 type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };
-export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
+export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
 export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };

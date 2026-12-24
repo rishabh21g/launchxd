@@ -79,7 +79,7 @@ export function commandPrompt({ request, selection, images = [], clip = null, pi
   return more.length ? `${request}\n\n${more.join('\n')}` : request;
 }
 
-export function editPrompt({ images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [] }) {
+export function editPrompt({ images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false }) {
   return [
     'You are editing a film written in React with Remotion. A person is watching it in the LaunchXd editor and wrote to you in its chat.',
     '',
@@ -87,6 +87,7 @@ export function editPrompt({ images = [], study = null, request, film, frame, fp
     request,
     '</request>',
     ...(undone.length ? ['', `Since your last change they took back: ${undone.map((u) => JSON.stringify(u.slice(0, 200))).join(', ')}. The files are as if it was never made: read them again.`] : []),
+    ...(recut ? ['', 'Since your last change they cut the video by hand. Read src/films/main/cut.ts again, and keep their cuts unless this request is about them.'] : []),
     '',
     `Film: ${film}. The playhead is at frame ${frame} (${(frame / fps).toFixed(2)} s at ${fps} fps).`,
     ...where(selection),

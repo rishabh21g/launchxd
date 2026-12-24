@@ -8,7 +8,8 @@ export const clock = (frame: number, fps: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${String(Math.floor(((frame % fps) / fps) * 100)).padStart(2, '0')}`;
 };
 
-export function Transport({ stage }: { stage: Stage }) {
+/** `total` is the film's length in frames when a timeline above it is the way to move through it. */
+export function Transport({ stage, total }: { stage: Stage; total?: number }) {
   const { film, frame, playing, muted } = stage;
   return (
     <footer className="flex h-14 shrink-0 items-center gap-1 border-t px-3">
@@ -22,7 +23,8 @@ export function Transport({ stage }: { stage: Stage }) {
         <IconPlayerTrackNext />
       </Button>
       <span className="w-20 pl-2 font-mono text-xs tabular-nums">{film ? clock(frame, film.fps) : '0:00.00'}</span>
-      <Slider
+      {total !== undefined && <span className="flex-1" />}
+      {total === undefined && <Slider
         label="Playhead"
         size="sm"
         className="flex-1"
@@ -35,9 +37,9 @@ export function Transport({ stage }: { stage: Stage }) {
           stage.pause();
           stage.seek(f);
         }}
-      />
+      />}
       <span className="w-24 pl-3 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-        {frame} / {film ? film.duration - 1 : 0} f
+        {frame} / {(total ?? film?.duration ?? 1) - 1} f
       </span>
       <Button variant="ghost" size="icon" aria-label={muted ? 'Turn sound on' : 'Mute'} title={`${muted ? 'Turn sound on' : 'Mute'} (M)`} onClick={stage.mute}>
         {muted ? <IconVolumeOff /> : <IconVolume />}

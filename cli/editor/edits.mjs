@@ -33,8 +33,9 @@ const place = (l) => l.replace(/\(\d+,\d+\)/, '');
  * `held` says whether something else is writing the film: edits wait for it. `pages` opens links (pages.mjs), and `brief`
  * is what the person wrote when the film was made: the links in it are theirs too. `study` measures a clip or a post to
  * take the feel of (reference.mjs), and `fetchVideo` downloads the video of a link to be in the film (download.mjs).
+ * `recut` says whether the video was cut by hand since the agent last heard from the person (cuts.mjs).
  */
-export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, recut = () => false, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
   const write = (e) => {
@@ -202,7 +203,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       if (r.sessionId) keepSession(r.sessionId);
       return r;
     };
-    const prompt = command ?? editPrompt({ ...e, undone, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full) });
+    const prompt = command ?? editPrompt({ ...e, undone, recut: recut(), piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full) });
     if (!command) undone = [];
     let r = await run(prompt, sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet
@@ -246,7 +247,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     if (signal.aborted) return set(e, { status: 'stopped', step: null, files });
     if (errors.length) return set(e, { status: 'failed', step: null, files, error: errors.join('\n') });
     known = null; // the film as it stands is the new baseline
-    set(e, { status: 'ready', step: null, files });
+    set(e, { status: 'ready', step: null, files, done: Date.now() });
   }
 
   async function next() {
@@ -353,6 +354,8 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       set(e, { status: decision ? 'undone' : e.status, files: decision ? e.files : [], reverted: true });
       await build();
     },
+    /** The finished change that waits for a decision, the newest one. */
+    newest: () => list.findLast((e) => e.status === 'ready') ?? null,
     /** The film was made or changed by something else: start from how it is now. */
     release() {
       known = null;

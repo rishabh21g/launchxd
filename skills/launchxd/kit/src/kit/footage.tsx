@@ -3,7 +3,7 @@
 // Place them all in the film's own frames (not inside a Sequence that starts later), or they part from the picture.
 import React from 'react';
 import { AbsoluteFill, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { captionLines, filmSpans, placeCut, type Segment, type Span, type Word } from './footage-time';
+import { captionLines, filmSpans, placeCut, runOn, type Segment, type Span, type Word } from './footage-time';
 import { fonts } from './fonts';
 import { at, ease, logScale } from './motion';
 
@@ -14,7 +14,8 @@ const INSIDE = 0.0005;
 
 /**
  * Plays the cut: picture and sound, segment after segment. `src` is a file under public/. The next segment is loaded a
- * second and a half early, so the preview runs through a join without a flash; a render takes exact frames.
+ * second and a half early, so the preview runs through a join without a flash; a render takes exact frames. Only the
+ * segments near the playhead are there at all: an hour of video can be cut in a thousand places.
  */
 export const Footage: React.FC<{
   src: string;
@@ -24,12 +25,15 @@ export const Footage: React.FC<{
   /** Of the picture: `objectFit: 'contain'`, a `filter` for a grade. It covers the frame by default. */
   style?: React.CSSProperties;
 }> = ({ src, cut, volume = 1, style }) => {
+  const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const file = /^(https?:|blob:|data:)/.test(src) ? src : staticFile(src);
+  const early = Math.round(fps * 1.5);
+  const placed = React.useMemo(() => placeCut(runOn(cut), fps).map((s, i) => ({ ...s, i })), [cut, fps]);
   return (
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
-      {placeCut(cut, fps).map((s, i) => (
-        <Sequence key={i} from={s.start} durationInFrames={s.end - s.start} premountFor={Math.round(fps * 1.5)} name={`${s.from.toFixed(1)}-${s.to.toFixed(1)} s`}>
+      {placed.filter((s) => frame >= s.start - early - 1 && frame < s.end + 1).map((s) => (
+        <Sequence key={s.i} from={s.start} durationInFrames={s.end - s.start} premountFor={early} name={`${s.from.toFixed(1)}-${s.to.toFixed(1)} s`}>
           <OffthreadVideo
             src={file}
             trimBefore={(s.from + INSIDE) * fps}

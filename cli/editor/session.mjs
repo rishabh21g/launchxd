@@ -2,15 +2,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createBuilder } from './build.mjs';
+import { createCuts, readWords, wordsAt } from './cuts.mjs';
 import { createExporter, exportRequest } from './export.mjs';
 import { createEdits, MAX_IMAGES, typeCheck } from './edits.mjs';
-import { isVideo } from './footage.mjs';
+import { CLIP, isVideo } from './footage.mjs';
 import { loadPieces, loadSkills, referencesDir } from './library.mjs';
 import { fetchVideo } from './download.mjs';
 import { loadMake } from './make.mjs';
 import { createPages } from './pages.mjs';
 import { runner } from './proc.mjs';
 import { readReference } from './reference.mjs';
+import { readStrip, savedStrip } from './strip.mjs';
 import { createTaste } from './taste.mjs';
 
 const SUGGEST_AFTER = 3;
@@ -28,7 +30,10 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   const once = async () => {
     last = await builder.build();
     if (last.ok) buildNo++;
-    if (!closed) emit('build', buildState());
+    if (!closed) {
+      emit('build', buildState());
+      showCut();
+    }
     return last;
   };
   const build = () => {
@@ -37,6 +42,41 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     return (queued ??= building.then(() => ((queued = null), build())));
   };
   const buildState = () => ({ id: buildNo, ok: last.ok, errors: last.errors ?? [] });
+
+  const cuts = createCuts(root);
+  const cutState = () => {
+    const c = cuts.state();
+    return c && { ...c, strip: savedStrip(root), words: wordsAt(root) };
+  };
+  const leaving = new AbortController();
+  let drawing = null;
+  const drawn = new Set(); // the clips it was tried for: one that cannot be drawn is not tried at every build
+  const showCut = () => {
+    const c = cutState();
+    emit('cut', c);
+    if (!c || c.strip || drawing) return;
+    const clip = fs.statSync(path.join(root, CLIP), { throwIfNoEntry: false });
+    if (!clip || drawn.has(clip.mtimeMs)) return;
+    drawn.add(clip.mtimeMs);
+    // it can be cut without its pictures, so they come when they come
+    drawing = readStrip({ root, run: runner(leaving.signal, root), signal: leaving.signal })
+      .then(() => !closed && emit('cut', cutState()), () => {})
+      .finally(() => (drawing = null));
+  };
+  /** The film is one person's at a time: what is cut while an agent writes would count as the agent's. */
+  const free = () => {
+    if (making()) throw new Error('The film is still being made. Cut it when it is done.');
+    if (exporter.busy()) throw new Error('A video is being exported. Cut when it is done, or stop it first.');
+    if (edits.busy()) throw new Error('An edit is running. Cut when it is done, or stop it first.');
+  };
+  const recut = (change) => async (b) => {
+    free();
+    // a split plays as before: loading the film again would only stop it
+    const other = change(b);
+    emit('cut', cutState());
+    if (other) void build(); // the page does not wait for it: the next cut can be on its way
+    return { rev: cuts.state().rev };
+  };
 
   const taste = createTaste(root, home);
   const pieces = loadPieces(root);
@@ -59,7 +99,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   const made = loadMake(root);
   const study = async ({ clip, link, signal, say }) => (await readReference({ root, home, run: runner(signal, root), clip, link, say, python })).study;
   const video = ({ url, signal, say }) => fetchVideo({ root, home, url, run: runner(signal, root), say, signal, tools: { python, ...downloading } });
-  const edits = createEdits({ study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const edits = createEdits({ recut: cuts.told, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -84,7 +124,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   await build();
   // edits made anywhere show up: this editor's agent, another terminal, the person's own code editor
   let timer;
-  const watcher = fs.watch(path.join(root, 'src'), { recursive: true }, () => {
+  const watcher = fs.watch(path.join(root, 'src'), { recursive: true }, (_, name) => {
+    if (name && path.basename(name) === 'cut.ts' && cuts.mine()) return; // built already
     clearTimeout(timer);
     timer = setTimeout(build, 150);
   });
@@ -98,7 +139,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     exporter,
     last: () => last,
     file: builder.file,
-    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
+    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
     routes: {
       'export/start': (b) => exporter.start(b, (name) => /^\w[\w-]{0,79}$/.test(name)),
       'export/stop': () => exporter.stop(),
@@ -126,6 +167,18 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       'edits/chrome': (b) => edits.openInChrome(b.id),
       'edits/keep': (b) => (edits.keep(b.id), afterDecision()),
       'edits/undo': async (b) => (await edits.undo(b.id), afterDecision()),
+      'cut/save': recut((b) => cuts.save(b)),
+      'cut/redo': recut(() => cuts.redo()),
+      'cut/words': () => readWords(root),
+      // one way back for both: the newest change goes, whether a person or an agent made it
+      undo: async () => {
+        const e = edits.newest();
+        if (cuts.last() > (e?.done ?? 0)) return { ...(await recut(() => cuts.undo())()), what: 'cut' };
+        if (!e) throw new Error('There is nothing to undo.');
+        await edits.undo(e.id);
+        afterDecision();
+        return { what: 'edit' };
+      },
       'taste/suggest': async () => ({ found: await suggest() }),
       'taste/approve': told((b) => taste.approve(b.id, b)),
       'taste/dismiss': told((b) => taste.dismiss(b.id)),
@@ -135,6 +188,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     },
     async close() {
       closed = true;
+      leaving.abort();
+      await drawing;
       clearTimeout(timer);
       watcher.close();
       await exporter.close();

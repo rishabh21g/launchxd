@@ -26,6 +26,18 @@ const LIST: { title: string; keys: [string, string[]][] }[] = [
     ],
   },
   {
+    title: 'Cutting your own video',
+    keys: [
+      ['Split at the playhead', ['S']],
+      ['Cut off what is before, or after', ['Q', 'W']],
+      ['Mark a stretch', ['I', 'O']],
+      ['Delete the clip or the stretch', ['Delete']],
+      ['Cut before, cut after', ['↑', '↓']],
+      ['Zoom in, out, show all', ['+', '-', 'Shift Z']],
+      ['Redo', [`Shift ${MOD} Z`]],
+    ],
+  },
+  {
     title: 'Editor',
     keys: [
       ['Edits, Library, Taste', ['1', '2', '3']],

@@ -18,10 +18,12 @@ import { Library } from './editor/Library';
 import { Start } from './editor/Start';
 import { Scenes } from './editor/Scenes';
 import { control, Shortcuts, TABS } from './editor/Shortcuts';
+import { Timeline, type Zoom } from './editor/Timeline';
 import { TastePanel } from './editor/TastePanel';
 import { Transport } from './editor/Transport';
 import type { Files } from './editor/useAttachments';
 import type { Edit, FilmServer, Scene, Selection } from './editor/types';
+import { useCut } from './editor/useCut';
 import { useStage } from './editor/useStage';
 import { Viewer } from './editor/Viewer';
 
@@ -47,10 +49,15 @@ function Editor({ server }: { server: FilmServer }) {
   // the split is remembered in this browser
   const layout = useDefaultLayout({ id: 'launchxd-windows', storage: localStorage });
   const { film } = stage;
+  const zoom = useRef<Zoom>(null);
 
   const { make } = server;
   const making = make && make.status !== 'done' ? make : null;
   const scenes = make?.board.scenes ?? NONE;
+  const busy = server.edits.some((e) => e.status === 'working' || e.status === 'checking');
+  const locked = make?.status === 'running' ? 'Cutting waits until your video is ready.' : busy ? 'Cutting waits for the edit that is running.' : server.export.job?.status === 'running' ? 'Cutting waits for the export.' : null;
+  const video = film?.film === 'main' && server.cut !== null;
+  const cutting = useCut(video ? server.cut : null, stage, locked);
   const [follow, setFollow] = useState(true);
   const [now, setNow] = useState(Date.now);
   const running = make?.status === 'running';
@@ -77,13 +84,40 @@ function Editor({ server }: { server: FilmServer }) {
   }, [stage.shown?.key]);
   useEffect(() => showLatest(), [stage.shown?.key, latest]);
 
+  /** The keys that cut. Says whether the key was one of them. */
+  const cutKey = (key: string, shift: boolean) => {
+    const does: Record<string, () => void> = {
+      s: cutting.split,
+      q: () => cutting.trimTo('from'),
+      w: () => cutting.trimTo('to'),
+      i: () => cutting.mark('from'),
+      o: () => cutting.mark('to'),
+      delete: cutting.remove,
+      backspace: cutting.remove,
+      arrowup: () => cutting.jump(-1),
+      arrowdown: () => cutting.jump(1),
+      '+': () => zoom.current?.by(1.6),
+      '=': () => zoom.current?.by(1.6),
+      '-': () => zoom.current?.by(1 / 1.6),
+      ...(shift ? { z: () => zoom.current?.fit() } : {}),
+      undo: cutting.undo,
+      redo: cutting.redo,
+    };
+    const act = does[key.toLowerCase()];
+    act?.();
+    return Boolean(act);
+  };
   const onKey = useEffectEvent((key: string, shift: boolean) => {
     if (key === ' ') stage.toggle();
     if (key === 'ArrowLeft') stage.seek(stage.frame - (shift ? 10 : 1));
     if (key === 'ArrowRight') stage.seek(stage.frame + (shift ? 10 : 1));
     if (key === 'Home') stage.seek(0);
     if (key === 'End') stage.seek(Infinity);
-    if (key === 'Escape') stage.clear();
+    if (key === 'Escape') {
+      stage.clear();
+      cutting.clear();
+    }
+    if (cutting.ready && cutKey(key, shift)) return;
     const k = key.toLowerCase();
     if (k === 'm') stage.mute();
     if (k === 'e') setExporting(true);
@@ -100,11 +134,11 @@ function Editor({ server }: { server: FilmServer }) {
   });
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      const undo = (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z';
+      const undo = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z';
       if (e.altKey || ((e.metaKey || e.ctrlKey) && !undo) || control(e.target as HTMLElement, e.key)) return;
-      if (undo || [' ', 'ArrowLeft', 'ArrowRight', 'Home', 'End', '/'].includes(e.key)) e.preventDefault();
+      if (undo || [' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', '/'].includes(e.key)) e.preventDefault();
       if (undo && e.repeat) return;
-      onKey(undo ? 'undo' : e.key, e.shiftKey);
+      onKey(undo ? (e.shiftKey ? 'redo' : 'undo') : e.key, e.shiftKey);
     };
     addEventListener('keydown', down);
     return () => removeEventListener('keydown', down);
@@ -179,7 +213,8 @@ function Editor({ server }: { server: FilmServer }) {
           {scenes.length > 0 && film && film.film === 'main' && !making?.blank && (
             <Scenes scenes={scenes} duration={film.duration} frame={stage.frame} now={now} making={making?.status === 'running'} onOpen={(s) => (setFollow(false), stage.playFrom(s.from, s.to))} />
           )}
-          <Transport stage={stage} />
+          {video && <Timeline cutting={cutting} stage={stage} zoom={zoom} />}
+          <Transport stage={stage} total={cutting.ready ? cutting.total : undefined} />
         </main>
         </ResizablePanel>
         <ResizableHandle aria-label="Resize the windows" onPointerDown={() => setResizing(true)} />

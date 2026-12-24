@@ -1,0 +1,276 @@
+import { IconArrowBackUp, IconArrowForwardUp, IconArrowsHorizontal, IconChevronDown, IconChevronUp, IconCut, IconTrash, IconZoomIn, IconZoomOut } from '@tabler/icons-react';
+import { memo, type PointerEvent, type RefObject, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { placeCut, type Segment } from '../../../skills/launchxd/kit/src/kit/footage-time';
+import { Button } from '@/components/wensity/button';
+import { move, trim } from './cut-ops';
+import { draw, type Drawn, HEIGHT, type Ink, RULER, type Shift, type View } from './timeline-draw';
+import type { Strip } from './types';
+import type { Cutting } from './useCut';
+import type { Stage } from './useStage';
+
+const MOST = 400; // px a second
+const EDGE = 8; // px of a clip's end that take hold of its edge
+const SNAP = 6;
+const PAGE = 0.1; // of the window that is kept when the view follows the playhead
+
+const long = (seconds: number) => {
+  const s = Math.round(seconds);
+  const [h, m] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60)];
+  return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** The colours of globals.css, as a canvas can use them. */
+function readInk(at: HTMLElement): Ink {
+  const probe = at.appendChild(document.createElement('i'));
+  const of = (css: string) => {
+    probe.style.color = css;
+    return getComputedStyle(probe).color;
+  };
+  const ink: Ink = { line: of('var(--border-strong)'), faint: of('var(--border)'), text: of('var(--muted-foreground)'), clip: of('var(--secondary)'), wave: of('var(--primitive-text-secondary)'), accent: of('var(--primary)'), mark: of('color-mix(in srgb, var(--primary) 28%, transparent)') };
+  probe.remove();
+  return ink;
+}
+
+/** The pictures and the loudness, once they are made. */
+function useStrip(strip: Strip | null) {
+  const [got, setGot] = useState<{ sheets: (HTMLImageElement | null)[]; wave: Uint8Array | null }>({ sheets: [], wave: null });
+  const id = strip?.clip;
+  useEffect(() => {
+    setGot({ sheets: [], wave: null });
+    if (!strip) return;
+    let gone = false;
+    const v = `?v=${encodeURIComponent(strip.clip)}`;
+    strip.files.forEach((f, i) => {
+      const img = new Image();
+      img.onload = () => !gone && setGot((g) => ({ ...g, sheets: Object.assign([...g.sheets], { [i]: img }) }));
+      img.src = `/work/footage/${f}${v}`;
+    });
+    if (strip.sound) void fetch(`/work/footage/wave.bin${v}`).then(async (r) => r.ok && new Uint8Array(await r.arrayBuffer())).then((wave) => !gone && wave && setGot((g) => ({ ...g, wave })), () => {});
+    return () => void (gone = true);
+  }, [id]);
+  return got;
+}
+
+const Canvas = memo(function Canvas({ view, ink, ...d }: Drawn & { view: View; ink: Ink | null }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const g = el?.getContext('2d');
+    if (!el || !g || !ink || !view.width) return;
+    const k = devicePixelRatio || 1;
+    const [w, h] = [Math.round(view.width * k), Math.round(HEIGHT * k)];
+    if (el.width !== w || el.height !== h) [el.width, el.height] = [w, h];
+    g.setTransform(k, 0, 0, k, 0, 0);
+    draw(g, view, d, ink);
+  });
+  return <canvas ref={ref} className="pointer-events-none sticky left-0 block" style={{ width: view.width, height: HEIGHT }} aria-hidden />;
+});
+
+type Drag = { kind: 'scrub' | 'click' | 'from' | 'to' | 'move'; i: number; x: number; cut: Segment[]; gap: number | null; label: string };
+export type Zoom = { by: (k: number) => void; fit: () => void };
+
+/** The person's video as it plays: click to go there, pull an edge to trim, drag a clip to move it. */
+export function Timeline({ cutting, stage, zoom }: { cutting: Cutting; stage: Stage; zoom: RefObject<Zoom | null> }) {
+  const { segments, fps, seconds, total, part, range, marks, said, strip, locked } = cutting;
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(() => localStorage.getItem('launchxd-timeline') !== 'closed');
+  const [width, setWidth] = useState(0);
+  const [left, setLeft] = useState(0);
+  const [scale, setScale] = useState<number | null>(null); // px a second; null shows it all
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [ink, setInk] = useState<Ink | null>(null);
+  const [cursor, setCursor] = useState('default');
+  const { sheets, wave } = useStrip(strip);
+
+  const lasts = total / fps;
+  const fit = width && lasts ? (width - 24) / lasts : 1;
+  const pps = Math.max(Math.min(fit, MOST), Math.min(MOST, scale ?? 0));
+  const view = useMemo(() => ({ width, left, pps }), [width, left, pps]);
+  const placed = useMemo(() => placeCut(segments, fps), [segments, fps]);
+  const wide = lasts * pps + 24;
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setInk(readInk(el));
+    const eye = new ResizeObserver(() => setWidth(el.clientWidth));
+    eye.observe(el);
+    return () => eye.disconnect();
+  }, [open]);
+
+  /** Zooms with one point staying where it is: the pointer, or the playhead when it can be seen. */
+  const zoomBy = useEffectEvent((k: number, at?: number) => {
+    const el = box.current;
+    if (!el) return;
+    const head = (stage.frame / fps) * pps - el.scrollLeft;
+    const x = at ?? (head >= 0 && head <= width ? head : width / 2);
+    const next = Math.max(fit, Math.min(MOST, pps * k));
+    const second = (el.scrollLeft + x) / pps;
+    setScale(next <= fit * 1.001 ? null : next);
+    aim.current = second * next - x;
+  });
+  const aim = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (aim.current === null || !box.current) return;
+    box.current.scrollLeft = aim.current;
+    setLeft(box.current.scrollLeft);
+    aim.current = null;
+  }, [pps]);
+  useImperativeHandle(zoom, () => ({ by: (k) => zoomBy(k), fit: () => setScale(null) }), []);
+
+  // a wheel turns sideways here; with ⌘ or Ctrl, or a pinch, it zooms. React's own wheel listener could not stop the page's zoom
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const by = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-Math.sign(by) * Math.min(Math.abs(by), 30) / 100), e.clientX - el.getBoundingClientRect().left);
+      else el.scrollLeft += Math.abs(e.deltaX) > Math.abs(by) ? e.deltaX : by;
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [open]);
+
+  // the view follows the playhead a page at a time, and leaves it alone while something is dragged
+  useEffect(() => {
+    const el = box.current;
+    if (!el || drag || scale === null) return;
+    const x = (stage.frame / fps) * pps;
+    if (x < el.scrollLeft || x > el.scrollLeft + width - 8) el.scrollLeft = Math.max(0, x - width * PAGE);
+  }, [stage.frame]);
+
+  const toggle = () => {
+    localStorage.setItem('launchxd-timeline', open ? 'closed' : 'open');
+    setOpen(!open);
+  };
+
+  // ---------------------------------------------------------------- pointing
+  const spot = (e: PointerEvent) => {
+    const r = box.current!.getBoundingClientRect();
+    const x = e.clientX - r.left + box.current!.scrollLeft;
+    const frame = Math.max(0, Math.min(total - 1, Math.round((x / pps) * fps)));
+    const i = placed.findIndex((p) => (x / pps) * fps < p.end);
+    const p = placed[i];
+    let kind: Drag['kind'] = e.clientY - r.top < RULER || !p ? 'scrub' : 'click';
+    if (p && kind === 'click' && !locked) {
+      const [a, b] = [(p.start / fps) * pps, (p.end / fps) * pps];
+      const hold = Math.min(EDGE, (b - a) / 4);
+      if (x - a < hold) kind = 'from';
+      else if (b - x < hold) kind = 'to';
+    }
+    return { x, frame, i, kind };
+  };
+  /** Pulls a second onto the edge of a word, a pause or the playhead when it is near one. */
+  const snap = (second: number, i: number, speed: number, free: boolean) => {
+    if (free) return second;
+    const near = (SNAP / pps) * speed;
+    const head = placed[i] && stage.frame > placed[i].start && stage.frame < placed[i].end ? [placed[i].from + ((stage.frame - placed[i].start) / fps) * speed] : [];
+    let best = second;
+    let off = near;
+    const look = (t: number) => {
+      if (Math.abs(t - second) < off) [best, off] = [t, Math.abs(t - second)];
+    };
+    head.forEach(look);
+    for (const list of [said.words, said.silences]) for (const w of list) (look(w.from), look(w.to));
+    return best;
+  };
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !total) return;
+    e.preventDefault(); // keys go on being shortcuts
+    (document.activeElement as HTMLElement | null)?.blur();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const s = spot(e);
+    stage.pause();
+    setDrag({ kind: s.kind, i: s.i, x: s.x, cut: segments, gap: null, label: '' });
+    if (s.kind === 'scrub') stage.seek(s.frame);
+    else cutting.pick(s.i);
+  };
+  const moved = (e: PointerEvent<HTMLDivElement>) => {
+    const s = spot(e);
+    if (!drag) return setCursor(s.kind === 'from' || s.kind === 'to' ? 'ew-resize' : 'default');
+    if (drag.kind === 'scrub') return stage.seek(s.frame);
+    const p = placed[drag.i];
+    if (!p) return;
+    if (drag.kind === 'from' || drag.kind === 'to') {
+      const second = snap(p[drag.kind] + ((s.x - drag.x) / pps) * p.speed, drag.i, p.speed, e.altKey);
+      const cut = trim(segments, drag.i, drag.kind, second, { fps, seconds });
+      const is = cut[drag.i];
+      const by = (is.to - is.from - (p.to - p.from)) / p.speed;
+      setDrag({ ...drag, cut, label: `${by >= 0 ? '+' : '−'}${Math.abs(by).toFixed(2)} s` });
+      // the picture at the edge, while it is still in the film as it is now
+      const at = p.start + ((is[drag.kind] - p.from) / p.speed) * fps - (drag.kind === 'to' ? 1 : 0);
+      if (at >= p.start && at < p.end) stage.seek(at);
+      return;
+    }
+    if (drag.kind === 'click' && (Math.abs(s.x - drag.x) < 6 || locked || placed.length < 2)) return;
+    const gap = placed.findIndex((q) => (s.x / pps) * fps < (q.start + q.end) / 2);
+    setDrag({ ...drag, kind: 'move', gap: gap < 0 ? placed.length : gap });
+  };
+  const up = (e: PointerEvent<HTMLDivElement>) => {
+    if (!drag) return;
+    setDrag(null);
+    if (drag.kind === 'click') stage.seek(spot(e).frame);
+    if (drag.kind === 'from' || drag.kind === 'to') cutting.put(drag.cut, drag.i);
+    if (drag.kind === 'move' && drag.gap !== null) cutting.put(move(segments, drag.i, drag.gap), drag.gap > drag.i ? drag.gap - 1 : drag.gap);
+  };
+
+  const lengthOf = (s: Segment) => (s.to - s.from) / (s.speed ?? 1);
+  const shift: Shift = drag?.kind === 'from' ? { at: drag.i, gap: (lengthOf(segments[drag.i]) - lengthOf(drag.cut[drag.i])) * pps } : null;
+  const mark = (f: number | null) => f !== null && <span className="pointer-events-none absolute w-px bg-primary/70" style={{ left: (f / fps) * pps, top: RULER, bottom: 0 }} />;
+
+  // a press must not leave the focus on the button: Space would press it again instead of playing
+  const tool = { size: 'sm' as const, variant: 'ghost' as const, className: 'h-7 w-7 px-0', onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
+  const still = Boolean(locked) || !cutting.ready;
+  return (
+    <section aria-label="Timeline" className="shrink-0 border-t">
+      <div className="flex h-9 items-center gap-0.5 px-2">
+        {open && cutting.ready && (
+          <>
+            <Button {...tool} className="h-7 px-2" title="Split at the playhead (S)" disabled={still} onClick={cutting.split}><IconCut /> Split</Button>
+            <Button {...tool} aria-label="Delete" title="Delete the clip or the marked stretch (Delete)" disabled={still || (part === null && !range)} onClick={cutting.remove}><IconTrash /></Button>
+            <Button {...tool} aria-label="Undo" title="Undo (⌘Z)" disabled={still || !cutting.canUndo} onClick={cutting.undo}><IconArrowBackUp /></Button>
+            <Button {...tool} aria-label="Redo" title="Redo (⇧⌘Z)" disabled={still || !cutting.canRedo} onClick={cutting.redo}><IconArrowForwardUp /></Button>
+          </>
+        )}
+        <p className="truncate px-2 text-xs text-muted-foreground tabular-nums">
+          {cutting.why ?? locked ?? `${long(lasts)} of ${long(seconds)}, ${segments.length} ${segments.length === 1 ? 'clip' : 'clips'}`}
+        </p>
+        <span className="ml-auto" />
+        {open && cutting.ready && (
+          <>
+            <Button {...tool} aria-label="Zoom out" title="Zoom out (-)" disabled={scale === null} onClick={() => zoomBy(1 / 1.6)}><IconZoomOut /></Button>
+            <Button {...tool} aria-label="Zoom in" title="Zoom in (+)" disabled={pps >= MOST} onClick={() => zoomBy(1.6)}><IconZoomIn /></Button>
+            <Button {...tool} aria-label="Show all" title="Show all (⇧Z)" disabled={scale === null} onClick={() => setScale(null)}><IconArrowsHorizontal /></Button>
+          </>
+        )}
+        {cutting.ready && <Button {...tool} aria-label={open ? 'Hide the timeline' : 'Show the timeline'} title={open ? 'Hide the timeline' : 'Show the timeline'} aria-expanded={open} onClick={toggle}>{open ? <IconChevronDown /> : <IconChevronUp />}</Button>}
+      </div>
+      {open && cutting.ready && (
+        <div className="px-3 pb-2">
+          <div
+            ref={box}
+            className="relative touch-none overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
+            style={{ cursor: drag?.kind === 'move' ? 'grabbing' : drag?.kind === 'from' || drag?.kind === 'to' ? 'ew-resize' : cursor }}
+            onScroll={(e) => setLeft(e.currentTarget.scrollLeft)}
+            onPointerDown={down}
+            onPointerMove={moved}
+            onPointerUp={up}
+            onPointerCancel={() => setDrag(null)}
+          >
+            <div className="relative" style={{ width: wide, height: HEIGHT }}>
+              <Canvas view={view} ink={ink} cut={drag?.cut ?? segments} fps={fps} part={part} shift={shift} strip={strip} sheets={sheets} wave={wave} range={range} />
+              {!range && mark(marks.from ?? marks.to)}
+              {drag?.kind === 'move' && drag.gap !== null && <span className="pointer-events-none absolute w-0.5 rounded-full bg-primary" style={{ left: ((placed[drag.gap]?.start ?? total) / fps) * pps - 1, top: RULER, bottom: 0 }} />}
+              <span className="pointer-events-none absolute top-0 bottom-0 w-px bg-primary" style={{ left: (stage.frame / fps) * pps }}>
+                <span className="absolute -left-[4px] top-0 h-2.5 w-[9px] rounded-b-full rounded-t-[2px] bg-primary" />
+              </span>
+              {drag?.label && <span className="pointer-events-none absolute rounded-md bg-popover px-1.5 py-0.5 font-mono text-[10px] tabular-nums shadow" style={{ left: Math.max(left, Math.min(left + width - 70, (placed[drag.i][drag.kind === 'from' ? 'start' : 'end'] / fps) * pps)), top: 0 }}>{drag.label}</span>}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

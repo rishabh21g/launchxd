@@ -42,6 +42,17 @@ export const placeCut = (cut: readonly Segment[], fps: number): Placed[] => {
   return out;
 };
 
+/** The cut with parts that simply run on into each other as one: split in two but not cut, the video plays straight through. */
+export const runOn = (cut: readonly Segment[]): Segment[] => {
+  const out: Segment[] = [];
+  for (const s of cut) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.to - s.from) < 1e-6 && (last.speed ?? 1) === (s.speed ?? 1)) out[out.length - 1] = { ...last, to: s.to };
+    else out.push(s);
+  }
+  return out;
+};
+
 /** The film's length in frames (at least 1: a film cannot be empty). */
 export const cutFrames = (cut: readonly Segment[], fps: number): number => Math.max(1, placeCut(cut, fps).at(-1)?.end ?? 0);
 
