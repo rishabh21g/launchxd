@@ -29,9 +29,9 @@ export function useHabits(saved: Habits | undefined) {
       waits.current = { habits, timer: window.setTimeout(() => void save(), 400) };
     },
     /** Something was cut with them: that is a choice the styles can learn from. */
-    used: async () => {
+    used: async (kinds: string[]) => {
       await save();
-      await post('cut/used');
+      await post('cut/used', { kinds });
     },
   };
 }

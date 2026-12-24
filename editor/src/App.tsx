@@ -62,6 +62,11 @@ function Editor({ server }: { server: FilmServer }) {
   const video = film?.film === 'main' && server.cut !== null;
   const cutting = useCut(video ? server.cut : null, stage, locked);
   const picking = useWords(cutting);
+  const [lane, setLane] = useState(() => localStorage.getItem('launchxd-timeline') !== 'closed');
+  const showLane = (open: boolean) => {
+    localStorage.setItem('launchxd-timeline', open ? 'open' : 'closed');
+    setLane(open);
+  };
   const cutHabits = useHabits(server.styles?.habits);
   // only the person's own video has a transcript
   const tab = wanted === 'transcript' && !video ? 'edits' : wanted;
@@ -115,6 +120,7 @@ function Editor({ server }: { server: FilmServer }) {
     act?.();
     return Boolean(act);
   };
+  const cuts = useEffectEvent(() => cutting.ready);
   const onKey = useEffectEvent((key: string, shift: boolean) => {
     if (key === ' ') stage.toggle();
     if (key === 'ArrowLeft') stage.seek(stage.frame - (shift ? 10 : 1));
@@ -145,6 +151,7 @@ function Editor({ server }: { server: FilmServer }) {
     const down = (e: KeyboardEvent) => {
       const undo = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z';
       if (e.altKey || ((e.metaKey || e.ctrlKey) && !undo) || control(e.target as HTMLElement, e.key)) return;
+      if (e.key.startsWith('Arrow') && /Up|Down/.test(e.key) && !cuts()) return; // they scroll, where there is nothing to cut
       if (undo || [' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', '/'].includes(e.key)) e.preventDefault();
       if (undo && e.repeat) return;
       onKey(undo ? (e.shiftKey ? 'redo' : 'undo') : e.key, e.shiftKey);
@@ -225,8 +232,8 @@ function Editor({ server }: { server: FilmServer }) {
           {scenes.length > 0 && film && film.film === 'main' && !making?.blank && (
             <Scenes scenes={scenes} duration={film.duration} frame={stage.frame} now={now} making={making?.status === 'running'} onOpen={(s) => (setFollow(false), stage.playFrom(s.from, s.to))} />
           )}
-          {video && <Timeline cutting={cutting} stage={stage} zoom={zoom} />}
-          <Transport stage={stage} total={cutting.ready ? cutting.total : undefined} />
+          {video && <Timeline cutting={cutting} stage={stage} zoom={zoom} open={lane} onOpen={showLane} />}
+          <Transport stage={stage} total={cutting.ready && cutting.whole && lane ? cutting.total : undefined} />
         </main>
         </ResizablePanel>
         <ResizableHandle aria-label="Resize the windows" onPointerDown={() => setResizing(true)} />

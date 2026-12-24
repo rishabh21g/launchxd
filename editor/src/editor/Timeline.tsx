@@ -66,14 +66,13 @@ const Canvas = memo(function Canvas({ view, ink, ...d }: Drawn & { view: View; i
   return <canvas ref={ref} className="pointer-events-none sticky left-0 block" style={{ width: view.width, height: HEIGHT }} aria-hidden />;
 });
 
-type Drag = { kind: 'scrub' | 'click' | 'from' | 'to' | 'move'; i: number; x: number; cut: Segment[]; gap: number | null; label: string };
+type Drag = { kind: 'scrub' | 'click' | 'from' | 'to' | 'move'; i: number; x: number; cut: Segment[]; gap: number | null; label: string; /** where the playhead was: it follows the edge, which must not stick to it */ head: number };
 export type Zoom = { by: (k: number) => void; fit: () => void };
 
 /** The person's video as it plays: click to go there, pull an edge to trim, drag a clip to move it. */
-export function Timeline({ cutting, stage, zoom }: { cutting: Cutting; stage: Stage; zoom: RefObject<Zoom | null> }) {
+export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutting; stage: Stage; zoom: RefObject<Zoom | null>; open: boolean; onOpen: (open: boolean) => void }) {
   const { segments, fps, seconds, total, part, range, marks, said, strip, locked } = cutting;
   const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(() => localStorage.getItem('launchxd-timeline') !== 'closed');
   const [width, setWidth] = useState(0);
   const [left, setLeft] = useState(0);
   const [scale, setScale] = useState<number | null>(null); // px a second; null shows it all
@@ -140,11 +139,6 @@ export function Timeline({ cutting, stage, zoom }: { cutting: Cutting; stage: St
     if (x < el.scrollLeft || x > el.scrollLeft + width - 8) el.scrollLeft = Math.max(0, x - width * PAGE);
   }, [stage.frame]);
 
-  const toggle = () => {
-    localStorage.setItem('launchxd-timeline', open ? 'closed' : 'open');
-    setOpen(!open);
-  };
-
   // ---------------------------------------------------------------- pointing
   const spot = (e: PointerEvent) => {
     const r = box.current!.getBoundingClientRect();
@@ -162,10 +156,10 @@ export function Timeline({ cutting, stage, zoom }: { cutting: Cutting; stage: St
     return { x, frame, i, kind };
   };
   /** Pulls a second onto the edge of a word, a pause or the playhead when it is near one. */
-  const snap = (second: number, i: number, speed: number, free: boolean) => {
+  const snap = (second: number, { i, head: at }: Drag, speed: number, free: boolean) => {
     if (free) return second;
     const near = (SNAP / pps) * speed;
-    const head = placed[i] && stage.frame > placed[i].start && stage.frame < placed[i].end ? [placed[i].from + ((stage.frame - placed[i].start) / fps) * speed] : [];
+    const head = placed[i] && at > placed[i].start && at < placed[i].end ? [placed[i].from + ((at - placed[i].start) / fps) * speed] : [];
     let best = second;
     let off = near;
     const look = (t: number) => {
@@ -183,7 +177,7 @@ export function Timeline({ cutting, stage, zoom }: { cutting: Cutting; stage: St
     e.currentTarget.setPointerCapture(e.pointerId);
     const s = spot(e);
     stage.pause();
-    setDrag({ kind: s.kind, i: s.i, x: s.x, cut: segments, gap: null, label: '' });
+    setDrag({ kind: s.kind, i: s.i, x: s.x, cut: segments, gap: null, label: '', head: stage.frame });
     if (s.kind === 'scrub') stage.seek(s.frame);
     else cutting.pick(s.i);
   };
@@ -194,7 +188,7 @@ export function Timeline({ cutting, stage, zoom }: { cutting: Cutting; stage: St
     const p = placed[drag.i];
     if (!p) return;
     if (drag.kind === 'from' || drag.kind === 'to') {
-      const second = snap(p[drag.kind] + ((s.x - drag.x) / pps) * p.speed, drag.i, p.speed, e.altKey);
+      const second = snap(p[drag.kind] + ((s.x - drag.x) / pps) * p.speed, drag, p.speed, e.altKey);
       const cut = trim(segments, drag.i, drag.kind, second, { fps, seconds });
       const is = cut[drag.i];
       const by = (is.to - is.from - (p.to - p.from)) / p.speed;
@@ -245,7 +239,7 @@ export function Timeline({ cutting, stage, zoom }: { cutting: Cutting; stage: St
             <Button {...tool} aria-label="Show all" title="Show all (⇧Z)" disabled={scale === null} onClick={() => setScale(null)}><IconArrowsHorizontal /></Button>
           </>
         )}
-        {cutting.ready && <Button {...tool} aria-label={open ? 'Hide the timeline' : 'Show the timeline'} title={open ? 'Hide the timeline' : 'Show the timeline'} aria-expanded={open} onClick={toggle}>{open ? <IconChevronDown /> : <IconChevronUp />}</Button>}
+        {cutting.ready && <Button {...tool} aria-label={open ? 'Hide the timeline' : 'Show the timeline'} title={open ? 'Hide the timeline' : 'Show the timeline'} aria-expanded={open} onClick={() => onOpen(!open)}>{open ? <IconChevronDown /> : <IconChevronUp />}</Button>}
       </div>
       {open && cutting.ready && (
         <div className="px-3 pb-2">

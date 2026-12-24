@@ -35,9 +35,10 @@ const place = (l) => l.replace(/\(\d+,\d+\)/, '');
  * `held` says whether something else is writing the film: edits wait for it. `pages` opens links (pages.mjs), and `brief`
  * is what the person wrote when the film was made: the links in it are theirs too. `study` measures a clip or a post to
  * take the feel of (reference.mjs), and `fetchVideo` downloads the video of a link to be in the film (download.mjs).
+ * `habits` are the person's own settings for cutting this film, which step aside for a style's.
  * `recut` says whether the video was cut by hand since the agent last heard from the person (cuts.mjs).
  */
-export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, recut = () => false, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, recut = () => false, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
   const write = (e) => {
@@ -198,6 +199,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     // a saved style is values the film reads: nobody has to write anything for a film that reads them
     const styled = e.look && writeLook(root, e.look) && readLook(root);
     if (styled) touched.add(path.join(root, LOOK));
+    if (e.look) e.habits = habits?.aside() ?? null;
     const record = () => {
       const files = changesSince(root, before, [...touched]);
       keepCopies(e, before, files);
@@ -361,6 +363,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
         if (f.text === null) fs.rmSync(to, { force: true });
         else fs.writeFileSync(to, f.text);
       }
+      if (typeof e.habits === 'string') habits?.back(e.habits);
       known = null;
       // the agent's session still remembers the undone code as current: it goes on, and is told
       undone.push(e.request);

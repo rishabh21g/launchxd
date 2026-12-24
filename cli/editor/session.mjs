@@ -72,10 +72,14 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     if (edits.busy()) throw new Error('An edit is running. Cut when it is done, or stop it first.');
   };
   const recut = (change) => async (b) => {
-    free();
-    // a split plays as before: loading the film again would only stop it
-    const other = change(b);
-    emit('cut', cutState());
+    let other;
+    try {
+      free();
+      // a split plays as before: loading the film again would only stop it
+      other = change(b);
+    } finally {
+      emit('cut', cutState()); // also when it is refused: the page then has an old one
+    }
     if (other) void build(); // the page does not wait for it: the next cut can be on its way
     return { rev: cuts.state().rev };
   };
@@ -90,6 +94,15 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     } catch {
       return lookNow().cutting; // not changed for this film
     }
+  };
+  /** A style brings its own way of cutting. What was set by hand steps aside for it, and comes back when it is undone. */
+  const ownHabits = {
+    aside() {
+      const text = fs.existsSync(habitsFile) ? fs.readFileSync(habitsFile, 'utf8') : null;
+      fs.rmSync(habitsFile, { force: true });
+      return text;
+    },
+    back: (text) => !fs.existsSync(habitsFile) && fs.writeFileSync(habitsFile, text),
   };
   const styleState = () => {
     if (!cuts.state()) return null;
@@ -136,7 +149,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   const made = loadMake(root);
   const study = async ({ clip, link, signal, say }) => (await readReference({ root, home, run: runner(signal, root), clip, link, say, python })).study;
   const video = ({ url, signal, say }) => fetchVideo({ root, home, url, run: runner(signal, root), say, signal, tools: { python, ...downloading } });
-  const edits = createEdits({ recut: cuts.told, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const edits = createEdits({ habits: ownHabits, recut: cuts.told, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -219,12 +232,15 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       'cut/words': () => readWords(root),
       'cut/habits': styled((b) => writeJson(habitsFile, cleanLook({ cutting: b.habits }).cutting)),
       // pauses or fillers were cut with these settings: that is a choice, and moving a slider is not
-      'cut/used': () => learn({ before: lookNow(), after: { ...lookNow(), cutting: habits() }, kept: true }),
+      'cut/used': (b) => {
+        const kinds = Array.isArray(b.kinds) ? b.kinds : [];
+        const [before, { pause, breath, fillers }] = [lookNow(), habits()];
+        learn({ before, after: { ...before, cutting: { ...before.cutting, ...(kinds.includes('pause') && { pause, breath }), ...(kinds.includes('filler') && { fillers }) } }, kept: true });
+      },
       'style/use': (b) => {
         const style = styles.get(b.id);
         if (!style) throw new Error('That style no longer exists.');
         edits.add({ request: `Use my style “${style.name}”`, film: 'main', frame: 0, fps: cuts.state()?.source?.fps ?? 30 }, style.look);
-        fs.rmSync(habitsFile, { force: true }); // the style's own way of cutting comes with it, and goes back with it
       },
       'style/save': styled((b) => {
         if (!readLook(root)?.wired) throw new Error('This film keeps its look in its own code. Use a saved style on it once, and then its look can be saved.');

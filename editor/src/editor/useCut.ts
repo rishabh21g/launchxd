@@ -28,7 +28,7 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
 
   // ---- saving
   const waiting = useRef<Segment[][]>([]);
-  const saving = useRef<Promise<void> | null>(null);
+  const saving = useRef<Promise<boolean> | null>(null);
   const base = useRef<string | undefined>(undefined);
   const refused = useRef(false);
   const flush = useCallback(async () => {
@@ -39,7 +39,7 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
         base.current = undefined;
         refused.current = true;
         setLocal(null);
-        return;
+        return false;
       }
       waiting.current.shift();
       base.current = r.rev as string;
@@ -48,6 +48,7 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
       base.current = undefined;
       setLocal(null);
     }
+    return true;
   }, []);
   useEffect(() => {
     // the server has caught up, or something else changed the cut: from here on it is right
@@ -56,20 +57,23 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
     setLocal(null);
   }, [cut?.rev]);
 
+  /** Resolves to whether it was saved. */
+  const own = useRef<Segment[]>([]); // the list as it was last put here
   const put = useCallback(
-    (next: Segment[], pick: number | null = null) => {
+    async (next: Segment[], pick: number | null = null) => {
       const n = now.current;
-      if (n.locked) return void toast(n.locked);
-      if (next === n.segments || same(next, n.segments)) return;
-      if (!next.length) return void toast('Something has to be left to play.');
+      if (n.locked) return toast(n.locked), false;
+      if (next === n.segments || same(next, n.segments)) return false;
+      if (!next.length) return toast('Something has to be left to play.'), false;
+      own.current = tidy(next, fps);
       n.segments = next; // two keys can come before the page is drawn again
       waiting.current.push(next);
       setLocal(next);
       setPart(pick);
       setMarks({ from: null, to: null });
-      saving.current ??= flush().finally(() => (saving.current = null));
+      return (saving.current ??= flush().finally(() => (saving.current = null)));
     },
-    [flush],
+    [flush, fps],
   );
 
   // the playhead stays on its moment, whoever changed the cut
@@ -83,9 +87,13 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
     else stage.hold(to);
     refused.current = false;
   }, [segments]);
-  // a part is known by its place in the list: another list, another part
+  const clear = useCallback(() => {
+    setPart(null);
+    setMarks((m) => (m.from === null && m.to === null ? m : { from: null, to: null }));
+  }, []);
+  // what is picked is known by its place: in a list that something else changed, that is another part
   useEffect(() => {
-    if (!saving.current && !waiting.current.length) setPart((p) => (p !== null && p < segments.length ? p : null));
+    if (!same(segments, own.current)) clear();
   }, [segments]);
 
   // ---- what is said
@@ -99,8 +107,7 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
 
   const back = useCallback(async (what: 'undo' | 'cut/redo') => {
     await saving.current;
-    const r = await post(what);
-    if (r && r.what !== 'edit') setPart(null);
+    await post(what);
   }, []);
 
   const range = marks.from !== null && marks.to !== null && marks.to !== marks.from ? { from: Math.min(marks.from, marks.to), to: Math.max(marks.from, marks.to) } : null;
@@ -127,7 +134,12 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
     canUndo: Boolean(cut?.undo),
     canRedo: Boolean(cut?.redo) && !local,
     put,
-    pick: setPart,
+    whole: cut?.whole ?? false,
+    /** One thing is picked at a time, or nobody can tell what Delete takes. */
+    pick: (i: number | null) => {
+      clear();
+      setPart(i);
+    },
     split: () => {
       const n = now.current;
       const next = split(n.segments, n.frame, fps);
@@ -140,11 +152,11 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
     remove,
     removeWords: (ranges: Range[]) => put(removeSource(now.current.segments, ranges, fps)),
     restoreWords: (r: Range) => put(restoreSource(now.current.segments, r, fps)),
-    mark: (end: 'from' | 'to') => setMarks((m) => ({ ...m, [end]: now.current.frame })),
-    clear: () => {
+    mark: (end: 'from' | 'to') => {
       setPart(null);
-      setMarks({ from: null, to: null });
+      setMarks((m) => ({ ...m, [end]: now.current.frame }));
     },
+    clear,
     /** To the cut before or after the playhead. */
     jump: (by: 1 | -1) => {
       const n = now.current;

@@ -58,7 +58,7 @@ const Row = memo(function Row({ id, time, what, length, tight, on, onTick, onHea
   );
 });
 
-type Props = { cutting: Cutting; stage: Stage; habits: Habits; onHabits: (h: Habits) => void; /** something was cut with these settings */ onUsed: () => void };
+type Props = { cutting: Cutting; stage: Stage; habits: Habits; onHabits: (h: Habits) => void; /** something was cut with these settings */ onUsed: (kinds: string[]) => void };
 /** Every pause and filler word that still plays, to look through and cut at once. */
 export function FindCuts({ cutting, stage, habits, onHabits, onUsed }: Props) {
   const { said, segments, fps, seconds, locked } = cutting;
@@ -85,6 +85,11 @@ export function FindCuts({ cutting, stage, habits, onHabits, onUsed }: Props) {
     if (f) stage.playFrom(Math.max(0, frameOf(n.segments, f.from, n) - n.fps), Infinity);
   }, [stage.playFrom]);
   const tickAll = (on: boolean) => setFlipped(new Set(found.filter((f) => f.tight === on).map(keyOf)));
+
+  const cutChosen = async () => {
+    const kinds = [...new Set(chosen.map((f) => f.kind))];
+    if (await cutting.removeWords(chosen)) onUsed(kinds);
+  };
 
   const pauses = found.filter((f) => f.kind === 'pause').length;
   const sum = found.length ? [count(pauses, 'pause'), count(found.length - pauses, 'filler'), long(lasts(found))].filter(Boolean).join(', ') : 'No pauses or fillers';
@@ -138,7 +143,7 @@ export function FindCuts({ cutting, stage, habits, onHabits, onUsed }: Props) {
                   />
                   <span className="truncate" title={locked ?? undefined}>{locked ?? `${chosen.length} of ${found.length}, ${long(lasts(chosen))}`}</span>
                 </label>
-                <Button size="sm" className="ml-auto" disabled={Boolean(locked) || !chosen.length} onMouseDown={still} onClick={() => (cutting.removeWords(chosen), onUsed())}>
+                <Button size="sm" className="ml-auto" disabled={Boolean(locked) || !chosen.length} onMouseDown={still} onClick={cutChosen}>
                   <IconCut /> Cut selected
                 </Button>
               </div>

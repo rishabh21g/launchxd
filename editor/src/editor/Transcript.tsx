@@ -55,7 +55,7 @@ const under = (e: PointerEvent | React.MouseEvent) => {
   return at && e.currentTarget.contains(at) ? Number(at.dataset.w) : null;
 };
 
-type Props = { cutting: Cutting; picking: Picking; stage: Stage; habits: Habits; onHabits: (h: Habits) => void; onUsed: () => void };
+type Props = { cutting: Cutting; picking: Picking; stage: Stage; habits: Habits; onHabits: (h: Habits) => void; onUsed: (kinds: string[]) => void };
 /** The video as text: click a word to go there, drag over words to cut them. */
 export function Transcript({ cutting, picking, stage, habits, onHabits, onUsed }: Props) {
   const { said, segments, fps, seconds, locked, ready } = cutting;

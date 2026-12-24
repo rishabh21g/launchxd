@@ -102,3 +102,19 @@ test('pauses and fillers are found with a breath left, and only while they still
   assert.deepEqual(findCuts(cut, words, silences, habits), [], 'cut once, they are not offered again');
   assert.ok(!plays(cut, words[1]) && plays(cut, words[2]));
 });
+
+test('every part that is left has a frame of its own, wherever it lies, so its place in the list is its place in the film', () => {
+  for (let n = 0; n < 3000; n++) {
+    const cut = [{ from: 0, to: Math.round(1000 + n * 1.7) / 1000 }, { from: 10, to: 10.033 }, { from: 12, to: 14 }];
+    const left = tidy(cut, 30);
+    assert.equal(placeCut(left, 30).length, left.length, `${n}`);
+    const pulled = trim(cut, 1, 'to', 10, clock);
+    assert.equal(placeCut(pulled, 30).length, 3, `trimmed to the least, ${n}`);
+  }
+});
+test('many parts shorter than a frame are dropped until each one left has its own', () => {
+  const tiny = Array.from({ length: 60 }, (_, i) => ({ from: i, to: i + 0.012 + (i % 5) / 100 }));
+  const left = tidy(tiny, 30);
+  assert.ok(left.length > 0 && left.length < 60);
+  assert.equal(placeCut(left, 30).length, left.length);
+});

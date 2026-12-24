@@ -9,10 +9,23 @@ const NEAR = 0.002; // seconds this close are one moment: times are kept to the 
 const ms = (n: number) => Math.round(n * 1000) / 1000;
 const speedOf = (s: Segment) => s.speed ?? 1;
 const make = (from: number, to: number, speed = 1): Segment => (speed === 1 ? { from: ms(from), to: ms(to) } : { from: ms(from), to: ms(to), speed });
-const least = (speed: number, fps: number) => speed / fps;
+/** A frame, and what rounding to milliseconds can take off it. */
+const least = (speed: number, fps: number) => speed / fps + 0.001;
 
 /** Only parts that get a frame of their own, so that part i of the list is part i of the film. */
-export const tidy = (cut: readonly Segment[], fps: number) => cut.filter((s) => speedOf(s) > 0 && s.to - s.from >= least(speedOf(s), fps) - 0.0006);
+export function tidy(cut: readonly Segment[], fps: number): Segment[] {
+  const placed = placeCut(cut, fps);
+  if (placed.length === cut.length) return [...cut];
+  let k = 0;
+  const left = cut.filter((s) => {
+    const p = placed[k];
+    const is = p && p.from === s.from && p.to === s.to && p.speed === speedOf(s);
+    if (is) k++;
+    return is;
+  });
+  // what is dropped moves what follows a little, and with it the frames they round to
+  return tidy(left, fps);
+}
 
 /** The part a film frame is in; past the end it is the last one. */
 export const partAt = (cut: readonly Segment[], frame: number, fps: number) => {
@@ -33,7 +46,8 @@ export function split(cut: Segment[], frame: number, fps: number): Segment[] {
   const p = placeCut(cut, fps)[i];
   if (!p || frame <= p.start || frame >= p.end) return cut;
   const at = secondIn(cut, i, frame, fps);
-  return [...cut.slice(0, i), make(p.from, at, p.speed), make(at, p.to, p.speed), ...cut.slice(i + 1)];
+  const next = [...cut.slice(0, i), make(p.from, at, p.speed), make(at, p.to, p.speed), ...cut.slice(i + 1)];
+  return placeCut(next, fps).length === next.length ? next : cut; // a frame from an edge, one side can be too short to play
 }
 
 /**

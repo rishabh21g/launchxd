@@ -46,7 +46,7 @@ export type Piece = { name: string; category: string; looks: string; use: string
 /** Small pictures and the loudness of the person's video, for the timeline (cli/editor/strip.mjs). */
 export type Strip = { rate: number; sound: boolean; every: number; cols: number; rows: number; cell: [number, number]; count: number; files: string[]; clip: string };
 /** What plays of the person's own video. `rev` is the version of the file it was read from; `why` says what keeps it from being cut by hand. */
-export type Cut = { rev: string; segments: { from: number; to: number; speed?: number }[]; source: { seconds: number; fps: number; width: number; height: number; sound: boolean } | null; why: string | null; undo: number; redo: number; strip: Strip | null; /** changes when what is said does */ words: number };
+export type Cut = { rev: string; segments: { from: number; to: number; speed?: number }[]; source: { seconds: number; fps: number; width: number; height: number; sound: boolean } | null; /** the film ends where its cut does */ whole: boolean; why: string | null; undo: number; redo: number; strip: Strip | null; /** changes when what is said does */ words: number };
 /** How the person's own video looks and is cut (cli/editor/styles.mjs). */
 export type Look = {
   colors: { brand: string; accent: string };
