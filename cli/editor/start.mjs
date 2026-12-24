@@ -35,8 +35,8 @@ export function listFilms(cwd) {
   return out.sort((a, b) => b.at - a.at).slice(0, 24);
 }
 
-/** What a kit new enough for this editor has: scripts that keep to the film's folder, and a start for the person's own video. */
-const NEEDS = ['scripts/safe.mjs', 'starter/Video.tsx'];
+/** What a kit new enough for this editor has: scripts that keep to the film's folder, a start for the person's own video, and its look. */
+const NEEDS = ['scripts/safe.mjs', 'starter/Video.tsx', 'src/kit/look.ts'];
 /** All five agents are here and new enough. Older ones count as missing, so they are installed again. */
 export const agentsReady = (cwd) => !missingAgents(cwd).length && NEEDS.every((f) => fs.existsSync(path.join(skillDir(cwd, 'launchxd'), 'kit', f)));
 
