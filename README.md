@@ -41,7 +41,7 @@ That is all. It installs the five agents, then opens the start screen in your br
 
 **The chat is Claude Code.** Ask questions, type `/` for your skills and commands, and pick the mode, model and effort. It can run commands and use the web, as in your terminal: [what it can do](cli/README.md#what-the-agent-can-do).
 
-**Have a video already?** Choose *Edit a video*, drop it in, and say what to do: "cut the pauses", "add captions", "zoom in when I say the price". Or cut it by hand: split and trim on a timeline, or delete words from the transcript. Save the look as a style and use it on your next video. Your file is copied and never changed.
+**Have a video already?** Choose *Edit a video*, drop it in, and say what to do: "cut the pauses", "add captions", "zoom in when I say the price". Your file is copied and never changed.
 
 When it is ready, press Export, or type "export the video", and choose where to save it. Films are 60 fps with motion blur, so a long one can take many minutes.
 
@@ -52,6 +52,25 @@ If the installer stops over the findings on [skills.sh](https://skills.sh/rishab
 Prefer to work in your own agent? The same command adds all five to Claude Code, Codex, Cursor and others. Then ask:
 
 > Use $launchxd-studio to make a 20-second launch film for our translator. Show how one invitation changes when you write to a friend instead of a client.
+
+## Cut your own video by hand
+
+An agent cannot always know which parts to keep. Your own video also gets the usual tools, beside the chat:
+
+- **Timeline:** split, trim, delete and move clips. Drag an edge back out to bring something back.
+- **Transcript:** drag over words and press Delete to cut them. Cut words stay, struck through, and can come back.
+- **Find cuts:** see every pause and filler word, listen to any of them, and cut them all at once.
+- **Styles:** save a video's colours, captions, zooms and way of cutting under a name, and use it on the next one. The editor suggests what you keep choosing, and saves nothing until you approve it.
+
+| Key | What it does |
+| --- | --- |
+| `S` | Split at the playhead |
+| `Q` / `W` | Cut off what is before / after the playhead |
+| `I` / `O` | Mark a stretch |
+| `Delete` | Remove the clip, the stretch or the words |
+| `Cmd/Ctrl+Z` | Undo the newest change, yours or the agent's |
+
+Press `?` in the editor for all of them. Films made by agents keep their scenes and are changed by asking.
 
 ## The agents
 

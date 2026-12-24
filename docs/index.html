@@ -391,6 +391,18 @@
     .ed-fill { flex: 1; }
     .ed-given { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px; }
     .ed-win .ed-on { color: var(--on-dark); }
+    .ed-clips { position: relative; display: flex; gap: 2px; height: 52px; margin: 0 12px 12px; }
+    .ed-clip { border: 1px solid var(--foot-line); border-radius: 4px; background: repeating-linear-gradient(90deg, var(--on-dark-muted) 0 2px, transparent 2px 5px) center / 100% 14px no-repeat var(--ed-raised); }
+    .ed-clip.sel { border-color: var(--flare); }
+    .ed-clips i { position: absolute; top: -6px; bottom: -4px; left: 46%; width: 1px; background: var(--flare); }
+    .ed-said { flex: 1; display: grid; gap: 12px; align-content: start; padding: 14px; }
+    .ed-said p { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; margin: 0; }
+    .ed-said .mono { line-height: 1.6; }
+    .ed-said s { color: var(--on-dark-muted); }
+    .ed-said mark { background: color-mix(in srgb, var(--flare) 40%, transparent); color: inherit; }
+    .ed-swatch { padding: 10px; border-radius: 4px; background: var(--ed-stage); font-weight: 500; }
+    .ed-swatch i { width: 16px; height: 16px; border-radius: 50%; background: var(--on-dark); }
+    .ed-swatch i + i { background: var(--flare); }
     .ed-notes { margin: 28px auto 0; max-width: 760px; text-align: center; font-size: 15px; color: var(--muted); }
     .ed-notes p { margin: 0 0 8px; }
     @media (min-width: 480px) { .ed-split.make { grid-template-columns: minmax(0, 1fr) 190px; } }
@@ -760,7 +772,7 @@
             </div>
           </li>
           <li>
-            <div class="ed-cap"><span class="n">07</span><h3>Type a change, or cut it by hand</h3><p>Ask for captions, titles and zooms. Split and trim on a timeline, or delete words from the transcript. It all stays in time with what is said.</p></div>
+            <div class="ed-cap"><span class="n">07</span><h3>Edit it by typing</h3><p>Cut pauses, add captions and titles, zoom or change the speed. They stay in time with what is said.</p></div>
             <div class="ed-win" role="img" aria-label="The editor with the person's own video: a caption over the picture, and two finished edits, Cut the pauses and Zoom in when I say the price.">
               <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">founder-intro-video</span><span class="dim ed-end">Codex</span></div>
               <div class="ed-panel ed-wait ed-cc"><span>and it sends every invoice for you.</span></div>
@@ -770,8 +782,60 @@
               </div>
             </div>
           </li>
+          <li class="full">
+            <div class="ed-cap"><span class="n">08</span><h3>Or cut it by hand</h3><p>Split, trim and move clips on a timeline, or drag over words to cut them. One undo takes back the newest change, yours or the agent’s.</p></div>
+            <div class="ed-win" role="img" aria-label="The person's own video above a timeline with four clips, one of them selected, beside a transcript in which one sentence is struck through and three words are selected to be cut.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">founder-intro-video</span><span class="dim ed-end">Claude Code</span></div>
+              <div class="ed-split edit">
+                <div class="ed-panel ed-view">
+                  <div class="ed-wait ed-cc"><span>and it sends every invoice for you.</span></div>
+                  <div class="ed-row ed-play"><span>Split</span><span class="dim ed-end mono">6:12 of 9:40</span></div>
+                  <div class="ed-clips"><span class="ed-clip" style="flex: 3"></span><span class="ed-clip sel" style="flex: 2"></span><span class="ed-clip" style="flex: 5"></span><span class="ed-clip" style="flex: 2"></span><i></i></div>
+                </div>
+                <div class="ed-panel ed-side">
+                  <div class="ed-tabs"><span>Edits</span><span>Taste</span><span class="sel">Transcript</span></div>
+                  <div class="ed-said">
+                    <p><span class="dim mono">0:04</span><span>I started Fernway because invoices took my whole Friday.</span></p>
+                    <p><span class="dim mono">0:09</span><s>Sorry, let me say that again.</s></p>
+                    <p><span class="dim mono">0:09</span><span>Now it reads the job <mark>and, you know,</mark> it sends every invoice for you.</span></p>
+                  </div>
+                  <div class="ed-foot"><span class="dim">3 words, 0.9 s</span><span class="ed-btn go ed-end">Cut</span></div>
+                </div>
+              </div>
+            </div>
+          </li>
           <li>
-            <div class="ed-cap"><span class="n">08</span><h3>Edit the video in a post</h3><p>Paste its link and say so. The editor downloads the video, with its sound and what is said in it, and the film is cut from that.</p></div>
+            <div class="ed-cap"><span class="n">09</span><h3>Find the pauses</h3><p>See every pause and filler word, listen to any of them, and cut them all at once.</p></div>
+            <div class="ed-win" role="img" aria-label="Find cuts: a list of two pauses and one filler word, ticked, with a Cut selected button.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">founder-intro-video</span><span class="dim ed-end">Claude Code</span></div>
+              <div class="ed-panel ed-side ed-fill">
+                <div class="ed-list">
+                  <div class="ed-item"><div class="ed-row"><span class="dim mono">0:07</span><span>Pause</span><span class="dim ed-end">1.40 s</span></div></div>
+                  <div class="ed-item"><div class="ed-row"><span class="dim mono">0:21</span><span>um</span><span class="dim ed-end">0.32 s</span></div></div>
+                  <div class="ed-item"><div class="ed-row"><span class="dim mono">0:48</span><span>Pause</span><span class="dim ed-end">0.95 s</span></div></div>
+                </div>
+                <div class="ed-foot"><span class="dim">3 of 3, 2.7 s</span><span class="ed-btn go ed-end">Cut selected</span></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="ed-cap"><span class="n">10</span><h3>Keep your style</h3><p>Save a video’s colours, captions, zooms and way of cutting under a name, and use it on the next one.</p></div>
+            <div class="ed-win" role="img" aria-label="A saved style called Founder videos with its two colours and a sample of its captions, and a suggestion to add a caption size to it.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">founder-intro-video</span><span class="dim ed-end">Claude Code</span></div>
+              <div class="ed-panel ed-list ed-fill">
+                <div class="ed-item">
+                  <div class="ed-row"><b>Founder videos</b><span class="dim ed-end">In use</span></div>
+                  <div class="ed-row ed-swatch"><i></i><i></i><span class="ed-end">Say it <span class="hot">like this</span></span></div>
+                </div>
+                <div class="ed-item">
+                  <span>You set the caption size to 80 in 2 films.</span>
+                  <div class="ed-row"><span class="ed-btn go">Add to “Founder videos”</span><span class="ed-btn">Dismiss</span></div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="ed-cap"><span class="n">11</span><h3>Edit the video in a post</h3><p>Paste its link and say so. The editor downloads the video, with its sound and what is said in it, and the film is cut from that.</p></div>
             <div class="ed-win" role="img" aria-label="An edit that names a post and asks for its video to be cut to 30 seconds, with the steps it took, above the finished result.">
               <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">fernway-post</span><span class="dim ed-end">Claude Code</span></div>
               <div class="ed-panel ed-list ed-fill">
@@ -784,7 +848,7 @@
             </div>
           </li>
           <li>
-            <div class="ed-cap"><span class="n">09</span><h3>Your terminal’s Claude, in the chat</h3><p>Type / for your skills and commands. Pick the mode, model and effort. It asks when it needs you.</p></div>
+            <div class="ed-cap"><span class="n">12</span><h3>Your terminal’s Claude, in the chat</h3><p>Type / for your skills and commands. Pick the mode, model and effort. It asks when it needs you.</p></div>
             <div class="ed-win" role="img" aria-label="The chat: Claude asks which font to use, with two choices, above a box where a skill is being typed and menus for mode, model and effort.">
               <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">fernway-launch</span><span class="dim ed-end">Claude Code</span></div>
               <div class="ed-panel ed-side ed-fill">
@@ -798,7 +862,7 @@
           </li>
         </ol>
         <div class="ed-notes">
-          <p>Preview and place any of 192 motion pieces from the library. The editor suggests taste rules from the edits you keep and undo, and uses only the ones you approve. Save how your own video looks and is cut as a style, and use it on the next one.</p>
+          <p>Preview and place any of 192 motion pieces from the library. The editor suggests taste rules from the edits you keep and undo, and uses only the ones you approve.</p>
           <p>Press Export, or type “export the video”, and choose where to save it. You get a video at 60 fps. Films made here also get motion blur on what moves. Press <code>?</code> for the keyboard shortcuts.</p>
           <p>Needs Node.js 22+, FFmpeg, and Claude Code or Codex. Making a new film from a brief, and skills, commands and questions in the chat, need Claude Code. Codex can edit films and videos.</p>
         </div>
