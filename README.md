@@ -7,7 +7,8 @@
 
 <p align="center">
   <strong>Launch films made by agents, changed by you.</strong><br>
-  Describe your launch and watch it being made. Then click anything in it and say what should change.
+  Describe your launch and watch it being made. Then click anything in it and say what should change.<br>
+  Or attach your own video and edit it by typing.
 </p>
 
 <p align="center">
@@ -38,9 +39,11 @@ npx launchxd
 
 That is all. It installs the five agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change.
 
-When it is ready, press Export, or type "export the video", and choose where to save it. The video is 60 fps with motion blur, so a long film can take many minutes.
+**Have a video already?** Choose *Edit a video*, drop it in, and say what to do: "cut the pauses", "add captions", "zoom in when I say the price". Your file is copied and never changed.
 
-You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) (`brew install ffmpeg` on a Mac) and [Claude Code](https://claude.com/claude-code), signed in. It runs on your machine and uses your Claude account. [More than one account?](cli/README.md#more-than-one-claude-account)
+When it is ready, press Export, or type "export the video", and choose where to save it. Films are 60 fps with motion blur, so a long one can take many minutes.
+
+You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) (`brew install ffmpeg` on a Mac) and [Claude Code](https://claude.com/claude-code), signed in. If you only want to edit, [Codex](https://developers.openai.com/codex/cli) works too: switch at the top of the editor. It runs on your machine and uses your own account. [More than one account?](cli/README.md#more-than-one-claude-account)
 
 If the installer stops over the findings on [skills.sh](https://skills.sh/rishabh21g/launchxd), the editor links to them and lets you decide.
 

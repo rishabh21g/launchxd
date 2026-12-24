@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LaunchXd · Launch films made by agents, changed by you</title>
-  <meta name="description" content="Describe your launch film and watch agents make it in your browser, then click anything to change it. Or install the LaunchXd agents into Claude Code, Codex, Cursor and others.">
+  <meta name="description" content="Describe your launch film and watch agents make it in your browser, then click anything to change it. Or attach your own video and edit it by typing. Install the LaunchXd agents into Claude Code, Codex, Cursor and others.">
   <meta property="og:title" content="LaunchXd · Launch films made by agents, changed by you">
   <meta property="og:description" content="Give your agent a brief. Get back a finished launch film and the code to change it.">
   <meta property="og:type" content="website">
@@ -360,6 +360,8 @@
     .ed-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .ed-wait { display: grid; place-content: center; justify-items: center; gap: 14px; min-height: 170px; padding: 20px; text-align: center; background: var(--ed-stage); font-size: 16px; font-weight: 500; letter-spacing: -0.02em; }
     .ed-wait svg { width: 38px; height: 38px; }
+    .ed-cc { flex: 1; align-content: end; font-size: 20px; }
+    .ed-file { border-top: 0; border-bottom: 1px solid var(--foot-line); }
     .ed-make { padding: 16px; display: grid; gap: 10px; align-content: center; }
     .ed-make b { font-size: 15px; font-weight: 500; letter-spacing: -0.02em; }
     .ed-view { display: flex; flex-direction: column; background: var(--ed-stage); }
@@ -556,7 +558,7 @@
   </style>
 </head>
 <body>
-  <a class="announce" href="#editor"><span class="tag">New</span><span>Smoother films: every export is now 60 fps with motion blur →</span></a>
+  <a class="announce" href="#editor"><span class="tag">New</span><span>Edit your own video by typing, with Claude or Codex →</span></a>
 
   <header class="top">
     <div class="wrap bar">
@@ -648,7 +650,7 @@
         <div class="head">
           <span class="label">Editor</span>
           <h2>Point at it. <span class="mk">Say what changes.</span></h2>
-          <p>One command installs the agents and opens the editor in your browser. It runs on your machine and uses your own Claude Code account.</p>
+          <p>One command installs the agents and opens the editor in your browser. It runs on your machine and uses your own Claude Code or Codex account.</p>
         </div>
         <ol class="ed">
           <li>
@@ -715,11 +717,34 @@
               </div>
             </div>
           </li>
+          <li>
+            <div class="ed-cap"><span class="n">04</span><h3>Or bring your own video</h3><p>Drop in a video you already have. Your file is copied and never changed.</p></div>
+            <div class="ed-win" role="img" aria-label="The Edit a video screen: an attached video file, a box saying what should change first, and an Open in the editor button.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-end">Codex</span></div>
+              <div class="ed-ask">Edit your video</div>
+              <div class="ed-panel">
+                <div class="ed-row ed-line ed-file"><span class="ed-row hot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14"/></svg></span><span class="ed-cut">founder-intro.mov</span><span class="dim ed-end">84 MB</span></div>
+                <div class="ed-brief">Cut the pauses and add captions</div>
+                <div class="ed-foot"><span class="ed-btn">Add a title</span><span class="ed-btn">Make it shorter</span><span class="ed-btn go ed-end">Open in the editor</span></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="ed-cap"><span class="n">05</span><h3>Edit it by typing</h3><p>Cut pauses, add captions and titles, zoom or change the speed. They stay in time with what is said.</p></div>
+            <div class="ed-win" role="img" aria-label="The editor with the person's own video: a caption over the picture, and two finished edits, Cut the pauses and Zoom in when I say the price.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">founder-intro-video</span><span class="dim ed-end">Codex</span></div>
+              <div class="ed-panel ed-wait ed-cc"><span>and it sends every invoice for you.</span></div>
+              <div class="ed-panel ed-list">
+                <div class="ed-item"><div class="ed-row"><span class="ed-cut">Zoom in when I say the price</span><span class="hot ed-end">Ready</span></div></div>
+                <div class="ed-item"><div class="ed-row"><span class="ed-cut">Cut the pauses</span><span class="dim ed-end">Kept</span></div></div>
+              </div>
+            </div>
+          </li>
         </ol>
         <div class="ed-notes">
           <p>Preview and place any of 192 motion pieces from the library. The editor suggests taste rules from the edits you keep and undo, and uses only the ones you approve.</p>
-          <p>Press Export, or type “export the video”, and choose where to save it. You get a 1080p video at 60 fps, with motion blur on what moves. Press <code>?</code> for the keyboard shortcuts.</p>
-          <p>Needs Node.js 22+, FFmpeg and Claude Code. It opens films made with the React/Remotion kit. Python Studio films do not open in it yet.</p>
+          <p>Press Export, or type “export the video”, and choose where to save it. You get a video at 60 fps. Films made here also get motion blur on what moves. Press <code>?</code> for the keyboard shortcuts.</p>
+          <p>Needs Node.js 22+, FFmpeg, and Claude Code or Codex. Making a new film from a brief needs Claude Code; Codex can edit films and videos.</p>
         </div>
       </div>
     </section>
@@ -852,7 +877,7 @@
         <div class="head">
           <span class="label">Install</span>
           <h2>Open the editor, or use your own agent</h2>
-          <p>You need Node.js 22+ and Claude Code. One command installs all five agents and opens the editor. <a href="#faq">Not on a Mac?</a></p>
+          <p>You need Node.js 22+ and Claude Code, or Codex if you only want to edit. One command installs all five agents and opens the editor. <a href="#faq">Not on a Mac?</a></p>
         </div>
         <div class="tryit">
           <span class="brk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -899,7 +924,15 @@ npx launchxd</code></pre>
         <div class="faq">
           <details>
             <summary>What do I need first?<span class="plus" aria-hidden="true">+</span></summary>
-            <p><a href="https://nodejs.org">Node.js 22+</a>, <a href="https://claude.com/claude-code">Claude Code</a>, signed in, and FFmpeg: <code>brew install ffmpeg</code> on a Mac, <code>sudo apt-get install ffmpeg</code> on Debian or Ubuntu, <code>winget install Gyan.FFmpeg</code> on Windows, where LaunchXd is untested. Following a reference post also needs Python 3.10+.</p>
+            <p><a href="https://nodejs.org">Node.js 22+</a>, <a href="https://claude.com/claude-code">Claude Code</a>, signed in, and FFmpeg: <code>brew install ffmpeg</code> on a Mac, <code>sudo apt-get install ffmpeg</code> on Debian or Ubuntu, <code>winget install Gyan.FFmpeg</code> on Windows, where LaunchXd is untested. To edit only, <a href="https://developers.openai.com/codex/cli">Codex</a> can take the place of Claude Code. Following a reference post also needs Python 3.10+.</p>
+          </details>
+          <details>
+            <summary>Can I edit a video I already have?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>Yes. Choose Edit a video, drop in one MP4, MOV, WebM or MKV up to 4 GB, and say what should change. Speech is transcribed on your computer, as English for now, so check the captions for misheard words. The transcriber may need a one-time download. Joining several clips is not possible yet.</p>
+          </details>
+          <details>
+            <summary>Is my video uploaded anywhere?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>LaunchXd has no server: the video file stays on your computer. To make an edit, the agent you picked reads the transcript and may look at still frames, so those go to Anthropic or OpenAI under your own account.</p>
           </details>
           <details>
             <summary>Why do I see a security warning when I install?<span class="plus" aria-hidden="true">+</span></summary>
@@ -911,23 +944,23 @@ npx launchxd</code></pre>
           </details>
           <details>
             <summary>Does LaunchXd run on its own?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>Almost. <code>npx launchxd</code> installs five agents and opens an editor in your browser that runs on your machine, with Claude Code doing the work. You can also brief the agents from your own coding agent.</p>
+            <p>Almost. <code>npx launchxd</code> installs five agents and opens an editor in your browser that runs on your machine, with Claude Code or Codex doing the work. You can also brief the agents from your own coding agent.</p>
           </details>
           <details>
             <summary>What does it cost?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>LaunchXd is free and open source under the MIT licence. The editor uses your own Claude Code account, so its usage counts there.</p>
+            <p>LaunchXd is free and open source under the MIT licence. The editor uses your own Claude Code or Codex account, so its usage counts there.</p>
           </details>
           <details>
             <summary>Which agents does it work with?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>The editor uses Claude Code. The same command adds the agents to Claude Code, Codex, Cursor and others.</p>
+            <p>The editor uses Claude Code or Codex: switch at the top right, or start with <code>npx launchxd --agent codex</code>. Codex edits films and videos, but making a film from a brief needs Claude Code. The same command adds the agents to Claude Code, Codex, Cursor and others.</p>
           </details>
           <details>
-            <summary>Which films open in the editor?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>Films made with the React/Remotion kit, which Director uses. Python Studio films do not open in it yet.</p>
+            <summary>What opens in the editor?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>Your own video, and films made with the React/Remotion kit, which Director uses. Python Studio films do not open in it yet.</p>
           </details>
           <details>
             <summary>How long does an export take?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>Often many minutes: it draws every moment of the film at 60 fps, and several more for each picture that moves, to blur it as a camera does. You can keep looking around the editor meanwhile. On a slow machine, run <code>node scripts/frames.mjs final --fast</code> in the film’s folder for 60 fps without the blur. Films made before 0.7.0 get the new quality from Export in the editor.</p>
+            <p>Often many minutes: it draws every moment of the film at 60 fps, and several more for each picture that moves, to blur it as a camera does. Your own video is quicker, as no blur is added to it. You can keep looking around the editor meanwhile. On a slow machine, run <code>node scripts/frames.mjs final --fast</code> in the film’s folder for 60 fps without the blur. Films made before 0.7.0 get the new quality from Export in the editor.</p>
           </details>
           <details>
             <summary>What do I get back?<span class="plus" aria-hidden="true">+</span></summary>
