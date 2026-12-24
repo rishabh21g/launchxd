@@ -33,9 +33,11 @@ It needs Node.js 22 or later. The agents come from GitHub through the open `skil
 - **Shortcuts:** Space plays, the arrow keys step through frames, `/` starts a change, `K` keeps the newest one and `Cmd/Ctrl+Z` undoes it. Press `?` for all of them.
 - **Any agent:** changes made from another terminal show up too.
 
-It works with films made with the LaunchXd Remotion kit, and needs [Claude Code](https://claude.com/claude-code) installed and signed in; edits use your account. It runs on your machine only, and your film plays on its own local address so that nothing in it can reach the editor's controls. What the agent it starts can do:
+It works with films made with the LaunchXd Remotion kit, and needs [Claude Code](https://claude.com/claude-code) installed and signed in; edits use your account. It runs on your machine only, and your film plays on its own local address so that nothing in it can reach the editor's controls.
 
-- **Claude Code:** what it does in your terminal, making a film or changing one: run commands, use the web, and use your own settings, skills and MCP servers. It runs in Claude Code's auto mode, where a safety check looks at each action instead of asking you. That check can be wrong, and pages and videos you link are read by the agent, so link only what you trust.
+### What the agent can do
+
+- **Claude Code:** what it does in your terminal, making a film or changing one: run commands, use the web, and use your own settings, skills and MCP servers. It starts in Auto mode, where a safety check looks at each action instead of asking you; pick Ask first under the chat box to approve the chat's actions yourself. Making a whole film always uses Auto. That check can be wrong, and pages and videos you link are read by the agent, so link only what you trust.
 - **Codex:** read the film's folder and LaunchXd's guides, and write in the film's `src/`. No network; the editor opens links and downloads videos for it.
 
 Undo takes back changes in the film's `src/`. Files an agent adds or changes elsewhere, and commands it ran, are not undone.

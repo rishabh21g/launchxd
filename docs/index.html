@@ -561,7 +561,7 @@
   </style>
 </head>
 <body>
-  <a class="announce" href="#editor"><span class="tag">New</span><span>Add pictures, references and links to any change →</span></a>
+  <a class="announce" href="#editor"><span class="tag">New</span><span>Paste a post, edit its video, with all your Claude skills →</span></a>
 
   <header class="top">
     <div class="wrap bar">
@@ -770,11 +770,37 @@
               </div>
             </div>
           </li>
+          <li>
+            <div class="ed-cap"><span class="n">08</span><h3>Edit the video in a post</h3><p>Paste its link and say so. The editor downloads the video, with its sound and what is said in it, and the film is cut from that.</p></div>
+            <div class="ed-win" role="img" aria-label="An edit that names a post and asks for its video to be cut to 30 seconds, with the steps it took, above the finished result.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">fernway-post</span><span class="dim ed-end">Claude Code</span></div>
+              <div class="ed-panel ed-list ed-fill">
+                <div class="ed-item">
+                  <span>Edit the video in x.com/fernway/status/20, best 30 seconds</span>
+                  <span class="dim">Downloading the video<br>Writing down what is said<br>Editing the film</span>
+                  <div class="ed-row"><span class="ed-btn go">Keep</span><span class="ed-btn">Undo</span><span class="hot ed-end">Ready</span></div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="ed-cap"><span class="n">09</span><h3>Your terminal’s Claude, in the chat</h3><p>Type / for your skills and commands. Pick the mode, model and effort. It asks when it needs you.</p></div>
+            <div class="ed-win" role="img" aria-label="The chat: Claude asks which font to use, with two choices, above a box where a skill is being typed and menus for mode, model and effort.">
+              <div class="ed-row ed-top"><svg viewBox="0 0 100 100"><use href="#lx-mark"/></svg><b>LaunchXd</b><span class="dim ed-cut">fernway-launch</span><span class="dim ed-end">Claude Code</span></div>
+              <div class="ed-panel ed-side ed-fill">
+                <div class="ed-list">
+                  <div class="ed-item"><span>Which font should the titles use?</span><div class="ed-row"><span class="ed-btn go">Sans</span><span class="ed-btn">Serif</span><span class="hot ed-end">Waiting for you</span></div></div>
+                </div>
+                <div class="ed-field"><span>/launchxd-assets find a warm piano track<span class="ed-caret"></span></span><span class="ed-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
+                <div class="ed-foot"><span class="ed-btn">Auto</span><span class="ed-btn">Default model</span><span class="ed-btn">High</span></div>
+              </div>
+            </div>
+          </li>
         </ol>
         <div class="ed-notes">
           <p>Preview and place any of 192 motion pieces from the library. The editor suggests taste rules from the edits you keep and undo, and uses only the ones you approve.</p>
           <p>Press Export, or type “export the video”, and choose where to save it. You get a video at 60 fps. Films made here also get motion blur on what moves. Press <code>?</code> for the keyboard shortcuts.</p>
-          <p>Needs Node.js 22+, FFmpeg, and Claude Code or Codex. Making a new film from a brief needs Claude Code; Codex can edit films and videos.</p>
+          <p>Needs Node.js 22+, FFmpeg, and Claude Code or Codex. Making a new film from a brief, and skills, commands and questions in the chat, need Claude Code. Codex can edit films and videos.</p>
         </div>
       </div>
     </section>
@@ -965,6 +991,14 @@ npx launchxd</code></pre>
             <p>Yes. Put the link in your brief or in a change. Most sites open by themselves. A few, such as X, only open in a real browser, so the editor asks once and then looks at the page in your own Chrome. It can look and scroll there; clicks, typing and other addresses are refused. This needs Claude Code and the <a href="https://claude.com/chrome">Claude extension for Chrome</a>, also when Codex makes the edits. Ask before you publish a film with someone else’s photo in it.</p>
           </details>
           <details>
+            <summary>Can it edit the video in a post?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>Yes. Give the link and say that you want its video edited, in your brief or in a change. It is downloaded to your computer with yt-dlp, which needs Python 3.10+. Posts behind a login may not work: save the video yourself and add it with Edit a video. Use only videos you have the right to use.</p>
+          </details>
+          <details>
+            <summary>What can the agent do on my computer?<span class="plus" aria-hidden="true">+</span></summary>
+            <p>Claude Code works as it does in your terminal: it can run commands, use the web, and use your settings, skills and MCP servers. It starts in Auto mode, where a safety check looks at each action, and always makes a whole film that way. That check can be wrong, so choose Ask first under the chat box if you want to approve the chat’s actions yourself, and link only pages you trust. Codex can only write in the film’s <code>src/</code> folder. Undo takes back changes in <code>src/</code>, not commands or files elsewhere.</p>
+          </details>
+          <details>
             <summary>Is my video uploaded anywhere?<span class="plus" aria-hidden="true">+</span></summary>
             <p>LaunchXd has no server: the video file stays on your computer. To make an edit, the agent you picked reads the transcript and may look at still frames, so those go to Anthropic or OpenAI under your own account.</p>
           </details>
@@ -986,7 +1020,7 @@ npx launchxd</code></pre>
           </details>
           <details>
             <summary>Which agents does it work with?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>The editor uses Claude Code or Codex: switch at the top right, or start with <code>npx launchxd --agent codex</code>. Codex edits films and videos, but making a film from a brief needs Claude Code. The same command adds the agents to Claude Code, Codex, Cursor and others.</p>
+            <p>The editor uses Claude Code or Codex: switch at the top right, or start with <code>npx launchxd --agent codex</code>. Codex edits films and videos, but making a film from a brief, and skills and commands in the chat, need Claude Code. The same command adds the agents to Claude Code, Codex, Cursor and others.</p>
           </details>
           <details>
             <summary>What opens in the editor?<span class="plus" aria-hidden="true">+</span></summary>

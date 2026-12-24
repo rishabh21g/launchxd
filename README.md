@@ -37,7 +37,9 @@
 npx launchxd
 ```
 
-That is all. It installs the five agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change. Add pictures, a reference clip or a link to any change: the editor opens the page, so the film can use its real words and pictures.
+That is all. It installs the five agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change. Add pictures, a reference clip or a link to any change: the editor opens the page, so the film can use its real words and pictures. Ask for the video in a post to be edited, and it is downloaded and becomes the film's footage.
+
+**The chat is Claude Code.** Ask questions, type `/` for your skills and commands, and pick the mode, model and effort. It can run commands and use the web, as in your terminal: [what it can do](cli/README.md#what-the-agent-can-do).
 
 **Have a video already?** Choose *Edit a video*, drop it in, and say what to do: "cut the pauses", "add captions", "zoom in when I say the price". Your file is copied and never changed.
 
