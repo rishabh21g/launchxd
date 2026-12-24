@@ -60,6 +60,8 @@ test('words go wherever they play, and come back where they were', () => {
   assert.deepEqual(restoreSource([{ from: 5, to: 9 }], { from: 1, to: 2 }, 30), [{ from: 1, to: 2 }, { from: 5, to: 9 }]);
   assert.deepEqual(restoreSource(cut, { from: 5, to: 6 }, 30), cut, 'what plays is not doubled');
   assert.deepEqual(removeSource([{ from: 5, to: 6 }, { from: 0, to: 6 }], [{ from: 5, to: 6 }], 30), [{ from: 0, to: 5 }]);
+  const joined = [{ from: 0, to: 3 }, { from: 3.001, to: 6 }];
+  assert.deepEqual(restoreSource(joined, { from: 1, to: 5 }, 30), joined, 'a millisecond between two parts is a split, not something cut');
   // a part played later keeps its place, and its speed
   assert.deepEqual(restoreSource([{ from: 10, to: 12, speed: 2 }, { from: 0, to: 3 }], { from: 12, to: 13 }, 30), [{ from: 10, to: 13, speed: 2 }, { from: 0, to: 3 }]);
 });

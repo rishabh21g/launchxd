@@ -82,7 +82,7 @@ export function removeSource(cut: Segment[], ranges: readonly Range[], fps: numb
       for (const r of out) {
         if (r.to <= from || r.from >= s.to) continue;
         if (r.from > from) left.push(make(from, r.from, speedOf(s)));
-        from = Math.max(from, r.to);
+        from = r.to;
       }
       if (from === s.from) return [s];
       return from < s.to ? [...left, make(from, s.to, speedOf(s))] : left;
