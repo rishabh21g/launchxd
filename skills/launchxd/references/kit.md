@@ -24,6 +24,7 @@ current frame itself; you pass **start frames** taken from the film's timeline o
 6. Turns (`turns.tsx`)
 7. Marks and icons (`icons.tsx`)
 8. Sound (`sound.tsx`)
+8b. Footage (`footage.tsx`)
 9. Fonts (`fonts.ts`)
 10. Project layout and scripts
 11. Deprecated
@@ -364,6 +365,19 @@ object carries the film.
   faded out by, for a silent last beat under the mark). `startFrom` (s) skips the intro,
   `enterAt` (frame) starts it later (the track plays from `startFrom` at that frame: to keep the track's beats on the film's
   grid, the beat grid starts at `enterAt`), `duck` dips it under hits, `breaths` cuts it out for `breathLen` frames before a hit.
+
+## 8b. Footage (`footage.tsx`)
+
+A person's own video, edited through a cut: `[{ from, to, speed? }]` in source seconds, in film order. Recipes: [footage.md](footage.md).
+
+- **`<Footage src cut volume style>`**: plays the cut, picture and sound; `volume` is a gain or a function of the film's frame.
+- **`<Captions words cut y size maxChars highlight color font weight style>`**: what is said, in short lines.
+- **`<Title cut from to text sub place size shade color font weight style>`**, **`<Zoom cut from to scale x y into out>`** (wraps
+  the footage): both between two source seconds.
+- **`cutFrames(cut, fps)`** the film's length; **`filmFrame(cut, second, fps)`** where a source second lands (null when cut);
+  **`sourceSecond(cut, frame, fps)`** the other way; **`filmSpans(cut, from, to, fps)`** every stretch of the film a source stretch
+  plays in; **`filmFps(sourceFps)`** 60 from 50 up, else 30.
+- `new-film.mjs <folder> --video` starts such a project. Its final has no shutter blur: the camera's own is in the picture.
 
 ## 9. Fonts
 

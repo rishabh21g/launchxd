@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // new-film.mjs: start a film project from the kit.
 //
-//   node <skill>/kit/scripts/new-film.mjs <folder> [--name "Product"] [--no-install]
+//   node <skill>/kit/scripts/new-film.mjs <folder> [--name "Product"] [--video] [--no-install]
 //
 // Copies the kit (src/kit, scripts, configs), a blank film (src/films/main) and the motion library's reels
 // (src/films/library: --film library-type, library-turns, library-fx, library-camera, library-ui, library-hosts,
 // library-objects, library-grounds, library-designs) into <folder>, then installs the packages (skip with --no-install, e.g. when a node_modules folder
 // sits in a parent folder already).
+// --video: a film that edits a person's own video (references/footage.md): Film.tsx plays public/footage/clip.mp4 through
+// src/films/main/cut.ts, with words.json beside it. Both start as placeholders for whoever reads the video.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +19,7 @@ const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const dest = args.find((a) => !a.startsWith('--'));
 if (!dest) {
-  console.log('usage: node new-film.mjs <folder> [--name "Product"] [--no-install]');
+  console.log('usage: node new-film.mjs <folder> [--name "Product"] [--video] [--no-install]');
   process.exit(64);
 }
 const out = path.resolve(dest);
@@ -58,7 +60,25 @@ const REELS = [
   { id: 'library-grounds', file: 'ReelGrounds', comp: 'ReelGrounds', dur: 'reelGroundsDuration' },
   { id: 'library-designs', file: 'ReelDesigns', comp: 'ReelDesigns', dur: 'reelDesignsDuration' },
 ].filter((r) => fs.existsSync(path.join(out, 'src', 'films', 'library', `${r.file}.tsx`)));
-fs.copyFileSync(path.join(kit, 'starter', 'Film.tsx'), path.join(out, 'src', 'films', 'main', 'Film.tsx'));
+const video = args.includes('--video');
+const main = path.join(out, 'src', 'films', 'main');
+fs.copyFileSync(path.join(kit, 'starter', video ? 'Video.tsx' : 'Film.tsx'), path.join(main, 'Film.tsx'));
+if (video) {
+  fs.writeFileSync(
+    path.join(main, 'cut.ts'),
+    [
+      '// What plays, in source seconds and in this order. Take a stretch out by ending one segment before it and starting the',
+      '// next after it; `speed: 2` plays a segment twice as fast.',
+      "import type { Segment } from '../../kit';",
+      '',
+      "export const SOURCE = { src: 'footage/clip.mp4', seconds: 10, fps: 30, width: 1920, height: 1080, sound: true } as const;",
+      '',
+      'export const CUT: Segment[] = [{ from: 0, to: 10 }];',
+      '',
+    ].join('\n'),
+  );
+  fs.writeFileSync(path.join(main, 'words.json'), '[]\n');
+}
 fs.rmSync(path.join(out, 'starter'), { recursive: true, force: true });
 fs.writeFileSync(
   path.join(out, 'src', 'films.ts'),
@@ -95,5 +115,6 @@ if (!args.includes('--no-install')) {
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 console.log('first: find in the library (node scripts/frames.mjs library [--category turn] [--purpose join]; --show <Name> gives its props, --strip <Name> its frames; render --film library-<type|turns|fx|camera|ui|hosts|objects|grounds|designs> to see a reel move)');
-console.log('next: BRIEF.md, BEATS.md (one row per beat, tagged by composition), then src/films/main/Film.tsx and: node scripts/frames.mjs sheet');
+if (video) console.log('next: public/footage/clip.mp4, its facts in src/films/main/cut.ts and its size and fps in src/films.ts; then edit cut.ts and Film.tsx (references/footage.md)');
+else console.log('next: BRIEF.md, BEATS.md (one row per beat, tagged by composition), then src/films/main/Film.tsx and: node scripts/frames.mjs sheet');
 console.log(`watch and edit it live: npx launchxd "${out}"`);

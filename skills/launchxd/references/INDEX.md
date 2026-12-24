@@ -61,6 +61,17 @@ Find a move by what it does, then open its section. File order: plan, look, soun
 - [Brand film](formats.md#brand-film)
 - [Series opener](formats.md#series-opener)
 
+## [footage.md](footage.md): Footage: editing a person's own video
+
+- [The files](footage.md#the-files)
+- [The time rule](footage.md#the-time-rule)
+- [Cutting](footage.md#cutting)
+- [Captions](footage.md#captions)
+- [Titles](footage.md#titles)
+- [Zooms](footage.md#zooms)
+- [Music under speech](footage.md#music-under-speech)
+- [Before you finish](footage.md#before-you-finish)
+
 ## [worlds.md](worlds.md): Worlds: the graphic languages a film can live in
 
 - [Palette rules (all worlds)](worlds.md#palette-rules-all-worlds)

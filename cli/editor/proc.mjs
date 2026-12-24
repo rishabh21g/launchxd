@@ -56,18 +56,54 @@ export function runner(stop, cwd) {
 }
 
 /**
- * How to start Claude Code without a shell: a shell would read characters in paths and links as commands. On Windows
+ * How to start an agent without a shell: a shell would read characters in paths and links as commands. On Windows
  * the npm install is a .cmd, which only a shell can start, so its script is run with Node instead.
  */
-export function claudeCommand(env = process.env, win = WIN) {
-  if (!win) return ['claude'];
+function agentCommand(name, npm, env, win) {
+  if (!win) return [name];
   for (const dir of (env.PATH ?? env.Path ?? '').split(';').filter(Boolean)) {
-    if (fs.existsSync(path.join(dir, 'claude.exe'))) return [path.join(dir, 'claude.exe')];
-    const pkg = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code');
-    if (!fs.existsSync(path.join(dir, 'claude.cmd')) || !fs.existsSync(path.join(pkg, 'package.json'))) continue;
+    if (fs.existsSync(path.join(dir, `${name}.exe`))) return [path.join(dir, `${name}.exe`)];
+    const pkg = path.join(dir, 'node_modules', ...npm.split('/'));
+    if (!fs.existsSync(path.join(dir, `${name}.cmd`)) || !fs.existsSync(path.join(pkg, 'package.json'))) continue;
     const { bin } = JSON.parse(fs.readFileSync(path.join(pkg, 'package.json'), 'utf8'));
-    const file = path.join(pkg, typeof bin === 'string' ? bin : bin.claude);
+    const file = path.join(pkg, typeof bin === 'string' ? bin : bin[name]);
     return file.endsWith('.exe') ? [file] : [process.execPath, file];
   }
-  return ['claude'];
+  return [name];
+}
+export const claudeCommand = (env = process.env, win = WIN) => agentCommand('claude', '@anthropic-ai/claude-code', env, win);
+export const codexCommand = (env = process.env, win = WIN) => agentCommand('codex', '@openai/codex', env, win);
+
+/** Starts an agent on a prompt and hands `line` each line it prints. Ends with { code, err, missing } once it and all it started have. */
+export function converse([cmd, ...before], args, { cwd, prompt, env, signal, line }) {
+  return new Promise((resolve) => {
+    const child = launch(cmd, [...before, ...args], { cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+    let rest = '';
+    let err = '';
+    let missing = null;
+    const stop = () => end(child);
+    if (signal?.aborted) stop();
+    signal?.addEventListener('abort', stop, { once: true });
+    child.stdout.setEncoding('utf8').on('data', (d) => {
+      const lines = (rest + d).split('\n');
+      rest = lines.pop();
+      lines.forEach(line);
+    });
+    child.stderr.setEncoding('utf8').on('data', (d) => (err = (err + d).slice(-2000)));
+    child.stdin.on('error', () => {}); // the process may end before it has read the prompt
+    child.stdin.end(prompt);
+    child.on('error', (e) => (missing = e));
+    child.on('close', (code) => {
+      if (rest) line(rest);
+      signal?.removeEventListener('abort', stop);
+      resolve({ code, err: err.trim(), missing });
+    });
+  });
+}
+
+/** A command to paste in a terminal, for the account whose folder this variable names. */
+export function withFolder(name, env, command, win = WIN) {
+  const dir = env[name];
+  if (!dir) return command;
+  return win ? `$env:${name}='${dir.replaceAll("'", "''")}'; ${command}` : `${name}='${dir.replaceAll("'", "'\\''")}' ${command}`;
 }

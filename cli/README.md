@@ -8,6 +8,10 @@ npx launchxd
 
 That one command installs [LaunchXd](https://github.com/rishabh21g/launchxd)'s five agents if they are missing, then opens the editor in your browser.
 
+**Edit your own video:** on the start screen, choose *Edit a video*, drop in an MP4, MOV, WebM or MKV, and say what should change: "cut the pauses", "add captions", "zoom in when I say the price". Your file is copied and never changed. Speech is written down on your computer, in English for now, which can need a one-time download.
+
+**Claude Code or Codex:** pick the one that makes the edits at the top of the editor, or with `--agent claude` or `--agent codex`. Codex edits videos and films; making a film from a brief needs Claude Code.
+
 Run it in a film's folder, or name one (`npx launchxd my-film`), to open that film. The agents work outside the editor too: after this, ask Claude Code, Codex, Cursor or another agent to *use $launchxd-studio to make a launch film for this app*.
 
 It needs Node.js 22 or later. The agents come from GitHub through the open `skills` CLI. If that CLI stops over the findings on [skills.sh](https://skills.sh/rishabh21g/launchxd), the editor links to them and lets you decide whether to install anyway.

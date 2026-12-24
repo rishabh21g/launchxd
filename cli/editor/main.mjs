@@ -1,10 +1,10 @@
-// npx launchxd [folder] [--film id] [--port n] [--no-open]
+// npx launchxd [folder] [--agent claude|codex] [--film id] [--port n] [--no-open]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { claude } from './agent.mjs';
+import { chooseAgent } from './agent.mjs';
 import { loadMake } from './make.mjs';
 import { findProject, isFilm, loadTools, ProjectError } from './project.mjs';
 import { startEditor } from './server.mjs';
@@ -48,12 +48,13 @@ export async function ensureAgents(cwd, install = () => new Promise((r) => spawn
 export async function main(argv) {
   if (argv[0] === '-h' || argv[0] === '--help') return void spawn(process.execPath, [CLI, '--help'], { stdio: 'inherit' });
   try {
-    const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { film: { type: 'string' }, port: { type: 'string' }, 'no-open': { type: 'boolean' } } });
+    const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { agent: { type: 'string' }, film: { type: 'string' }, port: { type: 'string' }, 'no-open': { type: 'boolean' } } });
     const port = values.port === undefined ? 4117 : Number(values.port);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new ProjectError('--port needs a number from 0 to 65535.');
     const at = whereTo(positionals[0]);
+    const agent = await chooseAgent({ pick: values.agent });
     await ensureAgents(at.root ?? at.cwd);
-    const opts = { ...at, agent: claude, film: values.film ?? null };
+    const opts = { ...at, agent, film: values.film ?? null };
     if (at.root) {
       // say what is missing before anything starts; a film cut off while it was set up is finished in the editor
       if (loadMake(at.root)?.done?.includes('setup') !== false) loadTools(at.root);

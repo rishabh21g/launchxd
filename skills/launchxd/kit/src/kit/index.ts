@@ -7,6 +7,7 @@ export * from './cursor';
 export * from './ui';
 export * from './turns';
 export * from './sound';
+export * from './footage';
 export * from './icons';
 export * from './imagery';
 export * from './gl';

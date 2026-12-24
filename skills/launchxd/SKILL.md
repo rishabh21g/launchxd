@@ -164,6 +164,7 @@ Import everything from `src/kit` (`import { Words, Camera, ease, at } from '../.
 | imagery | `<Photo grade develop>` (one look for every picture), `<TextWindow>` (letters as windows onto a picture), `<Compare>` (before/after), `<Selection>` |
 | turns | `<Iris>`, `<Push>`, `<Pixelate>`, `<Tiles>`, `<ZoomThrough>`, `<Flood>` (once a film at most, covering the frame); the library's turns come first |
 | marks | `<Brand name="github">` (the real full-colour mark), `<BrandTile>`, `<AppIcon>` (an icon tile with depth), `<Icon name="Calendar">` (Lucide) |
+| their own video | `<Footage src cut>`, `<Captions words cut>`, `<Title cut from to text>`, `<Zoom cut from to>`, all timed in source seconds: [footage.md](references/footage.md) |
 | sound | `<Cues cues={[{ at, ...sfx['mixkit-3124'], volume }]}>`, `<Music src startFrom enterAt duck breaths>`, `db()`, `beats(bpm)` |
 
 **Worked examples.** `kit/src/films/brief`, `forge`, `fieldnote`, `lumen` and `inkwell` predate today's rules: read
@@ -234,5 +235,7 @@ Each rule's detail and numbers live in the linked section; read it when the rule
   and what differs from a launch film; the format decides the ending.
 - **Vertical or square.** Recompose the product on the new axis and shorten necessary copy to a single line. Allow for platform controls above and below. Give the film its size in `src/films.ts` (`width: 1080, height: 1920`); the sheet and
   `check` follow it. `fillZoom` and `diveZoom` take the frame size as their last arguments, `toScreen` as `{ frameW, frameH }`.
+- **Edit a video the person has** (cut pauses, captions, titles, zooms), or any project with `src/films/<film>/cut.ts`: read
+  [footage.md](references/footage.md) and follow it instead of the path above. Start one with `new-film.mjs <folder> --video`.
 - **Critique of an existing video:** `frames.mjs check <video>` for the measures, `frames.mjs strip <video> --at ...` for
   moments, then score with [taste.md](references/taste.md).

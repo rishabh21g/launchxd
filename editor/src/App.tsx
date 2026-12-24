@@ -6,6 +6,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { Button } from '@/components/wensity/button';
 import { Select } from '@/components/wensity/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/wensity/tabs';
+import { AgentPicker } from './editor/AgentPicker';
 import { post, useServer } from './editor/api';
 import { Composer } from './editor/Composer';
 import { Edits } from './editor/Edits';
@@ -155,12 +156,9 @@ function Editor({ server }: { server: FilmServer }) {
         <span className="truncate text-muted-foreground">{server.project}</span>
         {film && film.films.length > 1 && <Select aria-label="Film" selectSize="sm" fullWidth={false} options={film.films.map((f) => ({ value: f, label: f }))} value={film.film} onValueChange={setPicked} />}
         <Button size="sm" variant="ghost" onClick={() => post('start/new')}>
-          <IconPlus /> New film
+          <IconPlus /> New
         </Button>
-        <span className={`ml-auto flex items-center gap-1.5 text-xs ${server.online ? 'text-muted-foreground' : 'text-destructive'}`}>
-          <i className={`size-1.5 rounded-full ${server.online && !server.problem ? 'bg-primitive-success' : 'bg-destructive'}`} />
-          {!server.online ? 'Not connected' : server.problem ? `${server.agent} is not ready` : server.agent}
-        </span>
+        <AgentPicker server={server} />
         <Button size="sm" variant="ghost" className="w-7 px-0" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => setHelp(true)}>
           <IconKeyboard />
         </Button>
@@ -188,7 +186,7 @@ function Editor({ server }: { server: FilmServer }) {
             </TabsList>
             <TabsContent value="edits" className="mt-0 min-h-0 flex-1 overflow-y-auto">
               {making && <MakeCard make={making} follow={follow} onFollow={setFollow} />}
-              {(server.edits.length > 0 || !making) && <Edits edits={server.edits} onSeek={goTo} />}
+              {(server.edits.length > 0 || !making) && <Edits edits={server.edits} onSeek={goTo} footage={server.footage} onAsk={(t) => send(t, null)} />}
               {make?.status === 'done' && <MakeCard make={make} />}
             </TabsContent>
             <TabsContent value="library" className="mt-0 min-h-0 flex-1">
@@ -199,7 +197,7 @@ function Editor({ server }: { server: FilmServer }) {
             </TabsContent>
             {tab !== 'taste' && (
               <div className="shrink-0 border-t p-2.5">
-                <Composer id="change" piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : 'Say a change, or “export the video”'} onSend={(t) => send(t, null)} />
+                <Composer id="change" piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : server.footage ? 'Say a change, like “cut the pauses”' : 'Say a change, or “export the video”'} onSend={(t) => send(t, null)} />
               </div>
             )}
           </Tabs>

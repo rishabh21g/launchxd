@@ -4,7 +4,8 @@
 //   node scripts/master.mjs [--film main] [--out out/main.mp4] [--range 0-199] [--muted] [--fast]
 //
 // Smooth motion: 60 pictures a second from a 30 fps film, drawn and not guessed (see master.tsx), and a camera's shutter
-// blur on every picture where something moves: 8 moments of it averaged. --fast leaves the blur out.
+// blur on every picture where something moves: 8 moments of it averaged. --fast leaves the blur out. So does a film that
+// edits a person's own video (it has a cut.ts): a camera blurred that already.
 // Uses only Node and FFmpeg beside the film's own Remotion, so the editor can run its copy on a film with an older kit.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -130,12 +131,76 @@ export function loudMux(video, audioSrc, out) {
   run('ffmpeg', ['-v', 'error', '-y', '-i', video, ...a, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k', '-shortest', ...len, '-movflags', '+faststart', out]);
 }
 
+/** The cut of a film that edits a person's own video, or null for any other film. */
+const cutFile = (film) => {
+  const file = path.join('src', 'films', film, 'cut.ts');
+  return fs.existsSync(file) ? file : null;
+};
+
+/** Where the cut's segments meet, in seconds from the film's frame `first`. */
+export async function joinSeconds(file, require, first = 0) {
+  const { outputFiles } = require('esbuild').buildSync({
+    stdin: { contents: `export { CUT, SOURCE } from './${file.split(path.sep).join('/')}'; export * from './src/kit/footage-time';`, resolveDir: process.cwd(), loader: 'ts' },
+    bundle: true, format: 'esm', write: false, logLevel: 'silent',
+  });
+  const { CUT, SOURCE, filmFps, placeCut } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+  const fps = filmFps(SOURCE.fps);
+  return placeCut(CUT, fps).slice(1).map((s) => (s.start - first) / fps);
+}
+
+/**
+ * Takes the clicks out of 16-bit sound at its joins. A cut lands anywhere in a wave, and the jump is heard as a click. The
+ * jump is shared out over `ms` on both sides instead, so the wave runs through it; music under the join is not dipped.
+ * (Remotion sets a volume once a picture, which is too coarse for a fade this short.) Changes the file in place.
+ */
+export function smoothJoins(wav, seconds, ms = 4) {
+  const fd = fs.openSync(wav, 'r+');
+  try {
+    const head = Buffer.alloc(4096);
+    fs.readSync(fd, head, 0, head.length, 0);
+    const chunk = (id) => {
+      for (let i = 12; i + 8 <= head.length; i += 8 + head.readUInt32LE(i + 4) + (head.readUInt32LE(i + 4) % 2)) if (head.toString('latin1', i, i + 4) === id) return i + 8;
+      return fail(`cannot read ${wav}`);
+    };
+    const fmt = chunk('fmt '), data = chunk('data');
+    const channels = head.readUInt16LE(fmt + 2), rate = head.readUInt32LE(fmt + 4);
+    if (head.readUInt16LE(fmt + 14) !== 16) fail(`${wav} is not 16-bit`);
+    const reach = Math.round((ms / 1000) * rate);
+    const EDGE = 2; // samples round the join that belong to neither side: the parts are placed to the nearest one
+    const frame = channels * 2, total = Math.floor((fs.fstatSync(fd).size - data) / frame);
+    for (const s of seconds) {
+      const join = Math.round(s * rate);
+      const first = join - EDGE - reach, count = 2 * (EDGE + reach);
+      if (first < 0 || first + count > total) continue;
+      const buf = Buffer.alloc(count * frame);
+      fs.readSync(fd, buf, 0, buf.length, data + first * frame);
+      for (let c = 0; c < channels; c++) {
+        const at = (i) => (i * channels + c) * 2;
+        const a = buf.readInt16LE(at(reach - 1)), b = buf.readInt16LE(at(reach + 2 * EDGE));
+        const put = (i, v) => buf.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v))), at(i));
+        const half = (b - a) / 2;
+        for (let k = 0; k < reach; k++) {
+          const w = (1 + Math.cos((Math.PI * k) / reach)) / 2;
+          put(reach - 1 - k, buf.readInt16LE(at(reach - 1 - k)) + half * w);
+          put(reach + 2 * EDGE + k, buf.readInt16LE(at(reach + 2 * EDGE + k)) - half * w);
+        }
+        for (let k = 0; k < 2 * EDGE; k++) put(reach + k, a + half);
+      }
+      fs.writeSync(fd, buf, 0, buf.length, data + first * frame);
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** Renders a film of the project in this folder to `out`. `range` is in the film's own frames, "0-199". */
 export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false }) {
   const m = range === undefined ? null : (/^(\d+)-(\d+)$/.exec(range) ?? fail('--range needs the first and last frame, such as 0-199'));
+  const cut = cutFile(film);
+  if (cut) fast = true; // the shutter pass would blur a real picture twice, and every picture of it moves
+  const require = createRequire(path.join(process.cwd(), 'package.json'));
   let cli;
   try {
-    const require = createRequire(path.join(process.cwd(), 'package.json'));
     cli = path.join(path.dirname(require.resolve('@remotion/cli/package.json')), 'remotion-cli.js');
   } catch {
     fail('Remotion is not installed here: run npm install in the film project first.');
@@ -176,6 +241,14 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
     if (muted) run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-c', 'copy', '-movflags', '+faststart', out]);
     else {
       remotion(['render', bundle, 'Sound', file('sound.wav'), '--codec=wav', '--scale=0.1', ...(range ? [`--frames=${range}`] : []), props('sound.json'), ...flags]);
+      if (cut) {
+        const from = m ? Number(m[1]) : 0;
+        try {
+          smoothJoins(file('sound.wav'), await joinSeconds(cut, require, from));
+        } catch (e) {
+          console.error(`the joins of the sound are left as they are: ${e.message.split('\n')[0]}`);
+        }
+      }
       loudMux(silent, file('sound.wav'), out);
     }
   } finally {

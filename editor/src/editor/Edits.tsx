@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconCheck, IconPointer, IconPlayerStopFilled } from '@tabler/icons-react';
+import { IconArrowBackUp, IconCheck, IconPointer, IconPlayerStopFilled, IconScissors } from '@tabler/icons-react';
 import { useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Badge } from '@/components/wensity/badge';
@@ -76,11 +76,29 @@ function EditItem({ edit: e, onSeek }: { edit: Edit; onSeek: (e: Edit) => void }
   );
 }
 
-export function Edits({ edits, onSeek }: { edits: Edit[]; onSeek: (e: Edit) => void }) {
+const VIDEO_IDEAS = ['Cut the pauses', 'Add captions', 'Make it shorter'];
+
+type Props = { edits: Edit[]; onSeek: (e: Edit) => void; /** the open film is the person's own video */ footage?: boolean; onAsk: (request: string) => Promise<boolean> };
+export function Edits({ edits, onSeek, footage, onAsk }: Props) {
+  const [asking, setAsking] = useState(false);
+  const ask = async (request: string) => {
+    setAsking(true);
+    await onAsk(request);
+    setAsking(false);
+  };
   if (!edits.length) return (
       <div className="flex flex-col items-center gap-3 px-8 py-12 text-center text-sm text-muted-foreground">
-        <IconPointer className="size-6" aria-hidden />
-        <p>Click anything in the film, or drag a box round it, and say what should change.</p>
+        {footage ? <IconScissors className="size-6" aria-hidden /> : <IconPointer className="size-6" aria-hidden />}
+        <p>{footage ? 'Say what should change, or start with one of these.' : 'Click anything in the film, or drag a box round it, and say what should change.'}</p>
+        {footage && (
+          <div className="flex flex-wrap justify-center gap-1.5">
+            {VIDEO_IDEAS.map((i) => (
+              <Button key={i} size="sm" variant="outline" disabled={asking} onClick={() => ask(i)}>
+                {i}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
     );
   return (

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createBuilder } from './build.mjs';
 import { createExporter, exportRequest } from './export.mjs';
 import { createEdits, typeCheck } from './edits.mjs';
+import { isVideo } from './footage.mjs';
 import { loadPieces, loadSkills, referencesDir } from './library.mjs';
 import { createTaste } from './taste.mjs';
 
@@ -89,7 +90,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     exporter,
     last: () => last,
     file: builder.file,
-    state: () => ({ project: path.basename(root), root, film, build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
+    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
     routes: {
       'export/start': (b) => exporter.start(b, (name) => /^\w[\w-]{0,79}$/.test(name)),
       'export/stop': () => exporter.stop(),

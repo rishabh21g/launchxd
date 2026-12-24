@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mayShow } from './board.mjs';
-import { createMaker, loadMake, readBrief } from './make.mjs';
+import { createMaker, loadMake, readBrief, readVideo } from './make.mjs';
 import { runner } from './proc.mjs';
 import { inside, loadTools } from './project.mjs';
 import { openSession } from './session.mjs';
@@ -69,6 +69,8 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   };
   const state = () => ({
     agent: agent.name,
+    agentId: agent.id ?? null,
+    agents: agent.agents?.() ?? [],
     problem,
     make: maker?.view() ?? null,
     ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), skills: agentsReady(cwd), installing, blocked }),
@@ -100,7 +102,9 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
 
   /** Asks again whether the agent can work: before a film is made, and when the page comes back into view. */
   const checkAgent = async () => {
+    const { id } = agent;
     const now = (await agent.problem?.()) ?? null;
+    if (agent.id !== id) return checkAgent(); // another was picked while this one was asked
     if (JSON.stringify(now) !== JSON.stringify(problem)) {
       problem = now;
       emit('problem', problem);
@@ -108,10 +112,27 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     return problem;
   };
 
+  /** An agent can be good for edits and still not make a whole film. */
+  const canMake = () => {
+    if (agent.makes === false) throw new Error(`${agent.name} can edit a film but not make one yet. Pick ${agent.agents().find((a) => a.makes)?.name ?? 'another agent'} to make it.`);
+  };
+
   const startRoutes = {
     'agent/check': async () => ({ problem: await checkAgent() }),
+    'agent/use': async (b) => {
+      if (!agent.agents?.().some((a) => a.id === b.id)) throw new Error('That agent is not one of the choices.');
+      if (held()) throw new Error('A film is being made. Stop it first.');
+      if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
+      if (b.id !== agent.id) {
+        agent.use(b.id);
+        problem = null; // it was the other one's
+        renew();
+      }
+      return { problem: await checkAgent() };
+    },
     'start/create': async (b) => {
       busy();
+      canMake();
       if (await checkAgent()) throw new Error(problem.say);
       busy(); // a second press may have come in while that was asked
       if (!agentsReady(cwd)) throw new Error('Install the LaunchXd agents first.');
@@ -119,6 +140,16 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       const images = (b.images ?? []).slice(0, 12).map((id) => uploads.use(id, 'image'));
       const clip = b.clip ? uploads.use(b.clip, 'clip') : null;
       maker = makerFor({ ...brief, root: path.join(cwd, brief.name), images, clip });
+      void maker.start();
+    },
+    // the person's own video: no agent takes part, so none has to be signed in
+    'start/video': async (b) => {
+      busy();
+      if (!agentsReady(cwd)) throw new Error('Install the LaunchXd agents first.');
+      readVideo(b, '', cwd); // refused before the video is taken: an upload can be used once
+      const video = uploads.use(b.video, 'video');
+      const brief = readVideo(b, path.basename(video), cwd);
+      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video });
       void maker.start();
     },
     'start/open': async (b) => {
@@ -160,6 +191,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     'make/continue': (b) => {
       if (!maker) throw new Error('There is nothing to continue.');
       busy();
+      if (maker.view().kind !== 'video') canMake(); // a video project is set up without an agent
       maker.resume({ without: b.without === true, clip: b.clip ? uploads.use(b.clip, 'clip') : null });
     },
   };
@@ -256,6 +288,8 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       if (!file || !fs.statSync(file).isFile()) return deny(404, 'Not found.');
       return sendFile(req, res, file);
   }));
+
+  server.requestTimeout = 0; // a video of gigabytes can take longer to arrive than Node waits by default
 
   if (root) {
     const saved = loadMake(root);

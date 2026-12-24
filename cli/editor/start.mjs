@@ -11,6 +11,7 @@ import { isFilm } from './project.mjs';
 const KINDS = {
   image: { types: /\.(png|jpe?g|webp|svg|gif|avif)$/i, max: 25e6, say: 'Pictures can be PNG, JPG, WebP, SVG, GIF or AVIF, up to 25 MB.' },
   clip: { types: /\.(mp4|mov|webm|m4v|mkv)$/i, max: 600e6, say: 'A clip can be MP4, MOV, WebM or MKV, up to 600 MB.' },
+  video: { types: /\.(mp4|mov|webm|m4v|mkv)$/i, max: 4e9, say: 'A video can be MP4, MOV, WebM or MKV, up to 4 GB.' },
 };
 
 /** Films in this folder and the folders in it, newest first. */
@@ -34,8 +35,10 @@ export function listFilms(cwd) {
   return out.sort((a, b) => b.at - a.at).slice(0, 24);
 }
 
-/** All five agents are here, and new enough to make films with (the kit's scripts keep to the film's folder). */
-export const agentsReady = (cwd) => !missingAgents(cwd).length && fs.existsSync(path.join(skillDir(cwd, 'launchxd'), 'kit', 'scripts', 'safe.mjs'));
+/** What a kit new enough for this editor has: scripts that keep to the film's folder, and a start for the person's own video. */
+const NEEDS = ['scripts/safe.mjs', 'starter/Video.tsx'];
+/** All five agents are here and new enough. Older ones count as missing, so they are installed again. */
+export const agentsReady = (cwd) => !missingAgents(cwd).length && NEEDS.every((f) => fs.existsSync(path.join(skillDir(cwd, 'launchxd'), 'kit', f)));
 
 /** Files dropped on the start screen wait in a temporary folder until there is a film to put them in. */
 export function createUploads() {

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { changesSince, readOrNull, readSrc } from './files.mjs';
+import { isVideo } from './footage.mjs';
 import { unpatch } from './merge.mjs';
 import { editPrompt, repairPrompt } from './prompt.mjs';
 
@@ -113,7 +114,7 @@ export function createEdits({ held = () => false, root, pieces = [], agent, tast
       if (r.sessionId) sessionId = r.sessionId;
       return r;
     };
-    const prompt = editPrompt({ ...e, piece: pieces.find((p) => p.name === e.piece), taste: taste.rules(), skillDir });
+    const prompt = editPrompt({ ...e, piece: pieces.find((p) => p.name === e.piece), taste: taste.rules(), skillDir, footage: isVideo(root) });
     let r = await run(prompt, sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet
     if (!r.ok && !signal.aborted && sessionId && /no conversation|session/i.test(r.error ?? '') && !touched.size) {

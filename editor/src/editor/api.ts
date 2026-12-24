@@ -15,17 +15,39 @@ export async function post(path: string, body: object = {}): Promise<Record<stri
   return false;
 }
 
-/** Hands a file to the local server. Returns its id, or null after saying what went wrong. */
-export async function upload(file: File, kind: 'image' | 'clip'): Promise<{ id: string; name: string } | null> {
+type Sending = { onProgress?: (sent: number) => void; signal?: AbortSignal };
+
+/** Hands a file to the local server, saying how much has gone. Rejects with words for the person. */
+export function send(file: File, kind: 'image' | 'clip' | 'video', { onProgress, signal }: Sending = {}) {
+  return new Promise<{ id: string; name: string }>((resolve, reject) => {
+    const x = new XMLHttpRequest(); // fetch cannot tell how much of a body has gone
+    const lost = () => reject(new Error('That file could not be added. Is the editor still running?'));
+    x.open('POST', `/api/start/upload?${new URLSearchParams({ name: file.name, kind })}`);
+    x.setRequestHeader('content-type', 'application/octet-stream');
+    x.upload.onprogress = (e) => onProgress?.(e.loaded);
+    x.onerror = lost;
+    x.onload = () => {
+      try {
+        const data = JSON.parse(x.responseText);
+        if (x.status === 200) resolve(data);
+        else reject(new Error(data.error));
+      } catch {
+        lost();
+      }
+    };
+    signal?.addEventListener('abort', () => x.abort());
+    x.send(file);
+  });
+}
+
+/** The same, with a failure shown as a toast. Returns null then. */
+export async function upload(file: File, kind: 'image' | 'clip') {
   try {
-    const r = await fetch(`/api/start/upload?${new URLSearchParams({ name: file.name, kind })}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file });
-    const data = await r.json();
-    if (r.ok) return data;
-    toast.error(data.error);
-  } catch {
-    toast.error('That file could not be added.');
+    return await send(file, kind);
+  } catch (e) {
+    toast.error((e as Error).message);
+    return null;
   }
-  return null;
 }
 
 export type Server = FilmServer | StartServer;

@@ -8,7 +8,7 @@
 const { spawn } = require("node:child_process");
 
 const REPO = "rishabh21g/launchxd";
-const EDITOR_FLAGS = /^--(film|port|no-open)(=|$)/;
+const EDITOR_FLAGS = /^--(agent|film|port|no-open)(=|$)/;
 const args = process.argv.slice(2);
 
 if (args[0] === "-h" || args[0] === "--help") {
@@ -17,6 +17,7 @@ if (args[0] === "-h" || args[0] === "--help") {
 Installs LaunchXd's five agents if they are missing, then opens the editor in your browser. In a film's folder it opens
 that film. Anywhere else it opens the start screen: say what the film is about and watch it being made.
 
+  --agent <a>   edit with claude or codex, and remember it (making a film needs claude)
   --film <id>   open this film (a key in src/films.ts)
   --port <n>    use this port (default 4117, or a free one)
   --no-open     print the link without opening the browser

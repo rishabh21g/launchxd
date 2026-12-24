@@ -23,7 +23,7 @@ export function Workboard({ make, board }: { make: Make; board: Board }) {
         <TextShimmer text={make.activity ?? 'Getting started'} className="font-heading text-lg font-medium tracking-[-0.02em]" />
       </div>
       {empty ? (
-        <p className="grid flex-1 place-items-center text-sm text-muted-foreground">Your film appears here as it is made</p>
+        <p className="grid flex-1 place-items-center text-sm text-muted-foreground">{make.kind === 'video' ? 'Your video appears here once it is read' : 'Your film appears here as it is made'}</p>
       ) : (
         <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[3fr_2fr]">
           <div className="flex min-h-0 flex-col gap-3">

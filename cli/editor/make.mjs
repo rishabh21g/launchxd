@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readBoard } from './board.mjs';
 import { needFfmpeg } from './ffmpeg.mjs';
+import { originalOf, readFootage } from './footage.mjs';
 import { skillDir } from './library.mjs';
 import { makePrompt, repairPrompt } from './prompt.mjs';
 import { runner } from './proc.mjs';
@@ -15,7 +16,7 @@ import { writeJson } from './taste.mjs';
 
 export const SHAPES = { wide: [1920, 1080], vertical: [1080, 1920], square: [1080, 1080] };
 export const LENGTHS = ['auto', '15', '30', '45', '60'];
-const LABELS = { setup: 'Set up the film', reference: 'Study the reference', build: 'Direct and build', check: 'Check the film' };
+const LABELS = { setup: 'Set up the film', footage: 'Read your video', reference: 'Study the reference', build: 'Direct and build', check: 'Check the film' };
 const FILM = path.join('src', 'films', 'main', 'Film.tsx');
 
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-$/, '');
@@ -32,6 +33,21 @@ export const webLink = (text) => {
   return u.href;
 };
 
+/** A folder name nothing has yet. */
+const freeName = (base, cwd) => {
+  let name = base;
+  for (let i = 2; fs.existsSync(path.join(cwd, name)); i++) name = `${base}-${i}`;
+  return name;
+};
+
+/** Checks what came with the person's own video. `file` is its name; what they want done to it can wait. */
+export function readVideo(b, file, cwd) {
+  const prompt = String(b.prompt ?? '').trim();
+  if (prompt.length > 4000) throw new Error('Keep what should change under 4000 characters.');
+  const want = slug(String(b.name ?? '')) || slug(path.parse(file).name);
+  return { kind: 'video', prompt, shape: 'wide', name: freeName(b.name && want ? want : want && want !== 'video' ? `${want.replace(/-video$/, '')}-video` : 'my-video', cwd) };
+}
+
 /** Checks what the start screen sent. Throws words the person can act on. */
 export function readBrief(b, cwd) {
   const prompt = String(b.prompt ?? '').trim();
@@ -42,9 +58,7 @@ export function readBrief(b, cwd) {
   if (!LENGTHS.includes(b.length ?? 'auto')) throw new Error('Pick a length.');
   const want = slug(String(b.name ?? '')) || (product ? slug(new URL(product).hostname.replace(/^www\./, '').split('.')[0]) : slug(prompt.split(/\s+/).slice(0, 4).join(' '))) || 'film';
   const base = b.name || want.endsWith('film') ? want : `${want}-film`;
-  let name = base;
-  for (let i = 2; fs.existsSync(path.join(cwd, name)); i++) name = `${base}-${i}`;
-  return { prompt, product, reference: webLink(b.reference), shape: b.shape ?? 'wide', length: b.length ?? 'auto', name };
+  return { prompt, product, reference: webLink(b.reference), shape: b.shape ?? 'wide', length: b.length ?? 'auto', name: freeName(base, cwd) };
 }
 
 const referenceScript = (python, dir) => `// Runs the Inspire agent's scripts for this film: node scripts/reference.mjs <style|match> ...  (written by the editor)
@@ -60,6 +74,9 @@ if (!Object.hasOwn(scripts, name)) {
 process.exit(spawnSync(${JSON.stringify(python)}, [scripts[name], ...args], { stdio: 'inherit' }).status ?? 1);
 `;
 
+/** The rate the film plays at: the video's own, as its cut.ts has it. */
+const filmFps = (root) => Number(/\bfps: (\d+)/.exec(fs.readFileSync(path.join(root, 'src', 'films', 'main', 'cut.ts'), 'utf8'))?.[1] ?? 30);
+
 const file = (root) => path.join(root, '.launchxd', 'make.json');
 /** The making of a film opened again later; one cut off by closing the editor can be continued. */
 export function loadMake(root) {
@@ -72,7 +89,7 @@ export function loadMake(root) {
 }
 
 /**
- * @param state a new brief from readBrief with { root, images, clip }, or what loadMake gave back
+ * @param state a new brief from readBrief with { root, images, clip }, one from readVideo with { root, video }, or what loadMake gave back
  * @param hooks { emit, opened(root), session() -> { build, check, taste }, ended() }
  */
 export function createMaker({ state, agent, home = path.join(os.homedir(), '.launchxd'), hooks, tools = {} }) {
@@ -81,15 +98,17 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
   let ctl = null;
   let going = null;
   const has = (step) => m.done.includes(step);
-  const steps = () => (m.reference || m.clip ? ['setup', 'reference', 'build', 'check'] : ['setup', 'build', 'check']);
-  const view = () => ({ status: m.status, activity: m.activity, error: m.error, summary: m.summary, name: m.name, failedAt: m.failedAt ?? null, blank: blank(), log: m.log.slice(-12), board: readBoard(root, m.study), steps: steps().map((s) => ({ id: s, label: LABELS[s], state: has(s) ? 'done' : m.at === s && m.status === 'running' ? 'now' : 'next' })) });
+  const video = m.kind === 'video';
+  const steps = () => (video ? ['setup', 'footage'] : m.reference || m.clip ? ['setup', 'reference', 'build', 'check'] : ['setup', 'build', 'check']);
+  const view = () => ({ kind: m.kind ?? 'film', status: m.status, activity: m.activity, error: m.error, summary: m.summary, name: m.name, failedAt: m.failedAt ?? null, blank: blank(), log: m.log.slice(-12), board: readBoard(root, m.study), steps: steps().map((s) => ({ id: s, label: LABELS[s], state: has(s) ? 'done' : m.at === s && m.status === 'running' ? 'now' : 'next' })) });
   const starter = () => (fs.existsSync(path.join(root, FILM)) ? createHash('sha256').update(fs.readFileSync(path.join(root, FILM))).digest('hex') : null);
   // until the agent writes the film there is only the kit's placeholder, which nobody should mistake for theirs
   const blank = () => m.status !== 'done' && (!has('setup') || starter() === m.starter);
   let shown = '';
-  const put = (patch) => {
+  /** `same` says the activity is the last one, further along: it takes that line's place. */
+  const put = (patch, same = false) => {
     Object.assign(m, patch);
-    if (patch.activity) m.log = [...m.log, { at: Date.now(), text: patch.activity }].slice(-60);
+    if (patch.activity) m.log = [...(same ? m.log.slice(0, -1) : m.log), { at: Date.now(), text: patch.activity }].slice(-60);
     if (fs.existsSync(path.join(root, 'src'))) writeJson(file(root), m);
     hooks.emit('make', view());
   };
@@ -106,13 +125,27 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
     return r;
   };
 
+  /** Moves the video in under its own kind of name. Written beside its place first: half a video must not pass for it. */
+  const keepOriginal = async (from) => {
+    if (!from || !fs.existsSync(from)) throw new Error('Your video is no longer here. Start again and add it once more.');
+    const to = path.join(root, 'footage', `original${path.extname(from).toLowerCase()}`);
+    const half = path.join(root, 'footage', '.original');
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    // the same disk only renames it; another has to copy, which for gigabytes must not hold up the server
+    await fs.promises.rename(from, half).catch(() => fs.promises.copyFile(from, half));
+    fs.renameSync(half, to);
+    fs.rmSync(path.dirname(from), { recursive: true, force: true });
+    return to;
+  };
+
   const work = {
-    async setup(run) {
+    async setup(run, signal) {
       const skill = skillDir(path.dirname(root), 'launchxd');
       const make = skill && path.join(skill, 'kit', 'scripts', 'new-film.mjs');
       if (!make || !fs.existsSync(make)) throw new Error('The LaunchXd agents are not installed. Install them, then continue.');
       // an older kit's scripts trust the film's source and whatever path they are given; an agent supplies both
       if (!fs.existsSync(path.join(path.dirname(make), 'safe.mjs'))) throw new Error('The LaunchXd agents here are an older version. Close the editor and run npx launchxd again to update them, then continue.');
+      if (video && !fs.existsSync(path.join(skill, 'kit', 'starter', 'Video.tsx'))) throw new Error('The LaunchXd agents here cannot edit your own video yet. Close the editor and run npx launchxd again to update them, then continue.');
       // before anything is downloaded or an agent is paid for
       await (tools.ffmpeg ?? needFfmpeg)(run);
       const [w, h] = SHAPES[m.shape];
@@ -120,9 +153,14 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
         // copied beside its place and moved there whole, so stopping halfway leaves no half film
         const half = path.join(path.dirname(root), `.${path.basename(root)}.making`);
         fs.rmSync(half, { recursive: true, force: true });
-        await must(run(process.execPath, [make, half, '--name', m.name, '--no-install']));
+        await must(run(process.execPath, [make, half, '--name', m.name, '--no-install', ...(video ? ['--video'] : [])]));
         fs.renameSync(half, root);
         put({});
+      }
+      if (video && !originalOf(root)) {
+        put({ activity: 'Putting your video in the project' });
+        put({ video: await keepOriginal(m.video) });
+        if (signal.aborted) return;
       }
       if (m.shape !== 'wide') {
         const films = path.join(root, 'src', 'films.ts');
@@ -150,6 +188,18 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       if (!fs.existsSync(path.join(root, 'node_modules', '.package-lock.json')) || !installed()) await must((tools.install ?? ((r) => r(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], { shell: process.platform === 'win32' })))(run));
       m.starter = starter();
       await hooks.opened(root);
+    },
+
+    async footage(run, signal) {
+      const original = originalOf(root);
+      if (!original) throw new Error('The video is no longer in the project. Start again with it.');
+      const say = (activity, same) => !signal.aborted && put({ activity }, same);
+      const { problem } = await (tools.footage ?? readFootage)({ root, original, home, run, say, signal, transcriber: tools.transcriber });
+      put({ activity: 'Opening your video' });
+      const b = await hooks.session().build();
+      if (!b.ok) throw new Error(b.errors.map((e) => `${e.file ?? ''}${e.line ? `:${e.line}` : ''} ${e.text}`.trim()).join('\n'));
+      put({ summary: ['Your video is ready. Say what should change.', problem].filter(Boolean).join(' ') });
+      if (problem) hooks.emit('notice', { message: problem });
     },
 
     async reference(run) {
@@ -254,6 +304,8 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       clearInterval(eye);
       ctl = null;
       hooks.ended?.();
+      // what they asked for along with the video is their first edit, as if typed once it was open
+      if (video && m.status === 'done' && m.prompt) hooks.session().edits.add({ request: m.prompt, film: 'main', frame: 0, fps: filmFps(root) });
     },
     stop: () => ctl?.abort(),
     /** Goes on from the step that did not finish; `without` drops the reference, `clip` replaces it. */

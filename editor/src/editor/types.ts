@@ -45,6 +45,8 @@ export type Board = { pictures: { file: string; label: string; at: number }[]; n
 /** What stops the agent from working at all, and how to put it right. */
 export type Problem = { say: string; link: string | null; command: string | null };
 export type Make = {
+  /** a film from a brief, or the person's own video made ready to edit */
+  kind?: 'film' | 'video';
   status: 'running' | 'stopped' | 'failed' | 'done';
   activity: string | null;
   error: string | null;
@@ -58,5 +60,8 @@ export type Make = {
   steps: { id: string; label: string; state: 'done' | 'now' | 'next' }[];
 };
 export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped'; film: string; file: string | null; error: string | null; at: number } | null; folder: string; browse: boolean };
-export type FilmServer = { mode: 'film'; online: boolean; agent: string; problem: Problem | null; make: Make | null; stage: string; project: string; root: string; film: string | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
-export type StartServer = { mode: 'start'; online: boolean; agent: string; problem: Problem | null; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };
+/** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
+export type Agent = { id: string; name: string; makes: boolean };
+type Agents = { agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };
+export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
+export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };

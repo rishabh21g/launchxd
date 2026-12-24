@@ -9,6 +9,7 @@ import { FileButton } from './FileButton';
 import type { Make } from './types';
 
 const TITLE: Record<Make['status'], string> = { running: 'Making your film', stopped: 'Stopped', failed: 'It needs you', done: 'Your film is ready' };
+const VIDEO_TITLE: typeof TITLE = { ...TITLE, running: 'Getting your video ready', done: 'Your video is ready' };
 
 /** How the film is coming along, and what to do when it stops. */
 type Props = { make: Make; onRestart?: () => void; follow?: boolean; onFollow?: (on: boolean) => void };
@@ -31,7 +32,7 @@ export function MakeCard({ make, onRestart, follow, onFollow }: Props) {
   return (
     <section data-surface="panel" className="relative m-3 rounded-lg border p-4 text-sm" aria-live="polite">
       {make.status === 'running' && <BorderBeam size={70} duration={6} colorFrom="var(--flare)" colorTo="var(--paper)" />}
-      <h2 className="font-heading text-base font-medium tracking-[-0.02em]">{TITLE[make.status]}</h2>
+      <h2 className="font-heading text-base font-medium tracking-[-0.02em]">{(make.kind === 'video' ? VIDEO_TITLE : TITLE)[make.status]}</h2>
       {make.status === 'done' ? (
         <p className="mt-1.5 text-muted-foreground select-text">{make.summary}</p>
       ) : (

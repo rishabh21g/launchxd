@@ -60,6 +60,7 @@ beforeEach(async () => {
      fs.writeFileSync(path.join(d, 'src/films.ts'), '  main: { component: Film, duration, fps: 30 },'); fs.writeFileSync(path.join(d, '${FILM}'), 'Replace me');`,
   );
   put(path.join(kit, 'kit/scripts/safe.mjs'), '');
+  put(path.join(kit, 'kit/starter/Video.tsx'), '');
   const s = path.join(cwd, 'skills/launchxd-inspire');
   put(path.join(s, 'SKILL.md'), '');
   for (const a of ['assets', 'studio', 'talking-head']) put(path.join(cwd, `skills/launchxd-${a}/SKILL.md`), '');
