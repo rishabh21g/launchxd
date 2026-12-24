@@ -38,7 +38,7 @@ export function Transport({ stage, total }: { stage: Stage; total?: number }) {
           stage.seek(f);
         }}
       />}
-      <span className="w-24 pl-3 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+      <span className="min-w-24 px-3 font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
         {frame} / {(total ?? film?.duration ?? 1) - 1} f
       </span>
       <Button variant="ghost" size="icon" aria-label={muted ? 'Turn sound on' : 'Mute'} title={`${muted ? 'Turn sound on' : 'Mute'} (M)`} onClick={stage.mute}>

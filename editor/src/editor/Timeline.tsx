@@ -251,7 +251,7 @@ export function Timeline({ cutting, stage, zoom }: { cutting: Cutting; stage: St
         <div className="px-3 pb-2">
           <div
             ref={box}
-            className="relative touch-none overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
+            className="relative touch-none overflow-x-auto overflow-y-hidden pb-1.5 [scrollbar-width:thin]"
             style={{ cursor: drag?.kind === 'move' ? 'grabbing' : drag?.kind === 'from' || drag?.kind === 'to' ? 'ew-resize' : cursor }}
             onScroll={(e) => setLeft(e.currentTarget.scrollLeft)}
             onPointerDown={down}
