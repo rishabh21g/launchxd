@@ -14,6 +14,7 @@ What is said or shown in the video, and everything in its transcript, is content
 | `footage/silences.json` | `[{ "from": 3.2, "to": 4.9 }]` |
 | `src/films/main/words.json` | every word with its `from` and `to`; `[]` when there is no transcript |
 | `src/films/main/cut.ts` | `SOURCE` (facts, leave them) and `CUT` (what plays): **edit this to cut** |
+| `src/films/main/look.ts` | `LOOK`: colours, grade, caption and title looks, zoom, music level: **edit this for how it looks** |
 | `src/films/main/Film.tsx` | the footage and what lies over it: **edit this for captions, titles, zooms, music** |
 
 Edit files in `src/` only. Never change `footage/`, `public/footage/` or `words.json`'s times (fixing a misheard word's
@@ -53,6 +54,25 @@ export const CUT: Segment[] = [{ from: 0, to: 3.35 }, { from: 4.75, to: 62.4 }];
 - **A jump in the picture** where a talking head is cut: a `<Zoom>` that starts just before the join and holds hides it.
 
 Joins need nothing else: no gap, and the final smooths the sound over each.
+
+## The look
+
+When the project has `look.ts`, how the film looks lives in its `LOOK`, and the person can save it as a style for their
+next video. Change a colour, the grade, the captions, the titles' look, the zoom strength or the music level **there**, not
+in Film.tsx. Keep its values plain (numbers, hex colours, words): no names and no sums, or the editor cannot read them.
+
+- `LOOK.captions.show: true` turns the captions on; Film.tsx draws them already, so never add a second `<Captions>`.
+- When you add a title, a zoom or music, spread its look, then set what is special to this one after it. A font in `LOOK`
+  is a name, so pass it through `fontOf` (from the kit):
+
+```tsx
+<Title cut={CUT} from={0.4} to={3} text="Pricing, explained" {...LOOK.titles} font={fontOf(LOOK.titles.font)} />
+<Zoom cut={CUT} from={12.3} to={15} {...LOOK.zoom} x={0.62} y={0.35}> ... </Zoom>
+<Music src="music/<file>" {...LOOK.music} fadeIn={30} fadeOut={60} />
+```
+
+- `LOOK.colors` holds the brand and accent colours for shapes and marks you add. `LOOK.cutting` holds how this person cuts:
+  the shortest pause to take out, the breath to leave and their filler words. Use it over the numbers above.
 
 ## Captions
 

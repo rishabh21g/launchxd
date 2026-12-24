@@ -8,7 +8,8 @@
 // library-objects, library-grounds, library-designs) into <folder>, then installs the packages (skip with --no-install, e.g. when a node_modules folder
 // sits in a parent folder already).
 // --video: a film that edits a person's own video (references/footage.md): Film.tsx plays public/footage/clip.mp4 through
-// src/films/main/cut.ts, with words.json beside it. Both start as placeholders for whoever reads the video.
+// src/films/main/cut.ts, with words.json beside it. Both start as placeholders for whoever reads the video. look.ts holds
+// its colours, grade, captions, titles, zoom and music level.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -78,6 +79,26 @@ if (video) {
     ].join('\n'),
   );
   fs.writeFileSync(path.join(main, 'words.json'), '[]\n');
+  // the editor writes this same file (cli/editor/styles.mjs); a test holds the two equal
+  fs.writeFileSync(
+    path.join(main, 'look.ts'),
+    [
+      '// How this film looks: colours, grade, captions, titles, zoom, music level and cutting habits. The editor reads and',
+      '// writes these values, so keep them plain: no names, no sums.',
+      "import type { Look } from '../../kit';",
+      '',
+      'export const LOOK: Look = {',
+      "  colors: { brand: '#ffffff', accent: '#ff5b2e' },",
+      '  grade: { brightness: 1, contrast: 1, saturation: 1, warmth: 0 },',
+      "  captions: { show: false, font: 'inter', size: 58, weight: 620, color: '#ffffff', highlight: null, y: null },",
+      "  titles: { font: 'inter', size: 112, weight: 560, color: '#ffffff', place: 'center' },",
+      '  zoom: { scale: 1.35, into: 0.7, out: 0.7 },',
+      '  music: { volume: 0.12 },',
+      "  cutting: { pause: 0.6, breath: 0.15, fillers: ['um', 'uh', 'er', 'erm', 'hmm'] },",
+      '};',
+      '',
+    ].join('\n'),
+  );
 }
 fs.rmSync(path.join(out, 'starter'), { recursive: true, force: true });
 fs.writeFileSync(

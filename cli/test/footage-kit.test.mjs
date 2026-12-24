@@ -8,6 +8,7 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { joinSeconds, smoothJoins } from '../../skills/launchxd/kit/scripts/master.mjs';
+import { cleanLook, DEFAULT_LOOK, readLook, writeLook } from '../editor/styles.mjs';
 import { plain } from '../../skills/launchxd/kit/scripts/plain.mjs';
 
 const kit = fileURLToPath(new URL('../../skills/launchxd/kit/', import.meta.url));
@@ -83,7 +84,7 @@ test('only a --video project gets the video starter, and its joins can be read f
   assert.deepEqual(fs.readdirSync(main(blank, '')), ['Film.tsx']);
   assert.equal(fs.readFileSync(main(blank, 'Film.tsx'), 'utf8'), fs.readFileSync(path.join(kit, 'starter/Film.tsx'), 'utf8'));
   const video = scaffold('video', '--video');
-  assert.deepEqual(fs.readdirSync(main(video, '')).sort(), ['Film.tsx', 'cut.ts', 'words.json']);
+  assert.deepEqual(fs.readdirSync(main(video, '')).sort(), ['Film.tsx', 'cut.ts', 'look.ts', 'words.json']);
   assert.deepEqual(JSON.parse(fs.readFileSync(main(video, 'words.json'), 'utf8')), []);
   for (const root of [blank, video]) assert.equal(fs.existsSync(path.join(root, 'starter')), false);
   const film = fs.readFileSync(main(video, 'Film.tsx'), 'utf8');
@@ -123,4 +124,42 @@ test('the final finds its joins in the cut, from the first frame it renders', { 
   } finally {
     process.chdir(before);
   }
+});
+
+test('a new video film has the look the editor knows, in the words the editor would write', () => {
+  const root = scaffold('look', '--video');
+  assert.deepEqual(readLook(root), { look: DEFAULT_LOOK, wired: true });
+  const written = fs.readFileSync(main(root, 'look.ts'), 'utf8');
+  writeLook(root, DEFAULT_LOOK);
+  assert.equal(fs.readFileSync(main(root, 'look.ts'), 'utf8'), written);
+  fs.rmSync(main(root, 'look.ts'));
+  writeLook(root, DEFAULT_LOOK);
+  assert.equal(fs.readFileSync(main(root, 'look.ts'), 'utf8'), written);
+});
+test('a neutral grade adds no filter, and every font a look may name is in the kit', async () => {
+  // without the font packages, which only a bundler can import
+  fs.writeFileSync(path.join(dir, 'fonts.mts'), fs.readFileSync(path.join(kit, 'src/kit/fonts.ts'), 'utf8').replace(/^import .*$/gm, ''));
+  fs.writeFileSync(path.join(dir, 'look.mts'), fs.readFileSync(path.join(kit, 'src/kit/look.ts'), 'utf8').replace("'./fonts'", "'./fonts.mts'"));
+  const { fontOf, gradeFilter } = await import(pathToFileURL(path.join(dir, 'look.mts')));
+  const { fonts } = await import(pathToFileURL(path.join(dir, 'fonts.mts')));
+  const grade = (g) => gradeFilter({ ...DEFAULT_LOOK.grade, ...g });
+  assert.equal(grade({}), '');
+  assert.equal(grade({ brightness: 1.1, contrast: 0.9, saturation: 0 }), 'brightness(1.1) contrast(0.9) saturate(0)');
+  assert.equal(grade({ warmth: 1 }), 'saturate(1.429) sepia(0.3)');
+  assert.equal(grade({ warmth: -1 }), 'saturate(1.429) invert(1) sepia(0.3) invert(1)');
+  for (const name of Object.keys(fonts)) {
+    assert.equal(fontOf(name), fonts[name]);
+    assert.equal(cleanLook({ titles: { font: name } }).titles.font, name);
+  }
+});
+test('a new video film type-checks, with everything in its look in use', { skip: !fs.existsSync(path.join(kit, 'node_modules/typescript')) && 'the kit is not installed', timeout: 120000 }, () => {
+  const root = scaffold('types', '--video');
+  fs.symlinkSync(fs.realpathSync(path.join(kit, 'node_modules')), path.join(root, 'node_modules'), 'junction');
+  const film = main(root, 'Film.tsx');
+  fs.writeFileSync(film, fs.readFileSync(film, 'utf8') + `
+import { Music, Title, Zoom } from '../../kit';
+export const More = () => <Zoom cut={CUT} from={1} to={2} {...LOOK.zoom}><Title cut={CUT} from={1} to={2} text="a" {...LOOK.titles} font={fontOf(LOOK.titles.font)} /><Music src="a" {...LOOK.music} /></Zoom>;
+`);
+  const r = spawnSync(process.execPath, [path.join(kit, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', root], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout);
 });

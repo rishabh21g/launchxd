@@ -8,6 +8,9 @@ export * from './ui';
 export * from './turns';
 export * from './sound';
 export * from './footage';
+export { fontOf, gradeFilter } from './look';
+// named, because the library's screens have a Look of their own: a film's look.ts means this one
+export type { Look, LookFont } from './look';
 export * from './icons';
 export * from './imagery';
 export * from './gl';
