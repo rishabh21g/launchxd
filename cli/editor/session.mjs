@@ -12,8 +12,9 @@ import { loadMake } from './make.mjs';
 import { createPages } from './pages.mjs';
 import { runner } from './proc.mjs';
 import { readReference } from './reference.mjs';
+import { cleanLook, createStyles, DEFAULT_LOOK, readLook } from './styles.mjs';
 import { readStrip, savedStrip } from './strip.mjs';
-import { createTaste } from './taste.mjs';
+import { createTaste, writeJson } from './taste.mjs';
 
 const SUGGEST_AFTER = 3;
 
@@ -33,6 +34,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     if (!closed) {
       emit('build', buildState());
       showCut();
+      showStyles();
     }
     return last;
   };
@@ -78,6 +80,41 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     return { rev: cuts.state().rev };
   };
 
+  // Styles: the film's look is in its look.ts, but how it is cut is the person's own setting, kept beside the film.
+  const styles = createStyles(home);
+  const habitsFile = path.join(root, '.launchxd', 'habits.json');
+  const lookNow = () => readLook(root)?.look ?? structuredClone(DEFAULT_LOOK);
+  const habits = () => {
+    try {
+      return cleanLook({ cutting: JSON.parse(fs.readFileSync(habitsFile, 'utf8')) }).cutting;
+    } catch {
+      return lookNow().cutting; // not changed for this film
+    }
+  };
+  const styleState = () => {
+    if (!cuts.state()) return null;
+    const mine = { habits: habits(), look: lookNow(), wired: Boolean(readLook(root)?.wired) };
+    try {
+      return { ...mine, ...styles.state(), problem: null };
+    } catch (e) {
+      return { ...mine, styles: [], suggestions: [], problem: e.message };
+    }
+  };
+  const showStyles = () => !closed && emit('styles', styleState());
+  const styled = (fn) => (b) => {
+    fn(b);
+    showStyles();
+  };
+  /** What was kept or taken back says what they like. A broken styles file must not stop the decision itself. */
+  const learn = (change) => {
+    try {
+      if (change) styles.learn({ film: root, ...change });
+    } catch {
+      // the Styles section says what is wrong with it
+    }
+    showStyles();
+  };
+
   const taste = createTaste(root, home);
   const pieces = loadPieces(root);
   const exporter = createExporter({
@@ -116,6 +153,12 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       emit('taste', tasteState());
     }
   };
+  const takeBack = async (id) => {
+    const change = edits.looks(id);
+    await edits.undo(id);
+    learn({ ...change, kept: false });
+    afterDecision();
+  };
   const afterDecision = () => {
     emit('taste', tasteState());
     if (taste.unseen(edits.decided()).length >= SUGGEST_AFTER) suggest().catch((e) => emit('notice', { message: `No suggestions this time. ${e.message}` }));
@@ -139,7 +182,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     exporter,
     last: () => last,
     file: builder.file,
-    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
+    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), styles: styleState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
     routes: {
       'export/start': (b) => exporter.start(b, (name) => /^\w[\w-]{0,79}$/.test(name)),
       'export/stop': () => exporter.stop(),
@@ -165,18 +208,38 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       'edits/answer': (b) => edits.answer(b.id, b.ask, b),
       'edits/stop': (b) => edits.stop(b.id),
       'edits/chrome': (b) => edits.openInChrome(b.id),
-      'edits/keep': (b) => (edits.keep(b.id), afterDecision()),
-      'edits/undo': async (b) => (await edits.undo(b.id), afterDecision()),
+      'edits/keep': (b) => {
+        edits.keep(b.id);
+        learn({ ...edits.looks(b.id), kept: true });
+        afterDecision();
+      },
+      'edits/undo': (b) => takeBack(b.id),
       'cut/save': recut((b) => cuts.save(b)),
       'cut/redo': recut(() => cuts.redo()),
       'cut/words': () => readWords(root),
+      'cut/habits': styled((b) => writeJson(habitsFile, cleanLook({ cutting: b.habits }).cutting)),
+      // pauses or fillers were cut with these settings: that is a choice, and moving a slider is not
+      'cut/used': () => learn({ before: lookNow(), after: { ...lookNow(), cutting: habits() }, kept: true }),
+      'style/use': (b) => {
+        const style = styles.get(b.id);
+        if (!style) throw new Error('That style no longer exists.');
+        edits.add({ request: `Use my style “${style.name}”`, film: 'main', frame: 0, fps: cuts.state()?.source?.fps ?? 30 }, style.look);
+        fs.rmSync(habitsFile, { force: true }); // the style's own way of cutting comes with it, and goes back with it
+      },
+      'style/save': styled((b) => {
+        if (!readLook(root)?.wired) throw new Error('This film keeps its look in its own code. Use a saved style on it once, and then its look can be saved.');
+        styles.save({ name: b.name, look: { ...lookNow(), cutting: habits() } });
+      }),
+      'style/rename': styled((b) => styles.rename(b.id, b.name)),
+      'style/remove': styled((b) => styles.remove(b.id)),
+      'style/approve': styled((b) => styles.approve(b.id, { style: b.style })),
+      'style/dismiss': styled((b) => styles.dismiss(b.id)),
       // one way back for both: the newest change goes, whether a person or an agent made it
       undo: async () => {
         const e = edits.newest();
         if (cuts.last() > (e?.done ?? 0)) return { ...(await recut(() => cuts.undo())()), what: 'cut' };
         if (!e) throw new Error('There is nothing to undo.');
-        await edits.undo(e.id);
-        afterDecision();
+        await takeBack(e.id);
         return { what: 'edit' };
       },
       'taste/suggest': async () => ({ found: await suggest() }),

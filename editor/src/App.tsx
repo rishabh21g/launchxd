@@ -224,7 +224,7 @@ function Editor({ server }: { server: FilmServer }) {
             <TabsList className="shrink-0 px-2 pt-1">
               <TabsTrigger value="edits"><IconWand /> Edits {count(waiting)}</TabsTrigger>
               <TabsTrigger value="library"><IconBooks /> Library</TabsTrigger>
-              <TabsTrigger value="taste"><IconHeart /> Taste {count(server.taste.suggestions.length)}</TabsTrigger>
+              <TabsTrigger value="taste"><IconHeart /> Taste {count(server.taste.suggestions.length + (server.styles?.suggestions.length ?? 0))}</TabsTrigger>
             </TabsList>
             <TabsContent value="edits" className="mt-0 min-h-0 flex-1 overflow-y-auto">
               {making && <MakeCard make={making} follow={follow} onFollow={setFollow} />}
@@ -235,7 +235,7 @@ function Editor({ server }: { server: FilmServer }) {
               <Library pieces={server.pieces} skills={server.skills} root={server.root} build={server.build.id} stage={server.stage} chosen={piece} onUse={(p) => setPiece(piece === p ? null : p)} />
             </TabsContent>
             <TabsContent value="taste" className="mt-0 min-h-0 flex-1 overflow-y-auto">
-              <TastePanel taste={server.taste} edits={server.edits} />
+              <TastePanel taste={server.taste} edits={server.edits} styles={video ? server.styles : null} />
             </TabsContent>
             {tab !== 'taste' && (
               <div className="shrink-0 border-t p-2.5">

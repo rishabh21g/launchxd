@@ -80,7 +80,7 @@ export function commandPrompt({ request, selection, images = [], clip = null, pi
   return more.length ? `${request}\n\n${more.join('\n')}` : request;
 }
 
-export function editPrompt({ images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false, look = false }) {
+export function editPrompt({ images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false, look = false, style = false }) {
   return [
     'You are editing a film written in React with Remotion. A person is watching it in the LaunchXd editor and wrote to you in its chat.',
     '',
@@ -97,6 +97,7 @@ export function editPrompt({ images = [], study = null, request, film, frame, fp
     ...(images.length ? pictures(images) : []),
     ...(study ? reference(study) : []),
     ...pageLines(links, opened, known, full),
+    ...(style ? ['', "The editor has just written the values of one of their saved styles in src/films/main/look.ts. This film does not read that file yet. Make Film.tsx take its grade, captions, title looks, zoom strength and music level from LOOK, turn captions on or off as LOOK.captions.show says, and change nothing else. Do not change the values. If this film's kit has no gradeFilter or fontOf, work the filter and the font out from the values in Film.tsx."] : []),
     '',
     'How to work:',
     '- If they ask something or only talk, answer them in plain words and change nothing. Otherwise make exactly the change they ask for, and nothing else. Read the code around it first.',

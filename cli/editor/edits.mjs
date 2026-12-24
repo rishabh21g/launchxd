@@ -9,8 +9,10 @@ import { unpatch } from './merge.mjs';
 import { givenLink, linksIn, NeedsChrome } from './pages.mjs';
 import { commandPrompt, editPrompt, pagePrompt, repairPrompt, systemPrompt, videoPrompt } from './prompt.mjs';
 import { isReference } from './reference.mjs';
+import { readLook, writeLook } from './styles.mjs';
 import { writeJson } from './taste.mjs';
 
+const LOOK = path.join('src', 'films', 'main', 'look.ts');
 const OPEN = new Set(['queued', 'working', 'checking']);
 const MAX_REQUEST = 4000;
 const MAX_PAGES = 3;
@@ -62,6 +64,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
   const copyOf = (e, side, file) => path.join(work, 'edits', e.id, side, file);
   /** Copies each changed file as it was before the edit and as it is now; a later undo works from these. */
   const keepCopies = (e, before, files) => {
+    e.touchedLook = files.some((f) => f.path === LOOK.split(path.sep).join('/')); // an undo forgets its files
     for (const f of files) {
       for (const [side, bytes] of [['before', before.get(f.path)], ['after', readOrNull(path.join(root, f.path))]]) {
         if (!bytes) continue;
@@ -192,18 +195,29 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     fs.cpSync(path.join(root, 'src'), path.join(aside(e), 'src'), { recursive: true });
     write(e);
     const touched = new Set();
+    // a saved style is values the film reads: nobody has to write anything for a film that reads them
+    const styled = e.look && writeLook(root, e.look) && readLook(root);
+    if (styled) touched.add(path.join(root, LOOK));
     const record = () => {
       const files = changesSince(root, before, [...touched]);
       keepCopies(e, before, files);
       return files;
     };
+    if (styled?.wired) {
+      const files = record();
+      if (!files.length) return set(e, { status: 'answered', step: null, files, summary: 'The film has this style already.' });
+      const errors = await verify();
+      if (errors.length) return set(e, { status: 'failed', step: null, files, error: errors.join('\n') });
+      known = null;
+      return set(e, { status: 'ready', step: null, files, done: Date.now() });
+    }
     const run = async (prompt, session) => {
       const r = await agent.run({ prompt, cwd: root, sessionId: session, saved, readDirs: skillDir ? [skillDir] : [], system: systemPrompt(e.film), ask: (request) => put(e, request, signal), signal, onStep: (step) => step !== e.step && set(e, { step, log: [...(e.log ?? []), step].slice(-MAX_LOG) }) });
       r.touched.forEach((f) => touched.add(f));
       if (r.sessionId) keepSession(r.sessionId);
       return r;
     };
-    const prompt = command ?? editPrompt({ ...e, undone, recut: recut(), piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full) });
+    const prompt = command ?? editPrompt({ ...e, undone, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full) });
     if (!command) undone = [];
     let r = await run(prompt, sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet
@@ -273,7 +287,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
 
   const api = {
     state: () => list.slice(-60),
-    decided: () => list.filter((e) => e.status === 'kept' || e.status === 'undone'),
+    decided: () => list.filter((e) => !e.look && (e.status === 'kept' || e.status === 'undone')),
     busy: () => Boolean(running),
     /** Checks a request before anything is done for it. */
     ready({ request, piece }) {
@@ -284,12 +298,12 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       if (words.length > MAX_REQUEST) throw new Error(`Keep it under ${MAX_REQUEST} characters.`);
       return { used, words };
     },
-    /** `images` and `clip` are files handed over with it; they move into the film. */
-    add({ request, film, frame, fps, selection, piece, images = [], clip = null }) {
+    /** `images` and `clip` are files handed over with it; they move into the film. `look` is a saved style to use. */
+    add({ request, film, frame, fps, selection, piece, images = [], clip = null }, look = null) {
       const { used, words } = api.ready({ request, piece });
       const into = (f, ...dir) => path.relative(root, keepFile(f, path.join(root, ...dir))).split(path.sep).join('/');
       const files = { images: images.map((f) => into(f, 'public', 'brand')), clip: clip && into(clip, 'refs', 'upload') };
-      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, ...files, status: 'queued', step: null, files: [], summary: '', error: null };
+      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, ...(look ? { look } : {}), ...files, status: 'queued', step: null, files: [], summary: '', error: null };
       list.push(e);
       byId.set(e.id, e);
       emit('edits', api.state());
@@ -353,6 +367,13 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       const decision = e.status === 'ready' || e.status === 'kept';
       set(e, { status: decision ? 'undone' : e.status, files: decision ? e.files : [], reverted: true });
       await build();
+    },
+    /** The film's look before and after an edit, for learning from the ones that were chosen. Null when it did not change it. */
+    looks(id) {
+      const e = get(id);
+      if (e.look || !e.touchedLook) return null;
+      const [before, after] = ['before', 'after'].map((side) => readLook(path.join(work, 'edits', e.id, side))?.look);
+      return before && after ? { before, after } : null;
     },
     /** The finished change that waits for a decision, the newest one. */
     newest: () => list.findLast((e) => e.status === 'ready') ?? null,

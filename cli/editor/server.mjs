@@ -10,6 +10,7 @@ import { createMaker, loadMake, readBrief, readVideo } from './make.mjs';
 import { runner } from './proc.mjs';
 import { inside, loadTools } from './project.mjs';
 import { openSession } from './session.mjs';
+import { createStyles } from './styles.mjs';
 import { createUploads, listFilms, agentsReady } from './start.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -93,8 +94,15 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     menu: menus.get(menuKey()) ?? null,
     problem,
     make: maker?.view() ?? null,
-    ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), skills: agentsReady(cwd), installing, blocked }),
+    ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), styles: styleNames(), skills: agentsReady(cwd), installing, blocked }),
   });
+  const styleNames = () => {
+    try {
+      return createStyles(home).state().styles.map(({ id, name }) => ({ id, name }));
+    } catch {
+      return []; // a broken file is told where styles are kept: a video can be added without one
+    }
+  };
   /** The page starts over from here: another film, or the start screen. */
   const renew = () => {
     emit('hello', state());
@@ -171,9 +179,11 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       busy();
       if (!agentsReady(cwd)) throw new Error('Install the LaunchXd agents first.');
       readVideo(b, '', cwd); // refused before the video is taken: an upload can be used once
+      const style = b.style ? createStyles(home).get(b.style) : null;
+      if (b.style && !style) throw new Error('That style no longer exists.');
       const video = uploads.use(b.video, 'video');
       const brief = readVideo(b, path.basename(video), cwd);
-      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video });
+      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video, look: style?.look ?? null });
       void maker.start();
     },
     'start/open': async (b) => {

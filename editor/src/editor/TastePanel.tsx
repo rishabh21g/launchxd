@@ -5,7 +5,8 @@ import { Button } from '@/components/wensity/button';
 import { Select } from '@/components/wensity/select';
 import { Textarea } from '@/components/wensity/text-area';
 import { post } from './api';
-import type { Edit, Rule, Scope, Suggestion, Taste } from './types';
+import { StylesSection } from './Styles';
+import type { Edit, Rule, Scope, Styles, Suggestion, Taste } from './types';
 
 const SCOPES: { value: Scope; label: string; leading: React.ReactNode }[] = [
   { value: 'all', label: 'All films', leading: <IconStack2 /> },
@@ -58,7 +59,7 @@ function RuleItem({ rule }: { rule: Rule }) {
   );
 }
 
-export function TastePanel({ taste, edits }: { taste: Taste; edits: Edit[] }) {
+export function TastePanel({ taste, edits, styles }: { taste: Taste; edits: Edit[]; styles: Styles | null }) {
   const [text, setText] = useState('');
   const [scope, setScope] = useState<Scope>('all');
   const suggest = async () => {
@@ -68,6 +69,7 @@ export function TastePanel({ taste, edits }: { taste: Taste; edits: Edit[] }) {
   const heading = 'px-4 pt-4 pb-1 text-xs font-medium text-muted-foreground';
   return (
     <div>
+      {styles && <StylesSection styles={styles} />}
       <div className="flex items-center gap-3 border-b px-4 py-3">
         <p className="text-xs text-muted-foreground">{taste.decided ? `Learned from ${taste.decided} kept or undone ${taste.decided === 1 ? 'edit' : 'edits'}` : 'Keep or undo edits to teach your taste'}</p>
         <Button size="sm" variant="secondary" className="ml-auto" loading={taste.suggesting} disabled={!taste.decided} onClick={suggest}>

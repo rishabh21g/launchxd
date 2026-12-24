@@ -1,7 +1,8 @@
-import { IconArrowRight, IconMovie, IconPlus, IconVideoPlus, IconX } from '@tabler/icons-react';
+import { IconArrowRight, IconMovie, IconPalette, IconPlus, IconVideoPlus, IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Button } from '@/components/wensity/button';
+import { Select } from '@/components/wensity/select';
 import { Textarea } from '@/components/wensity/text-area';
 import { post, send } from './api';
 import { FileButton } from './FileButton';
@@ -27,6 +28,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
   const [video, setVideo] = useState<Video | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
+  const [style, setStyle] = useState('none');
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(false);
   const sending = useRef<AbortController | null>(null);
@@ -67,7 +69,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
     setAsked(true);
     if (why || busy) return;
     setBusy(true);
-    const ok = await post('start/video', { video: video!.id, prompt: prompt.trim() || undefined, name: server.name || undefined });
+    const ok = await post('start/video', { video: video!.id, prompt: prompt.trim() || undefined, name: server.name || undefined, style: style === 'none' ? undefined : style });
     if (ok) {
       // the server has taken the file
       setVideo(null);
@@ -150,6 +152,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
               <IconPlus /> {i.label}
             </Button>
           ))}
+          {server.styles.length > 0 && <Select aria-label="Style" selectSize="sm" fullWidth={false} leadingIcon={<IconPalette />} options={[{ value: 'none', label: 'No style' }, ...server.styles.map((s) => ({ value: s.id, label: s.name }))]} value={style} onValueChange={setStyle} />}
           <Button className="ml-auto" loading={busy} disabled={!server.skills} onClick={open}>
             Open in the editor {!busy && <IconArrowRight />}
           </Button>

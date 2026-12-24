@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import type { Build, Cut, Edit, Export, FilmServer, Make, Menu, Options, Problem, StartServer, Taste } from './types';
+import type { Build, Cut, Edit, Export, FilmServer, Make, Menu, Options, Problem, StartServer, Styles, Taste } from './types';
 
 /** Posts to the local server. A failure shows as a toast and returns false. */
 export async function post(path: string, body: object = {}): Promise<Record<string, unknown> | false> {
@@ -62,6 +62,7 @@ export function useServer() {
     on('hello', (d: Server) => setState({ ...d, online: true }));
     on('build', (build: Build) => merge({ build }));
     on('edits', (edits: Edit[]) => merge({ edits }));
+    on('styles', (styles: Styles | null) => merge({ styles }));
     on('cut', (cut: Cut | null) => merge({ cut }));
     on('taste', (taste: Taste) => merge({ taste }));
     on('make', (make: Make) => merge({ make }));

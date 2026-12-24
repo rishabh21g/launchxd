@@ -6,6 +6,7 @@ import path from 'node:path';
 import { after, afterEach, beforeEach, describe, test } from 'node:test';
 import { createCuts, readCut, readWords } from '../editor/cuts.mjs';
 import { startEditor } from '../editor/server.mjs';
+import { cleanLook, readLook, writeLook } from '../editor/styles.mjs';
 
 const made = [];
 const temp = () => {
@@ -116,7 +117,7 @@ describe('the way back', () => {
 });
 
 describe('cutting in the editor', () => {
-  let root, ed, prompts, step;
+  let root, home, ed, prompts, step;
   const agent = { name: 'Fake', async run(o) {
     prompts.push(o.prompt);
     return { ok: true, text: 'Done.', sessionId: 's', touched: [], error: null, ...(await step?.(o)) };
@@ -152,7 +153,8 @@ describe('cutting in the editor', () => {
     root = film();
     prompts = [];
     step = null;
-    ed = await startEditor({ root, tools, agent, home: temp(), check: async () => [] });
+    home = temp();
+    ed = await startEditor({ root, tools, agent, home, check: async () => [] });
   });
   afterEach(() => ed.close());
 
@@ -219,5 +221,69 @@ describe('cutting in the editor', () => {
     await until((await ask()).id, 'answered');
     await until((await ask()).id, 'answered');
     assert.deepEqual(prompts.map((p) => /cut the video by hand/.test(p)), [true, false]);
+  });
+
+  const FILMTSX = `${MAIN}/Film.tsx`;
+  const wire = () => {
+    fs.writeFileSync(path.join(root, FILMTSX), `import { LOOK } from './look';\n${read(root, FILMTSX)}`);
+    writeLook(root, {});
+  };
+  test('a style is saved from one film and used at once, without an agent, and goes back', async () => {
+    assert.match((await post('style/save', { name: 'Mine' })).error, /in its own code/);
+    wire();
+    writeLook(root, { captions: { show: true, size: 80 } });
+    await post('cut/habits', { habits: { pause: 1.2, breath: 0.2, fillers: ['like'] } });
+    assert.equal((await post('style/save', { name: 'Mine' })).status, 200);
+    const [style] = (await state()).styles.styles;
+    assert.deepEqual([style.look.captions.size, style.look.cutting.pause], [80, 1.2]);
+    writeLook(root, {});
+    await post('cut/habits', { habits: {} });
+    await post('style/use', { id: style.id });
+    const id = (await state()).edits.at(-1).id;
+    await until(id, 'ready');
+    assert.deepEqual([readLook(root).look.captions.size, (await state()).styles.habits.pause, prompts.length], [80, 1.2, 0]);
+    assert.equal((await post('undo')).what, 'edit');
+    assert.equal(readLook(root).look.captions.size, 58);
+  });
+  test('a film that does not read its look yet is connected by the agent', async () => {
+    wire();
+    await post('style/save', { name: 'Mine' });
+    const [style] = (await state()).styles.styles;
+    fs.writeFileSync(path.join(root, FILMTSX), 'one\nexport const duration = cutFrames(CUT, FPS);\n');
+    fs.rmSync(path.join(root, MAIN, 'look.ts'));
+    step = write(FILMTSX, "import { LOOK } from './look';\nexport const duration = cutFrames(CUT, FPS);\n");
+    await post('style/use', { id: style.id });
+    const e = await until((await state()).edits.at(-1).id, 'ready');
+    assert.match(prompts[0], /does not read that file yet/);
+    assert.deepEqual(e.files.map((f) => f.path).sort(), [FILMTSX, `${MAIN}/look.ts`]);
+    await post('undo');
+    assert.equal(fs.existsSync(path.join(root, MAIN, 'look.ts')), false);
+  });
+  test('what is kept three times is offered, a style that is used is not, and nothing is saved by itself', async () => {
+    wire();
+    for (const size of [80, 60, 80, 60, 80]) {
+      step = () => (writeLook(root, { captions: { size } }), { touched: [path.join(root, MAIN, 'look.ts')] });
+      const { id } = await ask();
+      await until(id, 'ready');
+      await post('edits/keep', { id });
+    }
+    const { styles } = await state();
+    assert.deepEqual([styles.suggestions.length, styles.styles.length], [1, 0]);
+    assert.match(styles.suggestions[0].say, /caption size to 80/);
+    await post('style/approve', { id: styles.suggestions[0].id, style: 'Mine' });
+    const now = (await state()).styles;
+    assert.deepEqual([now.suggestions.length, now.styles[0].look], [0, cleanLook({ captions: { size: 80 } })]);
+  });
+  test('cutting pauses the same way three times is a habit', async () => {
+    await post('cut/habits', { habits: { pause: 1, breath: 0.15, fillers: ['um', 'uh', 'er', 'erm', 'hmm'] } });
+    for (let i = 0; i < 3; i++) await post('cut/used');
+    assert.deepEqual((await state()).styles.suggestions.map((s) => s.say), ['You set the shortest pause to cut to 1 second 3 times in one film.']);
+  });
+  test('a styles file that cannot be read stops nothing else', async () => {
+    fs.writeFileSync(path.join(home, 'styles.json'), '{ broken');
+    const { styles } = await state();
+    assert.match(styles.problem, /not valid JSON/);
+    assert.equal((await save(9)).status, 200);
+    assert.equal(fs.readFileSync(path.join(home, 'styles.json'), 'utf8'), '{ broken');
   });
 });

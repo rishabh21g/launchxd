@@ -47,6 +47,19 @@ export type Piece = { name: string; category: string; looks: string; use: string
 export type Strip = { rate: number; sound: boolean; every: number; cols: number; rows: number; cell: [number, number]; count: number; files: string[]; clip: string };
 /** What plays of the person's own video. `rev` is the version of the file it was read from; `why` says what keeps it from being cut by hand. */
 export type Cut = { rev: string; segments: { from: number; to: number; speed?: number }[]; source: { seconds: number; fps: number; width: number; height: number; sound: boolean } | null; why: string | null; undo: number; redo: number; strip: Strip | null; /** changes when what is said does */ words: number };
+/** How the person's own video looks and is cut (cli/editor/styles.mjs). */
+export type Look = {
+  colors: { brand: string; accent: string };
+  grade: { brightness: number; contrast: number; saturation: number; warmth: number };
+  captions: { show: boolean; font: string; size: number; weight: number; color: string; highlight: string | null; y: number | null };
+  titles: { font: string; size: number; weight: number; color: string; place: string };
+  zoom: { scale: number; into: number; out: number };
+  music: { volume: number };
+  cutting: { pause: number; breath: number; fillers: string[] };
+};
+export type Style = { id: string; name: string; look: Look; savedAt: string | null };
+/** `wired` is whether the film reads its look from look.ts, `habits` how this film is cut. */
+export type Styles = { styles: Style[]; suggestions: { id: string; say: string }[]; look: Look; habits: Look['cutting']; wired: boolean; problem: string | null };
 /** One of the bundle's agents. */
 export type Skill = { name: string; title: string; about: string; builtIn?: boolean; ask?: string; installed: boolean };
 export type Scope = 'all' | 'film';
@@ -82,5 +95,5 @@ export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped';
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
 type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };
-export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
-export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };
+export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; /** only for a video cut on the timeline */ styles: Styles | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
+export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; styles: { id: string; name: string }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };

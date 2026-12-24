@@ -15,6 +15,7 @@ import { makePrompt, repairPrompt } from './prompt.mjs';
 import { runner } from './proc.mjs';
 import { loadTools } from './project.mjs';
 import { readReference, wantsVideo } from './reference.mjs';
+import { readLook, writeLook } from './styles.mjs';
 import { writeJson } from './taste.mjs';
 
 export const SHAPES = { wide: [1920, 1080], vertical: [1080, 1920], square: [1080, 1080] };
@@ -178,6 +179,8 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       if (!original) throw new Error('The video is no longer in the project. Start again with it.');
       const say = (activity, same) => !signal.aborted && put({ activity }, same);
       const { problem } = await (tools.footage ?? readFootage)({ root, original, home, run, say, signal, transcriber: tools.transcriber });
+      // an older kit's film has no look.ts: a style can still be used on it once it is open
+      if (m.look && readLook(root)) writeLook(root, m.look);
       put({ activity: 'Opening your video' });
       const b = await hooks.session().build();
       if (!b.ok) throw new Error(b.errors.map((e) => `${e.file ?? ''}${e.line ? `:${e.line}` : ''} ${e.text}`.trim()).join('\n'));

@@ -205,6 +205,17 @@ describe('from the start screen', () => {
     assert.deepEqual([h.edits.length, h.edits[0].request, h.edits[0].frame, h.edits[0].fps, runs.length], [1, 'Cut the pauses', 0, 60, 1]);
     assert.match(runs[0].prompt, /footage\/NOTES\.md/);
   });
+  test('a video starts in the style that was picked, and an unknown one is refused before the video is taken', async () => {
+    const { createStyles, readLook, writeLook } = await import('../editor/styles.mjs');
+    const video = await add();
+    assert.match((await send('start/video', { video, style: 'gone' })).error, /no longer exists/);
+    const style = createStyles(path.join(cwd, 'home')).save({ name: 'Mine', look: { captions: { size: 90 } } });
+    const whole = footage;
+    footage = async (o) => (writeLook(o.root, {}), whole(o));
+    assert.equal((await send('start/video', { video, style: style.id })).status, 200);
+    await until((h) => h.make?.status === 'done');
+    assert.equal(readLook(path.join(cwd, 'my-talk-video')).look.captions.size, 90);
+  });
   test('stopped while it is read, it goes on from there and asks for the edit once', async () => {
     const whole = footage;
     footage = ({ signal }) => new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('stopped'))));
