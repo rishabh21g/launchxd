@@ -1,4 +1,4 @@
-import { IconBooks, IconHeart, IconKeyboard, IconPlus, IconWand } from '@tabler/icons-react';
+import { IconBooks, IconFileText, IconHeart, IconKeyboard, IconPlus, IconWand } from '@tabler/icons-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useDefaultLayout } from 'react-resizable-panels';
@@ -20,11 +20,14 @@ import { Scenes } from './editor/Scenes';
 import { control, Shortcuts, TABS } from './editor/Shortcuts';
 import { Timeline, type Zoom } from './editor/Timeline';
 import { TastePanel } from './editor/TastePanel';
+import { Transcript } from './editor/Transcript';
 import { Transport } from './editor/Transport';
 import type { Files } from './editor/useAttachments';
 import type { Edit, FilmServer, Scene, Selection } from './editor/types';
 import { useCut } from './editor/useCut';
+import { useHabits } from './editor/useHabits';
 import { useStage } from './editor/useStage';
+import { useWords } from './editor/useWords';
 import { Viewer } from './editor/Viewer';
 
 export function App() {
@@ -40,7 +43,7 @@ function Editor({ server }: { server: FilmServer }) {
   const [picked, setPicked] = useState<string | null>(null);
   const stage = useStage(server.stage, server.build.id, picked ?? server.film, server.make?.status === 'running');
   const [piece, setPiece] = useState<string | null>(null);
-  const [tab, setTab] = useState('edits');
+  const [wanted, setTab] = useState('edits');
   const [exporting, setExporting] = useState(false);
   const [asked, setAsked] = useState<Asked>(null);
   const [help, setHelp] = useState(false);
@@ -58,6 +61,10 @@ function Editor({ server }: { server: FilmServer }) {
   const locked = make?.status === 'running' ? 'Cutting waits until your video is ready.' : busy ? 'Cutting waits for the edit that is running.' : server.export.job?.status === 'running' ? 'Cutting waits for the export.' : null;
   const video = film?.film === 'main' && server.cut !== null;
   const cutting = useCut(video ? server.cut : null, stage, locked);
+  const picking = useWords(cutting);
+  const cutHabits = useHabits(server.styles?.habits);
+  // only the person's own video has a transcript
+  const tab = wanted === 'transcript' && !video ? 'edits' : wanted;
   const [follow, setFollow] = useState(true);
   const [now, setNow] = useState(Date.now);
   const running = make?.status === 'running';
@@ -86,14 +93,15 @@ function Editor({ server }: { server: FilmServer }) {
 
   /** The keys that cut. Says whether the key was one of them. */
   const cutKey = (key: string, shift: boolean) => {
+    const remove = tab === 'transcript' && picking.run ? picking.remove : cutting.remove;
     const does: Record<string, () => void> = {
       s: cutting.split,
       q: () => cutting.trimTo('from'),
       w: () => cutting.trimTo('to'),
       i: () => cutting.mark('from'),
       o: () => cutting.mark('to'),
-      delete: cutting.remove,
-      backspace: cutting.remove,
+      delete: remove,
+      backspace: remove,
       arrowup: () => cutting.jump(-1),
       arrowdown: () => cutting.jump(1),
       '+': () => zoom.current?.by(1.6),
@@ -116,13 +124,14 @@ function Editor({ server }: { server: FilmServer }) {
     if (key === 'Escape') {
       stage.clear();
       cutting.clear();
+      picking.pick(null);
     }
     if (cutting.ready && cutKey(key, shift)) return;
     const k = key.toLowerCase();
     if (k === 'm') stage.mute();
     if (k === 'e') setExporting(true);
     if (k === '?') setHelp(true);
-    if (TABS[k]) setTab(TABS[k]);
+    if (TABS[k] && (TABS[k] !== 'transcript' || video)) setTab(TABS[k]);
     if (k === '/') {
       // at once, or what is typed next is taken for shortcuts; Taste has no box, so its tab changes first
       if (tab === 'taste') flushSync(() => setTab('edits'));
@@ -189,6 +198,9 @@ function Editor({ server }: { server: FilmServer }) {
 
   const count = (n: number) => n > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold text-primary-foreground tabular-nums">{n}</span>;
 
+  // four names do not fit a narrow panel: there only the open tab shows its own
+  const name = (value: string, label: string) => <span className={video && value !== tab ? '@max-md:sr-only' : undefined}>{label}</span>;
+
   return (
     <div className="flex h-dvh flex-col gap-2 bg-stage p-2 select-none">
       <header className="flex h-9 shrink-0 items-center gap-3 px-2 text-sm">
@@ -221,11 +233,14 @@ function Editor({ server }: { server: FilmServer }) {
         <ResizablePanel id="side" defaultSize="352px" minSize="300px" maxSize="50%" groupResizeBehavior="preserve-pixel-size">
         <aside data-surface="panel" className="h-full overflow-hidden rounded-xl border">
           <Tabs variant="underline" value={tab} onValueChange={setTab} className="flex h-full min-h-0 flex-col">
-            <TabsList className="shrink-0 px-2 pt-1">
-              <TabsTrigger value="edits"><IconWand /> Edits {count(waiting)}</TabsTrigger>
-              <TabsTrigger value="library"><IconBooks /> Library</TabsTrigger>
-              <TabsTrigger value="taste"><IconHeart /> Taste {count(server.taste.suggestions.length + (server.styles?.suggestions.length ?? 0))}</TabsTrigger>
-            </TabsList>
+            <div className="@container shrink-0">
+              <TabsList className="w-full px-2 pt-1">
+                <TabsTrigger value="edits" title="Edits (1)"><IconWand /> {name('edits', 'Edits')} {count(waiting)}</TabsTrigger>
+                <TabsTrigger value="library" title="Library (2)"><IconBooks /> {name('library', 'Library')}</TabsTrigger>
+                <TabsTrigger value="taste" title="Taste (3)"><IconHeart /> {name('taste', 'Taste')} {count(server.taste.suggestions.length + (video ? (server.styles?.suggestions.length ?? 0) : 0))}</TabsTrigger>
+                {video && <TabsTrigger value="transcript" title="Transcript (4)"><IconFileText /> {name('transcript', 'Transcript')}</TabsTrigger>}
+              </TabsList>
+            </div>
             <TabsContent value="edits" className="mt-0 min-h-0 flex-1 overflow-y-auto">
               {making && <MakeCard make={making} follow={follow} onFollow={setFollow} />}
               {(server.edits.length > 0 || !making) && <Edits edits={server.edits} onSeek={goTo} footage={server.footage} onAsk={(t) => send(t, null)} />}
@@ -237,6 +252,11 @@ function Editor({ server }: { server: FilmServer }) {
             <TabsContent value="taste" className="mt-0 min-h-0 flex-1 overflow-y-auto">
               <TastePanel taste={server.taste} edits={server.edits} styles={video ? server.styles : null} />
             </TabsContent>
+            {video && (
+              <TabsContent value="transcript" className="mt-0 min-h-0 flex-1">
+                <Transcript cutting={cutting} picking={picking} stage={stage} habits={cutHabits.habits} onHabits={cutHabits.change} onUsed={cutHabits.used} />
+              </TabsContent>
+            )}
             {tab !== 'taste' && (
               <div className="shrink-0 border-t p-2.5">
                 <Composer id="change" piece={piece} onDropPiece={() => setPiece(null)} placeholder={piece ? 'Click where it goes, or say it here' : server.footage ? 'Say a change, like “cut the pauses”' : server.full ? 'Ask, say a change, or type / for skills' : 'Say a change, or “export”'} takesDrops={!stage.selection} commands={server.menu?.commands} onSend={(t, files) => send(t, null, files)} />

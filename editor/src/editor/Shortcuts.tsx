@@ -1,8 +1,8 @@
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/wensity/dialog';
 import { Kbd } from '@/components/wensity/kbd';
 
-/** The side tabs by number, in the order they show. */
-export const TABS: Record<string, string> = { '1': 'edits', '2': 'library', '3': 'taste' };
+/** The side tabs by number, in the order they show. Only the person's own video has a transcript. */
+export const TABS: Record<string, string> = { '1': 'edits', '2': 'library', '3': 'taste', '4': 'transcript' };
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 const LIST: { title: string; keys: [string, string[]][] }[] = [
@@ -31,7 +31,7 @@ const LIST: { title: string; keys: [string, string[]][] }[] = [
       ['Split at the playhead', ['S']],
       ['Cut off what is before, or after', ['Q', 'W']],
       ['Mark a stretch', ['I', 'O']],
-      ['Delete the clip or the stretch', ['Delete']],
+      ['Delete the clip, stretch or words', ['Delete']],
       ['Cut before, cut after', ['↑', '↓']],
       ['Zoom in, out, show all', ['+', '-', 'Shift Z']],
       ['Redo', [`Shift ${MOD} Z`]],
@@ -40,7 +40,7 @@ const LIST: { title: string; keys: [string, string[]][] }[] = [
   {
     title: 'Editor',
     keys: [
-      ['Edits, Library, Taste', ['1', '2', '3']],
+      ['Edits, Library, Taste, Transcript', ['1', '2', '3', '4']],
       ['Export the video', ['E']],
       ['Show these shortcuts', ['?']],
     ],
