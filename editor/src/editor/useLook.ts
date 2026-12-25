@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { post } from './api';
+import { post, saving } from './api';
 import type { Look, Styles } from './types';
 
 type Group = Exclude<keyof Look, 'cutting'>;
@@ -28,7 +28,7 @@ export const DEFAULTS: Omit<Look, 'cutting'> = {
 export function useLook({ look, rev }: Styles, locked: string | null) {
   const [mine, setMine] = useState<Values>({}); // what the server does not show yet
   const waiting = useRef<Values[]>([]); // each is one step to undo
-  const saving = useRef(false);
+  const busy = useRef(false);
   const base = useRef<string | null>(null); // the last answer, until the new styles are here
   const older = useRef(new Set<string | null>()); // versions that were saved over: news of one of them comes too late
   const now = useRef({ rev, locked });
@@ -36,7 +36,7 @@ export function useLook({ look, rev }: Styles, locked: string | null) {
 
   /** The server has caught up, or something else changed the look: from here on it is right. */
   const settle = useCallback(() => {
-    if (saving.current || older.current.has(now.current.rev)) return;
+    if (busy.current || older.current.has(now.current.rev)) return;
     base.current = null;
     older.current.clear();
     setMine({});
@@ -44,8 +44,8 @@ export function useLook({ look, rev }: Styles, locked: string | null) {
   useEffect(settle, [rev]);
 
   const flush = useCallback(async () => {
-    if (saving.current) return;
-    saving.current = true;
+    if (busy.current) return;
+    busy.current = true;
     for (let values; (values = waiting.current.shift()); ) {
       const from = base.current ?? now.current.rev;
       const r = await post('look/set', { base: from, values });
@@ -58,7 +58,7 @@ export function useLook({ look, rev }: Styles, locked: string | null) {
       older.current.add(from);
       older.current.delete(base.current); // set back to what it was: that version is the newest again
     }
-    saving.current = false;
+    busy.current = false;
     settle();
   }, [settle]);
 
@@ -70,7 +70,7 @@ export function useLook({ look, rev }: Styles, locked: string | null) {
       if (last && Object.keys(last).join() === Object.keys(values).join()) waiting.current.pop();
       waiting.current.push(values);
       setMine((was) => ({ ...was, ...values }));
-      void flush();
+      void saving(flush());
     },
     [flush],
   );

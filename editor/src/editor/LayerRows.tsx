@@ -1,7 +1,8 @@
-import { IconEyeOff, type Icon, IconPhoto, IconTypography, IconZoomScan } from '@tabler/icons-react';
+import { IconEyeOff } from '@tabler/icons-react';
 import { type KeyboardEvent, memo, type PointerEvent, type RefObject, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { placeCut, type Segment } from '../../../skills/launchxd/kit/src/kit/footage-time';
+import { LAYERS } from './icons';
 import { moveLayer, type Place, places, type Pull, ROW, type Rows, rowsIn, snapPoints, type Time, trimLayer } from './layer-ops';
 import type { Shift } from './timeline-draw';
 import type { Layer } from './types';
@@ -9,11 +10,6 @@ import type { Said } from './useCut';
 import type { Layering } from './useLayers';
 import type { Stage } from './useStage';
 
-export const LAYER_KINDS: Record<Layer['kind'], { label: string; icon: Icon }> = {
-  title: { label: 'Title', icon: IconTypography },
-  zoom: { label: 'Zoom', icon: IconZoomScan },
-  graphic: { label: 'Graphic', icon: IconPhoto },
-};
 export const EDGE = 8; // px of a block's end that take hold of its edge
 export const SNAP = 6;
 /** A block is never narrower: its icon still shows, and there is something to click. */
@@ -47,7 +43,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60)
 function nameOf(layer: Layer, [first, ...more]: Place[], fps: number) {
   const time = (frame: number) => Number((frame / fps).toFixed(1));
   const other = more.length ? `, and in ${more.length} more ${more.length === 1 ? 'place' : 'places'}` : '';
-  return `${LAYER_KINDS[layer.kind].label}, ${layer.name}, ${time(first.start)} to ${time(first.end)} seconds${other}${layer.hidden ? ', hidden' : ''}`;
+  return `${LAYERS[layer.kind].label}, ${layer.name}, ${time(first.start)} to ${time(first.end)} seconds${other}${layer.hidden ? ', hidden' : ''}`;
 }
 
 type Props = Pick<Layering, 'list' | 'locked' | 'pick' | 'change'> & {
@@ -189,7 +185,7 @@ export const LayerRows = memo(function LayerRows({ list, locked, pick, change, p
   return (
     <div role="group" aria-label="Layers" className="relative" style={{ height: rowsIn(rows) * ROW, cursor }} onPointerMove={moved} onPointerUp={up} onPointerCancel={drop}>
       {drawn.map(({ layer, row, all, push }) => {
-        const { icon: Kind } = LAYER_KINDS[layer.kind];
+        const { icon: Kind } = LAYERS[layer.kind];
         const on = layer.id === picked;
         const name = nameOf(layer, all, fps);
         const look = layer.hidden

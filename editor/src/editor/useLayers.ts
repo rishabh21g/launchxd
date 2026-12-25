@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { post } from './api';
+import { post, saving } from './api';
 import { applyChanges } from './layer-ops';
 import type { Layer, LayerChange, Layers } from './types';
 
@@ -12,7 +12,7 @@ export function useLayers(layers: Layers | null, locked: string | null) {
   const [mine, setMine] = useState<LayerChange[][]>([]); // what the server does not show yet
   const [picked, pick] = useState<string | null>(null);
   const waiting = useRef<LayerChange[][]>([]);
-  const saving = useRef(false);
+  const busy = useRef(false);
   const base = useRef<string | null>(null); // the last answer, until the new list is here
   const older = useRef(new Set<string | undefined>()); // versions that were saved over: news of one of them comes too late
   const now = useRef({ rev: layers?.rev, locked });
@@ -20,7 +20,7 @@ export function useLayers(layers: Layers | null, locked: string | null) {
 
   /** The server has caught up, or something else changed the list: from here on it is right. */
   const settle = useCallback(() => {
-    if (saving.current || older.current.has(now.current.rev)) return;
+    if (busy.current || older.current.has(now.current.rev)) return;
     base.current = null;
     older.current.clear();
     setMine([]);
@@ -28,8 +28,8 @@ export function useLayers(layers: Layers | null, locked: string | null) {
   useEffect(settle, [layers?.rev]);
 
   const flush = useCallback(async () => {
-    if (saving.current) return;
-    saving.current = true;
+    if (busy.current) return;
+    busy.current = true;
     for (let changes; (changes = waiting.current.shift()); ) {
       const from = base.current ?? now.current.rev;
       const r = await post('layers/change', { base: from, changes });
@@ -42,7 +42,7 @@ export function useLayers(layers: Layers | null, locked: string | null) {
       older.current.add(from);
       older.current.delete(base.current); // set back to what it was: that version is the newest again
     }
-    saving.current = false;
+    busy.current = false;
     settle();
   }, [settle]);
 
@@ -51,7 +51,7 @@ export function useLayers(layers: Layers | null, locked: string | null) {
       if (now.current.locked) return void toast(now.current.locked);
       waiting.current.push(changes);
       setMine((was) => [...was, changes]);
-      void flush();
+      void saving(flush());
     },
     [flush],
   );

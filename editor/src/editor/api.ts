@@ -15,6 +15,16 @@ export async function post(path: string, body: object = {}): Promise<Record<stri
   return false;
 }
 
+const saves = new Set<Promise<unknown>>();
+/** Notes a change by hand that is still on its way, so an undo can wait for it. */
+export function saving<T>(work: Promise<T>): Promise<T> {
+  saves.add(work);
+  void work.finally(() => saves.delete(work));
+  return work;
+}
+/** When every change made so far is with the server. */
+export const saved = () => Promise.allSettled([...saves]);
+
 type Sending = { onProgress?: (sent: number) => void; signal?: AbortSignal };
 
 /** Hands a file to the local server, saying how much has gone. Rejects with words for the person. */

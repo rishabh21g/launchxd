@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { cutFrames, runOn, type Segment, type Word } from '../../../skills/launchxd/kit/src/kit/footage-time';
-import { post } from './api';
+import { post, saved } from './api';
 import { carry, edges, partAt, type Range, removeFrames, removeSource, restoreSource, split, tidy, trimToFrame } from './cut-ops';
 import type { Cut } from './types';
 import type { Stage } from './useStage';
@@ -107,6 +107,7 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
 
   const back = useCallback(async (what: 'undo' | 'cut/redo') => {
     await saving.current;
+    await saved(); // the look and the layers have the same way back
     await post(what);
   }, []);
 
