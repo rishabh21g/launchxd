@@ -38,6 +38,16 @@ const LIST: { title: string; keys: [string, string[]][] }[] = [
     ],
   },
   {
+    title: 'Titles, zooms and graphics',
+    keys: [
+      ['Move the layer one frame', [',', '.']],
+      ['Move the layer ten frames', ['Shift ,', 'Shift .']],
+      ['Rename the layer', ['Enter']],
+      ['Hide or show the layer', ['H']],
+      ['Delete the layer', ['Delete']],
+    ],
+  },
+  {
     title: 'Editor',
     keys: [
       ['Controls, Library, Taste, Transcript', ['1', '2', '3', '4']],

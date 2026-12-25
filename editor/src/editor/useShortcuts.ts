@@ -27,7 +27,38 @@ type Keys = {
 };
 
 /** Every key of the editor, pressed on the page or on the film. Shortcuts.tsx lists them for the person. */
-export function useShortcuts({ server, stage, cutting, picking, zoom, tab, video, onTab, onSay, onExport, onHelp, onPanel }: Keys) {
+export function useShortcuts({ server, stage, cutting, layering, picking, zoom, tab, video, onTab, onSay, onExport, onHelp, onPanel }: Keys) {
+  const layer = layering.picked;
+  const { run } = picking;
+  // one thing is picked at a time, wherever it was picked, or nobody can tell what Delete takes
+  useEffect(() => {
+    if (!layer) return;
+    cutting.clear();
+    picking.pick(null);
+  }, [layer?.id]);
+  useEffect(() => {
+    if (cutting.part !== null || cutting.marks.from !== null || cutting.marks.to !== null || run) layering.pick(null);
+  }, [cutting.part, cutting.marks, run]);
+  /** The keys of the picked layer. Says whether the key was one of them. */
+  const layerKey = (key: string, shift: boolean) => {
+    if (!layer) return false;
+    const remove = () => layering.change({ do: 'remove', id: layer.id });
+    const nudge = (by: number) => () => zoom.current?.nudge(shift ? by * 10 : by);
+    const does: Record<string, () => void> = {
+      delete: remove,
+      backspace: remove,
+      h: () => layering.change({ do: 'set', id: layer.id, values: { hidden: layer.hidden ? null : true } }),
+      enter: () => zoom.current?.rename(),
+      ',': nudge(-1),
+      '.': nudge(1),
+      // what Shift makes of them
+      '<': nudge(-1),
+      '>': nudge(1),
+    };
+    const act = does[key.toLowerCase()];
+    act?.();
+    return Boolean(act);
+  };
   /** The keys that cut. Says whether the key was one of them. */
   const cutKey = (key: string, shift: boolean) => {
     const remove = picking.run && tab === 'transcript' ? picking.remove : cutting.remove;
@@ -54,6 +85,7 @@ export function useShortcuts({ server, stage, cutting, picking, zoom, tab, video
   };
   const cuts = useEffectEvent(() => cutting.ready);
   const onKey = useEffectEvent((key: string, shift: boolean) => {
+    if (!/^[,.<>]$/.test(key)) zoom.current?.settle();
     if (key === ' ') stage.toggle();
     if (key === 'ArrowLeft') stage.seek(stage.frame - (shift ? 10 : 1));
     if (key === 'ArrowRight') stage.seek(stage.frame + (shift ? 10 : 1));
@@ -63,7 +95,9 @@ export function useShortcuts({ server, stage, cutting, picking, zoom, tab, video
       stage.clear();
       cutting.clear();
       picking.pick(null);
+      layering.pick(null);
     }
+    if (layerKey(key, shift)) return;
     if (cutting.ready && cutKey(key, shift)) return;
     const k = key.toLowerCase();
     if (k === 'm') stage.mute();
