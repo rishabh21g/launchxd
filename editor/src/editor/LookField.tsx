@@ -63,7 +63,6 @@ export function LookField({ field: f, value, disabled, onSet }: Props) {
             <div className="min-w-0 flex-1" onClick={(e) => (e.target as Element).closest('button') && (document.activeElement as HTMLElement | null)?.blur()} onKeyDown={(e) => e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.blur()}>
               <NumberInput id={id} size="sm" fullWidth wheelStep={false} format={WHOLE} min={f.min} max={f.max} value={shown as number | null} disabled={disabled} onValueChange={(v) => move(v)} onValueCommitted={(v) => send(v ?? undefined)} />
             </div>
-            <span className={unit}>px</span>
           </>
         );
       case 'slider':
@@ -104,7 +103,7 @@ export function LookField({ field: f, value, disabled, onSet }: Props) {
 
   const name = 'truncate text-xs text-muted-foreground';
   return (
-    <div className="grid h-9 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3">
+    <div className="grid h-10 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3">
       {f.kind === 'slider' || f.kind === 'colour' ? <span className={name}>{f.label}</span> : <label htmlFor={id} className={name}>{f.label}</label>}
       <div ref={cell} className="flex min-w-0 items-center gap-3">{control()}</div>
     </div>

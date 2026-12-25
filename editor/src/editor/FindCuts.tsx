@@ -51,7 +51,7 @@ const Row = memo(function Row({ id, time, what, length, tight, on, onTick, onHea
         {tight && <span className="truncate text-xs text-muted-foreground">may clip the next word</span>}
         <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{length}</span>
       </label>
-      <Button size="sm" variant="ghost" className="w-7 px-0" aria-label={`Play ${what} at ${time}`} title="Play from just before it" onMouseDown={still} onClick={() => onHear(id)}>
+      <Button size="sm" variant="ghost" className="w-8 px-0" aria-label={`Play ${what} at ${time}`} title="Play from just before it" onMouseDown={still} onClick={() => onHear(id)}>
         <IconPlayerPlayFilled />
       </Button>
     </li>

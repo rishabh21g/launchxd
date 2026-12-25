@@ -95,11 +95,11 @@ export function Viewer({ stage, build, making, piece, onDropPiece, onSend }: { s
                   <span className="truncate font-mono text-muted-foreground">{sourceLabel(sel)}</span>
                   <span className="ml-auto flex">
                     {sel.kind === 'element' && (
-                      <Button variant="ghost" size="sm" className="w-7 px-0" title="Select what holds this" aria-label="Select what holds this" onClick={stage.parent}>
+                      <Button variant="ghost" size="sm" className="w-8 px-0" title="Select what holds this" aria-label="Select what holds this" onClick={stage.parent}>
                         <IconCornerLeftUp />
                       </Button>
                     )}
-                    <Button variant="ghost" size="sm" className="w-7 px-0" title="Clear selection" aria-label="Clear selection" onClick={stage.clear}>
+                    <Button variant="ghost" size="sm" className="w-8 px-0" title="Clear selection" aria-label="Clear selection" onClick={stage.clear}>
                       <IconX />
                     </Button>
                   </span>

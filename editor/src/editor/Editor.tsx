@@ -33,7 +33,7 @@ const NONE: Scene[] = [];
 /** Under this width the film, the chat and the controls do not fit beside each other. */
 const NARROW = 1180;
 /** What is left of the timeline when it is closed: its line of buttons. */
-const LANE = 37;
+const LANE = 41;
 
 const toggle = (panel: RefObject<PanelImperativeHandle | null>) => (panel.current?.isCollapsed() ? panel.current.expand() : panel.current?.collapse());
 
@@ -184,7 +184,7 @@ export function Editor({ server }: { server: FilmServer }) {
               {video && (
                 <>
                   <ResizableHandle aria-label="Resize the timeline" onPointerDown={() => setResizing(true)} />
-                  <ResizablePanel id="timeline" panelRef={timeline} defaultSize="152px" minSize="140px" maxSize="60%" collapsible collapsedSize={`${LANE}px`} groupResizeBehavior="preserve-pixel-size" onResize={(s) => setLane(s.inPixels > LANE + 1)}>
+                  <ResizablePanel id="timeline" panelRef={timeline} defaultSize="156px" minSize="144px" maxSize="60%" collapsible collapsedSize={`${LANE}px`} groupResizeBehavior="preserve-pixel-size" onResize={(s) => setLane(s.inPixels > LANE + 1)}>
                     <Timeline cutting={cutting} stage={stage} zoom={zoom} open={lane} onOpen={() => toggle(timeline)} />
                   </ResizablePanel>
                 </>

@@ -1,4 +1,4 @@
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/wensity/dialog';
+import { Dialog, DialogScrollBody, DialogContent, DialogHeader, DialogTitle } from '@/components/wensity/dialog';
 import { Kbd } from '@/components/wensity/kbd';
 
 /** The side tabs by number, in the order they show. Only the person's own video has a transcript. */
@@ -59,11 +59,11 @@ export function control(at: HTMLElement, key: string) {
 export function Shortcuts({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpen}>
-      <DialogContent>
+      <DialogContent variant="scrollable">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
         </DialogHeader>
-        <DialogBody className="flex flex-col gap-5">
+        <DialogScrollBody className="flex flex-col gap-5">
           {LIST.map((g) => (
             <section key={g.title}>
               <h3 className="mb-2 text-xs font-medium text-muted-foreground">{g.title}</h3>
@@ -81,7 +81,7 @@ export function Shortcuts({ open, onOpen }: { open: boolean; onOpen: (open: bool
               </dl>
             </section>
           ))}
-        </DialogBody>
+        </DialogScrollBody>
       </DialogContent>
     </Dialog>
   );

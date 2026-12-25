@@ -73,9 +73,9 @@ const trackSizes: Record<SwitchSize, string> = {
 };
 
 const knobSizes: Record<SwitchSize, string> = {
-  sm: "size-4",
-  md: "size-5",
-  lg: "size-6",
+  sm: "size-4 data-checked:translate-x-3.5",
+  md: "size-5 data-checked:translate-x-4.5",
+  lg: "size-6 data-checked:translate-x-5.5",
 };
 
 const segmentedSizes: Record<SwitchSize, string> = {
@@ -153,7 +153,7 @@ const trackOnError = cn(
 
 /** Thumb stays on the solid-foreground token so it reads against the solid rail. */
 const knobBase = cn(
-  "pointer-events-none rounded-full bg-[var(--primitive-control-solid-foreground)] transform-gpu",
+  "pointer-events-none rounded-full bg-[var(--primitive-control-solid-foreground)] transform-gpu transition-transform motion-reduce:transition-none",
   "shadow-[0_1px_1px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.05)]",
   "dark:shadow-[0_1px_2px_rgba(0,0,0,0.34),0_0_0_1px_rgba(255,255,255,0.08)]",
 );

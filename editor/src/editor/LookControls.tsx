@@ -33,7 +33,7 @@ const groups = (tall: boolean, accent: string): { title: string; icon: IconType;
     fields: [
       { path: 'captions.show', label: 'Show', kind: 'switch' },
       font('captions.font'),
-      { path: 'captions.size', label: 'Size', kind: 'size', min: 16, max: 200 },
+      { path: 'captions.size', label: 'Size (px)', kind: 'size', min: 16, max: 200 },
       weight('captions.weight'),
       { path: 'captions.color', label: 'Colour', kind: 'colour' },
       { path: 'captions.highlight', label: 'Highlight', kind: 'colour', start: accent, clear: 'No highlight' },
@@ -46,7 +46,7 @@ const groups = (tall: boolean, accent: string): { title: string; icon: IconType;
     icon: IconTypography,
     fields: [
       font('titles.font'),
-      { path: 'titles.size', label: 'Size', kind: 'size', min: 20, max: 400 },
+      { path: 'titles.size', label: 'Size (px)', kind: 'size', min: 20, max: 400 },
       weight('titles.weight'),
       { path: 'titles.color', label: 'Colour', kind: 'colour' },
       { path: 'titles.place', label: 'Place', kind: 'choice', options: PLACES },

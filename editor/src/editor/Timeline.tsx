@@ -217,14 +217,14 @@ export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutt
   const mark = (f: number | null) => f !== null && <span className="pointer-events-none absolute w-px bg-primary/70" style={{ left: (f / fps) * pps, top: RULER, bottom: 0 }} />;
 
   // a press must not leave the focus on the button: Space would press it again instead of playing
-  const tool = { size: 'sm' as const, variant: 'ghost' as const, className: 'h-7 w-7 px-0', onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
+  const tool = { size: 'sm' as const, variant: 'ghost' as const, className: 'w-8 px-0', onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
   const still = Boolean(locked) || !cutting.ready;
   return (
     <section aria-label="Timeline" className="flex h-full min-h-0 flex-col border-t">
-      <div className="flex h-9 shrink-0 items-center gap-0.5 px-2">
+      <div className="flex h-10 shrink-0 items-center gap-0.5 px-2">
         {open && cutting.ready && (
           <>
-            <Button {...tool} className="h-7 px-2" title="Split at the playhead (S)" disabled={still} onClick={cutting.split}><IconCut /> Split</Button>
+            <Button {...tool} className="px-2.5" title="Split at the playhead (S)" disabled={still} onClick={cutting.split}><IconCut /> Split</Button>
             <Button {...tool} aria-label="Delete" title="Delete the clip or the marked stretch (Delete)" disabled={still || (part === null && !range)} onClick={cutting.remove}><IconTrash /></Button>
             <Button {...tool} aria-label="Undo" title="Undo (⌘Z)" disabled={still || !cutting.canUndo} onClick={cutting.undo}><IconArrowBackUp /></Button>
             <Button {...tool} aria-label="Redo" title="Redo (⇧⌘Z)" disabled={still || !cutting.canRedo} onClick={cutting.redo}><IconArrowForwardUp /></Button>

@@ -2,7 +2,7 @@ import { IconFolder, IconFolderOpen, IconLoader2, IconMovie, IconPlayerStopFille
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/wensity/button';
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/wensity/dialog';
+import { Dialog, DialogScrollBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/wensity/dialog';
 import { Input } from '@/components/wensity/input';
 import { Select } from '@/components/wensity/select';
 import { Switch } from '@/components/wensity/switch';
@@ -92,19 +92,20 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
         {running ? <><IconLoader2 className="animate-spin motion-reduce:animate-none" /> Exporting {since(job.at)}</> : <><IconUpload /> Export</>}
       </Button>
       <Dialog open={open && Boolean(film)} onOpenChange={onOpen}>
-        <DialogContent>
+        <DialogContent variant="scrollable">
           <DialogHeader>
             <DialogTitle>{running ? 'Exporting your video' : 'Export the video'}</DialogTitle>
             <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : 'A long film can take many minutes, and 4K much longer.'}</DialogDescription>
           </DialogHeader>
           <form
+            className="flex min-h-0 flex-1 flex-col"
             onSubmit={(e) => {
               e.preventDefault();
               void start();
             }}
           >
             {!running && (
-              <DialogBody className="flex flex-col gap-4">
+              <DialogScrollBody className="flex flex-col gap-4">
                 <div className="flex items-end gap-2">
                   <Input label="Folder" containerClassName="flex-1" leftIcon={<IconFolder />} autoComplete="off" spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} />
                   {browse && (
@@ -120,7 +121,7 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
                   <Select label="Quality" options={QUALITY} value={choices.quality} onValueChange={(quality) => choose({ quality })} />
                 </div>
                 {blurs && <Switch label="Motion blur" switchSize="sm" checked={choices.blur} onCheckedChange={(blur) => choose({ blur })} />}
-              </DialogBody>
+              </DialogScrollBody>
             )}
             <DialogFooter>
               {running ? (

@@ -16,7 +16,7 @@ const ScopePicker = ({ value, onChange }: { value: Scope; onChange: (s: Scope) =
   <Select aria-label="Where this rule applies" selectSize="sm" fullWidth={false} options={SCOPES} value={value} onValueChange={(v) => onChange(v as Scope)} />
 );
 const Words = ({ value, onChange, label, onBlur, placeholder }: { value: string; onChange: (v: string) => void; label: string; onBlur?: () => void; placeholder?: string }) => (
-  <Textarea autoResize minRows={1} maxRows={6} textareaSize="sm" maxLength={240} value={value} aria-label={label} placeholder={placeholder} textareaClassName="px-3 py-2" style={{ minHeight: 36 }} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} onKeyDown={(e) => e.stopPropagation()} />
+  <Textarea autoResize minRows={1} maxRows={6} textareaSize="sm" maxLength={240} value={value} aria-label={label} placeholder={placeholder} textareaClassName="px-3 py-1.25" style={{ minHeight: 32 }} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} onKeyDown={(e) => e.stopPropagation()} />
 );
 
 function SuggestionItem({ s, edits }: { s: Suggestion; edits: Edit[] }) {
