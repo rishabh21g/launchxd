@@ -205,6 +205,15 @@ describe('edits', () => {
     steps = [write('BROKEN\n'), write('fixed\n')];
     assert.equal((await until(await ask(), 'ready')).error, null);
   });
+  test('a finished edit says what was checked, and has nothing to compare without a reference', async () => {
+    steps.push(write('one\nplay("pop.wav")\nthree\n'));
+    const id = await ask();
+    const e = await until(id, 'ready');
+    assert.deepEqual(e.report, { built: true, types: { fresh: 0, old: 0 }, hear: ['The sounds and music it changed'], reference: false });
+    const r = await post('edits/compare', { id });
+    assert.equal(r.status, 400);
+    assert.match(r.text, /no reference/);
+  });
   test('type errors the film already had are not the edit’s fault', async () => {
     await ed.close();
     const old = `${FILM}(3,1): error TS1: old`;

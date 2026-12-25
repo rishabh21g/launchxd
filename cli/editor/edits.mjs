@@ -10,6 +10,7 @@ import { unpatch } from './merge.mjs';
 import { givenLink, linksIn, NeedsChrome } from './pages.mjs';
 import { commandPrompt, editPrompt, pagePrompt, repairPrompt, systemPrompt, videoPrompt } from './prompt.mjs';
 import { isReference } from './reference.mjs';
+import { toHear } from './report.mjs';
 import { readLook, writeLook } from './styles.mjs';
 import { writeJson } from './taste.mjs';
 
@@ -37,9 +38,10 @@ const place = (l) => l.replace(/\(\d+,\d+\)/, '');
  * is what the person wrote when the film was made: the links in it are theirs too. `study` measures a clip or a post to
  * take the feel of (reference.mjs), and `fetchVideo` downloads the video of a link to be in the film (download.mjs).
  * `habits` are the person's own settings for cutting this film, which step aside for a style's.
+ * `compare` measures the film against a reference (report.mjs), and `reference` is the one the film was made from.
  * `recut` says whether the video was cut by hand since the agent last heard from the person (cuts.mjs).
  */
-export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, recut = () => false, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, compare, reference = null, recut = () => false, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
   const write = (e) => {
@@ -79,6 +81,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
   // The whole of src/ is set aside while an edit runs. If the editor is cut off, that is what the edit is undone from.
   const aside = (e) => path.join(work, 'edits', e.id, 'aside');
   for (const e of list) {
+    if (e.report?.compare?.status === 'running') e.report.compare = undefined; // the editor was closed during it
     if (!OPEN.has(e.status)) continue;
     const kept = path.join(aside(e), 'src');
     if (fs.existsSync(kept)) {
@@ -128,6 +131,14 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     if (!e) throw new Error('That edit no longer exists.');
     return e;
   };
+
+  /** What a finished edit is shown with. The film is checked by now, and had no error that this edit brought. */
+  const report = async (e, files) => ({
+    built: true,
+    types: { fresh: 0, old: (await baseline()).size },
+    hear: toHear(files, (side, file) => readOrNull(copyOf(e, side, file))?.toString('utf8')),
+    reference: Boolean(compare && (e.study ?? reference)),
+  });
 
   async function verify() {
     const [b, errors] = await Promise.all([build(), check()]);
@@ -211,8 +222,9 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       if (!files.length) return set(e, { status: 'answered', step: null, files, summary: 'The film has this style already.' });
       const errors = await verify();
       if (errors.length) return set(e, { status: 'failed', step: null, files, error: errors.join('\n') });
+      const found = await report(e, files);
       known = null;
-      return set(e, { status: 'ready', step: null, files, done: Date.now() });
+      return set(e, { status: 'ready', step: null, files, report: found, done: Date.now() });
     }
     // a video film from before layers.ts can take the kit files for it from the installed skill, so it may read them
     const layers = hasLayers(root);
@@ -266,8 +278,9 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     }
     if (signal.aborted) return set(e, { status: 'stopped', step: null, files });
     if (errors.length) return set(e, { status: 'failed', step: null, files, error: errors.join('\n') });
+    const found = await report(e, files);
     known = null; // the film as it stands is the new baseline
-    set(e, { status: 'ready', step: null, files, done: Date.now() });
+    set(e, { status: 'ready', step: null, files, report: found, done: Date.now() });
   }
 
   async function next() {
@@ -374,6 +387,15 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       const decision = e.status === 'ready' || e.status === 'kept';
       set(e, { status: decision ? 'undone' : e.status, files: decision ? e.files : [], reverted: true });
       await build();
+    },
+    /** Compares the film as it is now with the reference of an edit, or stops that. */
+    compare(id, stop = false) {
+      const e = get(id);
+      if (stop) return compare?.stop(id);
+      if (!e.report?.reference || !['ready', 'kept'].includes(e.status)) throw new Error('There is no reference to compare this with.');
+      if (e !== list.findLast((x) => x.files.length)) throw new Error('The film was changed after this edit. Compare it from the newest one.');
+      if (running || held()) throw new Error('Wait until the film is no longer being changed, made or exported.');
+      return compare.start({ id, film: e.film, study: e.study ?? reference, show: (now) => set(e, { report: { ...e.report, compare: now } }) });
     },
     /** The film's look before and after an edit, for learning from the ones that were chosen. Null when it did not change it. */
     looks(id) {

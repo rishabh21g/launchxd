@@ -14,6 +14,7 @@ import { loadMake } from './make.mjs';
 import { createPages } from './pages.mjs';
 import { runner } from './proc.mjs';
 import { readReference } from './reference.mjs';
+import { createCompare } from './report.mjs';
 import { cleanLook, createStyles, DEFAULT_LOOK, learnChosen, readLook, setLook } from './styles.mjs';
 import { readStrip, savedStrip } from './strip.mjs';
 import { createTaste, writeJson } from './taste.mjs';
@@ -169,7 +170,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   const made = loadMake(root);
   const study = async ({ clip, link, signal, say }) => (await readReference({ root, home, run: runner(signal, root), clip, link, say, python })).study;
   const video = ({ url, signal, say }) => fetchVideo({ root, home, url, run: runner(signal, root), say, signal, tools: { python, ...downloading } });
-  const edits = createEdits({ habits: ownHabits, recut: cuts.told, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const compare = createCompare({ root, home, python });
+  const edits = createEdits({ compare, reference: made?.study ?? null, habits: ownHabits, recut: cuts.told, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -250,6 +252,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
         learn({ ...edits.looks(b.id), kept: true });
         afterDecision();
       },
+      // it takes a minute: how it goes is told as it goes
+      'edits/compare': (b) => void edits.compare(b.id, b.stop === true)?.catch?.((e) => emit('notice', { message: e.message })),
       'edits/undo': (b) => takeBack(b.id),
       'cut/save': byHand((b) => cuts.save(b)),
       'cut/redo': byHand(() => cuts.redo()), // of the look too: it is one way back
@@ -301,6 +305,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       clearTimeout(timer);
       watcher.close();
       await exporter.close();
+      await compare.close();
       await edits.shutdown();
       await building;
       await builder.dispose();
