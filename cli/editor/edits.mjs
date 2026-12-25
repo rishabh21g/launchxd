@@ -8,7 +8,7 @@ import { isVideo } from './footage.mjs';
 import { hasLayers, layersKit } from './layers.mjs';
 import { unpatch } from './merge.mjs';
 import { givenLink, linksIn, NeedsChrome } from './pages.mjs';
-import { commandPrompt, editPrompt, pagePrompt, repairPrompt, systemPrompt, videoPrompt } from './prompt.mjs';
+import { commandPrompt, editPrompt, pagePrompt, recapLines, repairPrompt, systemPrompt, videoPrompt } from './prompt.mjs';
 import { isReference } from './reference.mjs';
 import { toHear } from './report.mjs';
 import { readLook, writeLook } from './styles.mjs';
@@ -103,16 +103,17 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
   const talk = path.join(work, 'session.json');
   let sessionId = null;
   let saved = null;
+  let since = null; // when they last asked for a new conversation: nothing before it is brought up again
   try {
-    ({ sessionId = null, agent: saved = null } = JSON.parse(fs.readFileSync(talk, 'utf8')));
+    ({ sessionId = null, agent: saved = null, since = null } = JSON.parse(fs.readFileSync(talk, 'utf8')));
   } catch {
     // none yet
   }
-  const keepSession = (id) => {
-    if (id === sessionId && !saved) return;
+  const keepSession = (id, anew = false) => {
+    if (id === sessionId && !saved && !anew) return;
     sessionId = id;
     saved = null;
-    if (id) writeJson(talk, { version: 1, agent: agent.id ?? null, sessionId: id });
+    if (id || since) writeJson(talk, { version: 1, agent: agent.id ?? null, sessionId: id, ...(since ? { since } : {}) });
     else fs.rmSync(talk, { force: true });
   };
   let undone = []; // what was taken back since the agent last heard from the person
@@ -252,13 +253,20 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       if (r.sessionId) keepSession(r.sessionId);
       return r;
     };
-    const prompt = command ?? editPrompt({ ...e, undone, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers, kit, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full), agents: team, called, whole: Boolean(e.whole), problem });
+    const earlier = () => list.slice(0, list.indexOf(e)).filter((x) => !OPEN.has(x.status) && x.status !== 'asking' && (!since || x.at > since));
+    const recap = (lost) => recapLines(earlier(), { brief: fs.existsSync(path.join(root, 'BRIEF.md')), lost });
+    const goesOn = Boolean(sessionId) && (agent.holds?.({ sessionId, saved }) ?? true);
+    const took = undone;
+    const promptWith = (recap) => command ?? editPrompt({ ...e, recap, undone: took, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers, kit, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full), agents: team, called, whole: Boolean(e.whole), problem });
     if (!command) undone = [];
-    let r = await run(prompt, sessionId);
-    // an old session can be gone; start a new one, but only if nothing was written yet
-    if (!r.ok && !signal.aborted && sessionId && /no conversation|session/i.test(r.error ?? '') && !touched.size) {
+    let r = await run(promptWith(goesOn ? [] : recap(false)), sessionId);
+    // an old session can be gone; start a new one, but only if nothing was written yet. One too long to get through is
+    // left for a new one too, which is told what was said and that this request was begun
+    const gone = !r.ok && sessionId && /no conversation|session/i.test(r.error ?? '') && !touched.size;
+    if ((gone || r.lost) && !signal.aborted) {
       keepSession(null);
-      r = await run(prompt, null);
+      set(e, { step: 'Starting a new conversation' });
+      r = await run(promptWith(recap(Boolean(r.lost))), null);
     }
     // what the editor does better than it can, it asks for by name: a page to be opened, a video to be downloaded
     const downloaded = new Set();
@@ -369,7 +377,8 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     /** A new conversation, as /clear starts in a terminal. */
     clear() {
       if (running) throw new Error('Wait for the edit that is running, or stop it first.');
-      keepSession(null);
+      since = new Date().toISOString();
+      keepSession(null, true);
       undone = [];
     },
     /** Their Chrome may be used, now and from here on: the edit that asked goes on. */

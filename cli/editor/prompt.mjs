@@ -121,13 +121,31 @@ export function commandPrompt({ request, selection, images = [], clip = null, pi
   return more.length ? `${request}\n\n${more.join('\n')}` : request;
 }
 
-export function editPrompt({ images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false, look = false, layers = false, kit = null, style = false, agents = [], called = null, whole = false, problem = null }) {
+const RECENT = 15;
+const DONE = { ready: 'done, not decided on yet', kept: 'done, and they kept it', undone: 'done, but they took it back', answered: 'answered', failed: 'did not work', stopped: 'stopped before it was done' };
+const short = (t, n) => (t.length > n ? `${t.slice(0, n)}...` : t).replace(/\s+/g, ' ').trim();
+
+/** What a new conversation has to know of the ones before it. `lost`: this very request was begun in one that broke off. */
+export function recapLines(edits, { brief = false, lost = false } = {}) {
+  const past = edits.slice(-RECENT).map((e) => {
+    const on = e.selection?.text || e.selection?.chain?.[0]?.name;
+    return `- ${JSON.stringify(short(e.request, 300))}${on ? ` (on ${JSON.stringify(short(on, 60))})` : ''}: ${DONE[e.status] ?? e.status}.${e.summary || e.error ? ` You said: ${JSON.stringify(short(e.summary || e.error, 240))}` : ''}`;
+  });
+  return [
+    ...(past.length ? ['', `This is a new conversation, but not a new film. What they asked for before, oldest first${edits.length > RECENT ? `, the last ${RECENT} of ${edits.length}` : ''}. It is a record, not a request: do none of it again. The files are as it left them.`, ...past] : []),
+    ...(brief ? ['', 'BRIEF.md says what this film is for.'] : []),
+    ...(lost ? ['', 'You began on this request already, and the connection broke. Parts of it may be in the files: look at them first, then finish it.'] : []),
+  ];
+}
+
+export function editPrompt({ recap = [], images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false, look = false, layers = false, kit = null, style = false, agents = [], called = null, whole = false, problem = null }) {
   return [
     'You are editing a film written in React with Remotion. A person is watching it in the LaunchXd editor and wrote to you in its chat.',
     '',
     '<request>',
     request,
     '</request>',
+    ...recap,
     ...(undone.length ? ['', `Since your last change they took back: ${undone.map((u) => JSON.stringify(u.slice(0, 200))).join(', ')}. The files are as if it was never made: read them again.`] : []),
     ...(recut ? ['', 'Since your last change they cut the video by hand. Read src/films/main/cut.ts again, and keep their cuts unless this request is about them.'] : []),
     '',

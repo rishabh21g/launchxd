@@ -336,6 +336,39 @@ describe('a chat as in a terminal', () => {
     await until(id, 'stopped');
     assert.equal(got, null);
   });
+  test('a new conversation is told what was said before, and one that broke off goes on in a new one', async () => {
+    steps = [write('A\n'), write('B\n'), () => ({ ok: false, lost: true, error: 'dropped' }), write('C\n'), write('D\n')];
+    await until(await ask('Bigger'), 'ready');
+    agent.holds = () => false; // another account or agent has no such conversation
+    await until(await ask('Bluer'), 'ready');
+    assert.doesNotMatch(prompts[0].prompt, /new conversation/);
+    assert.match(prompts[1].prompt, /new conversation, but not a new film[\s\S]*"Bigger"[^\n]*done, not decided on yet\. You said: "Done\."/);
+    agent.holds = () => true;
+    await until(await ask('Slower'), 'ready');
+    assert.doesNotMatch(prompts[2].prompt, /new conversation/);
+    assert.equal(prompts[3].sessionId, null);
+    assert.match(prompts[3].prompt, /Slower[\s\S]*"Bigger"[\s\S]*"Bluer"[\s\S]*the connection broke/);
+    // cleared by the person: nothing from before comes back, also after a restart
+    await post('edits', { request: '/clear' });
+    await ed.close();
+    ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [] });
+    await until(await ask('Redder'), 'ready');
+    assert.equal(prompts[4].sessionId, null);
+    assert.doesNotMatch(prompts[4].prompt, /new conversation|"Bigger"/);
+    delete agent.holds;
+  });
+  test('lost connections are said, counted, and forgotten once it gets through', () => {
+    const [seen, drops] = [[], []];
+    const r = claudeReader({ cwd: '/f', onStep: (s) => seen.push(s), onDrop: (n) => drops.push(n) });
+    const retry = (attempt, error_status = null) => r.line(JSON.stringify({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, error_status }));
+    retry(1);
+    retry(2);
+    r.line(JSON.stringify({ type: 'assistant', message: { model: 'claude', content: [] } }));
+    retry(1);
+    retry(1, 529);
+    assert.deepEqual(drops, [1, 2, 1]);
+    assert.deepEqual([seen[1], seen[3]], ['The connection to Claude dropped. Trying again (2 of 10)', 'Claude is busy. Trying again (1 of 10)']);
+  });
   test('the conversation outlives the editor and an undo, until it is cleared', async () => {
     steps = [write('A\n'), write('B\n'), write('C\n')];
     const first = await ask('Bigger');

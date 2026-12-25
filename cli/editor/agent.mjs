@@ -66,9 +66,17 @@ export function claudeArgs({ tools = true, access, readDirs = [], sessionId, sys
   return args;
 }
 
-/** Reads Claude Code's stream-json lines into one result. Exported for the tests. */
-export function claudeReader({ cwd, onStep, onSession }) {
-  const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null };
+// A conversation is sent whole with every step, pictures and all. Past about 8 MB (200k tokens) the connection starts to
+// drop, over and over; Claude Code by itself sums a conversation up far later than that. So the chat's does it here.
+const COMPACT = '180000';
+const DROPS = 3; // in a row, before a long conversation is given up for a new one
+
+/**
+ * Reads Claude Code's stream-json lines into one result. `drops` counts the lost connections since it last got through,
+ * and `onDrop` hears of each. Exported for the tests.
+ */
+export function claudeReader({ cwd, onStep, onSession, onDrop }) {
+  const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null, drops: 0 };
   return {
     out,
     line(raw) {
@@ -82,7 +90,15 @@ export function claudeReader({ cwd, onStep, onSession }) {
         out.sessionId = m.session_id;
         onSession?.(m.session_id);
       }
+      if (m.type === 'system' && m.subtype === 'api_retry') {
+        // no status means that no answer came at all
+        if (!m.error_status) out.drops++;
+        onStep?.(`${m.error_status ? 'Claude is busy' : 'The connection to Claude dropped'}. Trying again (${m.attempt} of ${m.max_retries})`);
+        if (!m.error_status) onDrop?.(out.drops);
+      }
+      if (m.type === 'system' && m.subtype === 'status' && m.status === 'compacting') onStep?.('Summing up the conversation so far');
       if (m.type === 'assistant') {
+        if (m.message?.model !== '<synthetic>') out.drops = 0;
         for (const c of m.message?.content ?? []) {
           if (c.type !== 'tool_use') continue;
           const file = c.input?.file_path ? path.resolve(cwd, c.input.file_path) : null;
@@ -145,17 +161,29 @@ export const claude = {
     return !ok && /"loggedIn":\s*false/.test(all) ? { say: 'Claude Code is signed out. Sign in, then come back here.', link: null, command: loginCommand() } : null;
   },
   async run({ prompt, cwd, sessionId, readDirs = [], tools = true, access, system, options, ask, onStep, onSession, signal }) {
-    const reader = claudeReader({ cwd, onStep, onSession });
+    // a chat's long conversation that cannot get through is left; the editor goes on in a new one
+    const leave = new AbortController();
+    const mayLeave = Boolean(tools && sessionId && !access);
+    const reader = claudeReader({ cwd, onStep, onSession, onDrop: (n) => mayLeave && n >= DROPS && leave.abort() });
     const answers = claudeAnswers({ ask });
     const before = tools ? readSrc(cwd) : null;
     // the film's scripts read LAUNCHXD_FILM and refuse paths outside it (scripts/safe.mjs)
-    const { code, err, missing } = await converse(claudeCommand(), claudeArgs({ tools, access, readDirs, sessionId, system, options }), { cwd, prompt: tools ? `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null, session_id: '' })}\n` : prompt, open: tools, signal, line: (l, input) => (reader.line(l), tools && void answers(l, input)), env: { LAUNCHXD_FILM: cwd, PATH: withTools() } });
+    const { code, err, missing } = await converse(claudeCommand(), claudeArgs({ tools, access, readDirs, sessionId, system, options }), {
+      cwd,
+      prompt: tools ? `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null, session_id: '' })}\n` : prompt,
+      open: tools,
+      signal: signal ? AbortSignal.any([signal, leave.signal]) : leave.signal,
+      line: (l, input) => (reader.line(l), tools && void answers(l, input)),
+      env: { LAUNCHXD_FILM: cwd, PATH: withTools(), ...(tools && !access ? { CLAUDE_CODE_AUTO_COMPACT_WINDOW: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW || COMPACT } : {}) },
+    });
     const { out } = reader;
     if (tools) differing(cwd, before, readSrc(cwd)).forEach((f) => out.touched.add(f));
     let error = null;
     if (missing) error = missing.code === 'ENOENT' ? 'Claude Code is not installed. Get it at https://claude.com/claude-code, then try again.' : missing.message;
     else if (code !== 0 && !out.ok && !out.error) error = err || `Claude Code ended with code ${code}.`;
-    return { ...out, touched: [...out.touched], ok: out.ok && !error, error: error ?? out.error };
+    const lost = leave.signal.aborted && !signal?.aborted;
+    if (!out.ok && !missing && out.drops) error = 'The connection to Claude kept dropping. Check your internet, then send it again.';
+    return { ...out, touched: [...out.touched], ok: out.ok && !error, error: error ?? out.error, lost };
   },
   /** Its slash commands, skills included, and the models of this account. Asks Claude Code itself; no model is run. */
   async menu(cwd) {
@@ -284,10 +312,12 @@ export async function chooseAgent({ pick, home = process.env.LAUNCHXD_HOME || pa
       save();
     },
     problem: () => now.problem(),
+    /** Whether the agent in use still has this conversation. One it does not have starts anew. */
+    holds: ({ sessionId, saved, access }) => Boolean(sessionId) && (own.has(sessionId) || Boolean(access) || saved === now.id),
     async run(o) {
       const mine = own; // an answer that comes after a switch must not bring its session back
       // a film being made keeps its session on disk, so it is known there and not here
-      const sessionId = o.sessionId && (mine.has(o.sessionId) || o.access || o.saved === now.id) ? o.sessionId : null;
+      const sessionId = this.holds(o) ? o.sessionId : null;
       const r = await now.run({ ...o, sessionId, options });
       if (r.sessionId) mine.add(r.sessionId);
       return r;
