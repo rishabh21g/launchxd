@@ -19,7 +19,7 @@ export function Ask({ edit, ask }: { edit: string; ask: Asked }) {
       <div className="mt-2.5 rounded-md bg-muted p-2.5">
         <p className="font-medium">{ask.tool === 'ExitPlanMode' ? 'Go ahead with this plan?' : `Allow ${ask.tool.replace(/^mcp__/, '').replaceAll('_', ' ')}?`}</p>
         {ask.about && ask.about !== ask.detail && <p className="mt-1 text-muted-foreground">{ask.about}</p>}
-        <pre className="mt-1.5 max-h-60 overflow-auto font-mono text-xs whitespace-pre-wrap text-muted-foreground select-text">{ask.detail}</pre>
+        <pre className="mt-1.5 max-h-60 overflow-auto overscroll-contain font-mono text-xs whitespace-pre-wrap text-muted-foreground select-text">{ask.detail}</pre>
         <div className="mt-2.5 flex gap-1.5">
           <Button size="sm" disabled={busy} onClick={() => send({ allow: true })}>
             <IconCheck /> Allow

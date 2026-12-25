@@ -51,7 +51,7 @@ export function Workboard({ make, board }: { make: Make; board: Board }) {
                 <h2 className="flex items-center gap-1.5 border-b px-3 py-2 text-xs text-muted-foreground">
                   <IconFileText className="size-3.5" aria-hidden /> {note.label}
                 </h2>
-                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-sm leading-6 select-text">
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3 text-sm leading-6 select-text">
                   {lines(note.text).map((l, i) => (
                     <p key={i} className={i ? 'text-muted-foreground' : 'font-medium'}>
                       {l}

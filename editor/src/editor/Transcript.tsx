@@ -129,7 +129,7 @@ export function Transcript({ cutting, picking, stage, habits, onHabits, onUsed }
       {words.length ? (
         <div
           ref={box}
-          className="min-h-0 flex-1 overflow-y-auto py-2 text-sm"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2 text-sm"
           onWheel={scrolled}
           onTouchMove={scrolled}
           onPointerDownCapture={scrolled}

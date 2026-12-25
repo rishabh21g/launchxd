@@ -51,7 +51,7 @@ function Problem({ build, crash }: { build: Build; crash: string | null }) {
   return (
     <div role="alert" data-surface="overlay" className="absolute inset-x-3 top-3 z-20 rounded-lg border p-3 text-sm">
       <p className="font-medium text-destructive">{build.ok ? 'The film stopped with an error.' : 'The film does not build.'} This is the last working picture.</p>
-      <pre className="mt-1.5 max-h-28 overflow-auto font-mono text-xs whitespace-pre-wrap select-text text-muted-foreground">{lines.join('\n')}</pre>
+      <pre className="mt-1.5 max-h-28 overflow-auto overscroll-contain font-mono text-xs whitespace-pre-wrap select-text text-muted-foreground">{lines.join('\n')}</pre>
     </div>
   );
 }

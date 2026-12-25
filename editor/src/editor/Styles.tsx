@@ -1,4 +1,4 @@
-import { IconBadgeCc, IconCheck, IconDeviceFloppy, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
+import { IconBadgeCc, IconCheck, IconDeviceFloppy, IconPalette, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/wensity/badge';
@@ -86,14 +86,14 @@ export function StylesSection({ styles: { styles, suggestions, look, habits, wir
   };
   return (
     <section aria-label="Styles" className="border-b pb-3">
-      <h2 className="px-4 pt-4 pb-1 text-xs font-medium text-muted-foreground">Styles</h2>
+      <h2 className="flex items-center gap-2 px-4 pt-4 pb-2 text-sm font-medium"><IconPalette className="size-4 text-muted-foreground" aria-hidden /> Styles</h2>
       {problem && <p className="px-4 py-1 text-xs text-destructive select-text">{problem}</p>}
-      <ul className="flex flex-col gap-2 px-3 pt-1">
+      <ul className="flex flex-col gap-2 px-4">
         {suggestions.map((s) => <Offer key={s.id} {...s} styles={styles} />)}
         {styles.map((s) => <StyleItem key={s.id} style={s} used={wired && JSON.stringify(s.look) === now} />)}
       </ul>
       {!problem && (
-        <div className="flex items-center gap-2 px-3 pt-2">
+        <div className="flex items-center gap-2 px-4 pt-2">
           <Input inputSize="sm" fullWidth aria-label="Name for this film’s style" placeholder={wired ? 'Name this film’s style' : 'Use a style here before saving one'} disabled={!wired} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => (e.stopPropagation(), e.key === 'Enter' && void save())} />
           <Button size="sm" variant="secondary" disabled={!wired || !name.trim()} onClick={save}><IconDeviceFloppy /> Save</Button>
         </div>

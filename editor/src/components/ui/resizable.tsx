@@ -27,12 +27,12 @@ function ResizableHandle({ className, ...props }: ResizablePrimitive.SeparatorPr
     <ResizablePrimitive.Separator
       data-slot="resizable-handle"
       className={cn(
-        "group flex w-2 shrink-0 cursor-col-resize items-center justify-center outline-none",
+        "group flex w-2 shrink-0 cursor-col-resize items-center justify-center outline-none aria-[orientation=horizontal]:h-2 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:cursor-row-resize",
         className
       )}
       {...props}
     >
-      <div className="h-10 w-1 rounded-full bg-border-strong transition-[height,background-color] group-hover:h-16 group-hover:bg-primary group-focus-visible:h-16 group-focus-visible:bg-primary group-data-[separator=active]:h-16 group-data-[separator=active]:bg-primary motion-reduce:transition-none" />
+      <div className="h-10 w-1 group-aria-[orientation=horizontal]:rotate-90 rounded-full bg-border-strong transition-[height,background-color] group-hover:h-16 group-hover:bg-primary group-focus-visible:h-16 group-focus-visible:bg-primary group-data-[separator=active]:h-16 group-data-[separator=active]:bg-primary motion-reduce:transition-none" />
     </ResizablePrimitive.Separator>
   )
 }

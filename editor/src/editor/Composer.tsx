@@ -72,7 +72,7 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
         </div>
       )}
       {found.length > 0 && (
-        <ul id={list} role="listbox" aria-label="Commands and skills" className="mb-1 max-h-60 overflow-y-auto border-b pb-1 text-sm">
+        <ul id={list} role="listbox" aria-label="Commands and skills" className="mb-1 max-h-60 overflow-y-auto overscroll-contain border-b pb-1 text-sm">
           {found.map((c, i) => (
             <li
               key={c.name}

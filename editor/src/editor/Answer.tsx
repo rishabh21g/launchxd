@@ -40,7 +40,7 @@ function Changed({ files }: { files: Edit['files'] }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent width="md" align="start">
-        <ul aria-label="Changed files" className="flex max-h-60 flex-col gap-1.5 overflow-y-auto font-mono text-xs">
+        <ul aria-label="Changed files" className="flex max-h-60 flex-col gap-1.5 overflow-y-auto overscroll-contain font-mono text-xs">
           {files.map((f) => (
             <li key={f.path} className="flex gap-3">
               <span className="min-w-0 flex-1 wrap-anywhere select-text">{f.path}</span>
@@ -59,7 +59,7 @@ const Steps = ({ log }: { log: string[] }) => (
       <span className="text-xs font-normal text-muted-foreground">{log.length} steps</span>
     </CollapsibleTrigger>
     <CollapsibleContent>
-      <ol className="flex max-h-40 flex-col gap-1 overflow-y-auto border-l pl-3 text-xs text-muted-foreground select-text">
+      <ol className="flex max-h-40 flex-col gap-1 overflow-y-auto overscroll-contain border-l pl-3 text-xs text-muted-foreground select-text">
         {log.map((l, i) => (
           <li key={i} className="wrap-anywhere">{l}</li>
         ))}
@@ -91,7 +91,7 @@ export function Answer({ edit: e, quiet }: { edit: Edit; quiet: boolean }) {
         )}
       </div>
       {e.summary && !live && e.status !== 'failed' && <p className={`leading-relaxed wrap-anywhere whitespace-pre-wrap select-text ${quiet ? 'text-muted-foreground' : ''}`}><Said text={e.summary} /></p>}
-      {e.error && <p className="max-h-32 overflow-auto text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{e.error}</p>}
+      {e.error && <p className="max-h-32 overflow-auto overscroll-contain text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{e.error}</p>}
       {live && e.ask && <Ask key={e.ask.id} edit={e.id} ask={e.ask} />}
       {(e.log?.length ?? 0) > 1 && <Steps log={e.log!} />}
       {e.status === 'asking' && e.host && (

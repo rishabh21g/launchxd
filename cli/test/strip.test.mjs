@@ -71,7 +71,7 @@ describe('the timeline of a video', { skip: none }, () => {
     // keyframes at 0, 1.03, 2.07 and so on: they are never quite on the second
     const { root } = project(...picture(6.9, `,${GREYS}`), ...h264, '-g', '31');
     const strip = await read(root);
-    assert.deepEqual({ ...strip, clip: '' }, { version: 1, rate: 50, sound: false, every: 1, cols: 10, rows: 10, cell: [86, 48], count: 7, files: ['strip-1.jpg'], clip: '' });
+    assert.deepEqual({ ...strip, clip: '' }, { version: 2, rate: 50, sound: false, every: 1, cols: 10, rows: 10, cell: [170, 96], count: 7, files: ['strip-1.jpg'], clip: '' });
     const at = shown(root, strip);
     assert.ok(at.every((g, i) => apart(g, i) < 0.5), at.join());
     assert.deepEqual(left(root), ['strip-1.jpg', 'strip.json']);

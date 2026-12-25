@@ -38,7 +38,7 @@ export function Chat({ server, making, follow, onFollow, stage, piece, onDropPie
     <div className="flex h-full min-h-0 flex-col">
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-x-hidden overflow-y-auto overscroll-contain">
-          <div ref={content} role="log" aria-label="Conversation" className="flex min-h-full flex-col justify-end gap-6 px-3.5 py-4">
+          <div ref={content} role="log" aria-label="Conversation" className="flex min-h-full flex-col justify-end gap-6 p-4">
             {server.make?.status === 'done' && <MakeCard make={server.make} plain />}
             {edits.length > 0 && <Edits edits={edits} onSeek={onSeek} />}
             {!edits.length && !making && <NoEdits footage={footage} onAsk={(t) => send(t, null)} />}
@@ -53,7 +53,7 @@ export function Chat({ server, making, follow, onFollow, stage, piece, onDropPie
           </div>
         )}
       </div>
-      <div className="shrink-0 px-2.5 pt-1.5 pb-2.5">
+      <div className="shrink-0 px-3 pt-2 pb-3">
         <About stage={stage} />
         <Composer
           id="change"

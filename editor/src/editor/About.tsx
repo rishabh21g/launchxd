@@ -1,3 +1,4 @@
+import { IconClock } from '@tabler/icons-react';
 import { Badge } from '@/components/wensity/badge';
 import { SelectionIcon } from './icons';
 import { clock } from './Transport';
@@ -14,8 +15,8 @@ export function About({ stage }: { stage: Stage }) {
         </Badge>
       )}
       {film && (
-        <span className="shrink-0">
-          at <span className="font-mono tabular-nums">{clock(sel?.frame ?? stage.frame, film.fps)}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <IconClock className="size-3.5" aria-hidden /> <span className="sr-only">At</span> <span className="font-mono tabular-nums">{clock(sel?.frame ?? stage.frame, film.fps)}</span>
         </span>
       )}
     </div>

@@ -30,13 +30,16 @@ export function MakeCard({ make, onRestart, follow, onFollow, plain }: Props) {
   };
   const { scenes } = make.board;
   const drawn = scenes.filter((s) => s.drawn).length;
+  const title = (make.kind === 'video' ? VIDEO_TITLE : TITLE)[make.status];
+  // the summary can open with the words of the title
+  const summary = make.summary?.startsWith(`${title}. `) ? make.summary.slice(title.length + 2) : make.summary;
   const resting = make.status === 'stopped' || make.status === 'failed';
   return (
     <section data-surface={plain ? undefined : 'panel'} className={`relative text-sm ${plain ? '' : 'm-3 rounded-lg border p-4'}`} aria-live="polite">
       {!plain && make.status === 'running' && <BorderBeam size={70} duration={6} colorFrom="var(--flare)" colorTo="var(--paper)" />}
-      <h2 className={`font-medium ${plain ? '' : 'font-heading text-base tracking-[-0.02em]'}`}>{(make.kind === 'video' ? VIDEO_TITLE : TITLE)[make.status]}</h2>
+      <h2 className={`flex items-center gap-2 font-medium ${plain ? '' : 'font-heading text-base tracking-[-0.02em]'}`}>{plain && make.status === 'done' && <IconCircleCheckFilled className="size-4 shrink-0 text-primitive-success" aria-hidden />} {title}</h2>
       {make.status === 'done' ? (
-        <p className="mt-1.5 leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground select-text"><Said text={make.summary} /></p>
+        <p className="mt-1.5 leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground select-text"><Said text={summary} /></p>
       ) : (
         <ol className="mt-3 flex flex-col gap-2.5">
           {make.steps.map((s) => {
@@ -60,7 +63,7 @@ export function MakeCard({ make, onRestart, follow, onFollow, plain }: Props) {
         </ol>
       )}
       {make.chrome && <ChromeAsk host={make.chrome} />}
-      {make.error && !make.chrome && <p className="mt-3 max-h-40 overflow-auto text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{make.error}</p>}
+      {make.error && !make.chrome && <p className="mt-3 max-h-40 overflow-auto overscroll-contain text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{make.error}</p>}
       {make.status === 'running' && make.log.length > 1 && (
         <Collapsible className="mt-3">
           <CollapsibleTrigger className="w-fit">

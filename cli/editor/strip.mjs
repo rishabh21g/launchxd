@@ -7,7 +7,8 @@ import { CLIP, probe } from './footage.mjs';
 const RATE = 50; // loudness values for each second
 const HZ = 8000; // enough to see speech, and small: an hour is under 60 MB while it is read
 const MOST = 600; // pictures in all
-const [COLS, ROWS, HIGH] = [10, 10, 48];
+const [COLS, ROWS, HIGH] = [10, 10, 96];
+const VERSION = 2; // 1 had pictures half as high
 const PICTURES = /^strip-\d+\.jpg$/;
 const [SAVED, WAVE] = ['strip.json', 'wave.bin'];
 
@@ -22,7 +23,7 @@ export function savedStrip(root) {
   const dir = path.join(root, 'footage');
   try {
     const saved = JSON.parse(fs.readFileSync(path.join(dir, SAVED), 'utf8'));
-    const whole = saved.version === 1 && saved.clip === stampOf(root) && saved.files.length > 0 && saved.files.every((n) => PICTURES.test(n));
+    const whole = saved.version === VERSION && saved.clip === stampOf(root) && saved.files.length > 0 && saved.files.every((n) => PICTURES.test(n));
     return whole && [...saved.files, ...(saved.sound ? [WAVE] : [])].every((n) => fs.existsSync(path.join(dir, n))) ? saved : null;
   } catch {
     return null; // not made yet, or not readable
@@ -90,7 +91,7 @@ export async function readStrip({ root, run, signal }) {
     if (!r.ok || !files.every((n) => fs.existsSync(path.join(temp, n)))) throw new Error(`The timeline of your video could not be drawn.\n\n${r.out}`);
     if (p.audio) fs.writeFileSync(path.join(temp, WAVE), readPeaks(path.join(temp, 'voice.pcm'), p.seconds));
 
-    const strip = { version: 1, rate: RATE, sound: Boolean(p.audio), every, cols: COLS, rows: ROWS, cell, count, files, clip };
+    const strip = { version: VERSION, rate: RATE, sound: Boolean(p.audio), every, cols: COLS, rows: ROWS, cell, count, files, clip };
     fs.writeFileSync(path.join(temp, SAVED), JSON.stringify(strip));
     // the old list goes first and the new one comes last: while there is a list, all it names is there
     fs.rmSync(path.join(dir, SAVED), { force: true });

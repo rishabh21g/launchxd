@@ -3,7 +3,7 @@ import { memo, type PointerEvent, type RefObject, useEffect, useEffectEvent, use
 import { placeCut, type Segment } from '../../../skills/launchxd/kit/src/kit/footage-time';
 import { Button } from '@/components/wensity/button';
 import { move, trim } from './cut-ops';
-import { draw, type Drawn, HEIGHT, type Ink, RULER, type Shift, type View } from './timeline-draw';
+import { draw, type Drawn, type Ink, RULER, type Shift, type View } from './timeline-draw';
 import type { Strip } from './types';
 import type { Cutting } from './useCut';
 import type { Stage } from './useStage';
@@ -56,14 +56,14 @@ const Canvas = memo(function Canvas({ view, ink, ...d }: Drawn & { view: View; i
   useLayoutEffect(() => {
     const el = ref.current;
     const g = el?.getContext('2d');
-    if (!el || !g || !ink || !view.width) return;
+    if (!el || !g || !ink || !view.width || !view.height) return;
     const k = devicePixelRatio || 1;
-    const [w, h] = [Math.round(view.width * k), Math.round(HEIGHT * k)];
+    const [w, h] = [Math.round(view.width * k), Math.round(view.height * k)];
     if (el.width !== w || el.height !== h) [el.width, el.height] = [w, h];
     g.setTransform(k, 0, 0, k, 0, 0);
     draw(g, view, d, ink);
   });
-  return <canvas ref={ref} className="pointer-events-none sticky left-0 block" style={{ width: view.width, height: HEIGHT }} aria-hidden />;
+  return <canvas ref={ref} className="pointer-events-none sticky left-0 block" style={{ width: view.width, height: view.height }} aria-hidden />;
 });
 
 type Drag = { kind: 'scrub' | 'click' | 'from' | 'to' | 'move'; i: number; x: number; cut: Segment[]; gap: number | null; label: string; /** where the playhead was: it follows the edge, which must not stick to it */ head: number };
@@ -73,7 +73,8 @@ export type Zoom = { by: (k: number) => void; fit: () => void };
 export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutting; stage: Stage; zoom: RefObject<Zoom | null>; open: boolean; onOpen: (open: boolean) => void }) {
   const { segments, fps, seconds, total, part, range, marks, said, strip, locked } = cutting;
   const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const lane = useRef<HTMLDivElement>(null);
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [left, setLeft] = useState(0);
   const [scale, setScale] = useState<number | null>(null); // px a second; null shows it all
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -84,7 +85,7 @@ export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutt
   const lasts = total / fps;
   const fit = width && lasts ? (width - 24) / lasts : 1;
   const pps = Math.max(Math.min(fit, MOST), Math.min(MOST, scale ?? 0));
-  const view = useMemo(() => ({ width, left, pps }), [width, left, pps]);
+  const view = useMemo(() => ({ width, height, left, pps }), [width, height, left, pps]);
   const placed = useMemo(() => placeCut(segments, fps), [segments, fps]);
   const wide = lasts * pps + 24;
 
@@ -92,8 +93,9 @@ export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutt
     const el = box.current;
     if (!el) return;
     setInk(readInk(el));
-    const eye = new ResizeObserver(() => setWidth(el.clientWidth));
+    const eye = new ResizeObserver(() => setSize({ width: el.clientWidth, height: lane.current!.clientHeight }));
     eye.observe(el);
+    eye.observe(lane.current!); // a scrollbar that comes takes from its height
     return () => eye.disconnect();
   }, [open]);
 
@@ -218,8 +220,8 @@ export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutt
   const tool = { size: 'sm' as const, variant: 'ghost' as const, className: 'h-7 w-7 px-0', onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
   const still = Boolean(locked) || !cutting.ready;
   return (
-    <section aria-label="Timeline" className="shrink-0 border-t">
-      <div className="flex h-9 items-center gap-0.5 px-2">
+    <section aria-label="Timeline" className="flex h-full min-h-0 flex-col border-t">
+      <div className="flex h-9 shrink-0 items-center gap-0.5 px-2">
         {open && cutting.ready && (
           <>
             <Button {...tool} className="h-7 px-2" title="Split at the playhead (S)" disabled={still} onClick={cutting.split}><IconCut /> Split</Button>
@@ -242,10 +244,10 @@ export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutt
         {cutting.ready && <Button {...tool} aria-label={open ? 'Hide the timeline' : 'Show the timeline'} title={open ? 'Hide the timeline' : 'Show the timeline'} aria-expanded={open} onClick={() => onOpen(!open)}>{open ? <IconChevronDown /> : <IconChevronUp />}</Button>}
       </div>
       {open && cutting.ready && (
-        <div className="px-3 pb-2">
+        <div className="min-h-0 flex-1 px-3 pb-2">
           <div
             ref={box}
-            className="relative touch-none overflow-x-auto overflow-y-hidden pb-1.5 [scrollbar-width:thin]"
+            className="relative h-full touch-none overflow-x-auto overflow-y-hidden pb-1.5 [scrollbar-width:thin]"
             style={{ cursor: drag?.kind === 'move' ? 'grabbing' : drag?.kind === 'from' || drag?.kind === 'to' ? 'ew-resize' : cursor }}
             onScroll={(e) => setLeft(e.currentTarget.scrollLeft)}
             onPointerDown={down}
@@ -253,7 +255,7 @@ export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutt
             onPointerUp={up}
             onPointerCancel={() => setDrag(null)}
           >
-            <div className="relative" style={{ width: wide, height: HEIGHT }}>
+            <div ref={lane} className="relative h-full" style={{ width: wide }}>
               <Canvas view={view} ink={ink} cut={drag?.cut ?? segments} fps={fps} part={part} shift={shift} strip={strip} sheets={sheets} wave={wave} range={range} />
               {!range && mark(marks.from ?? marks.to)}
               {drag?.kind === 'move' && drag.gap !== null && <span className="pointer-events-none absolute w-0.5 rounded-full bg-primary" style={{ left: ((placed[drag.gap]?.start ?? total) / fps) * pps - 1, top: RULER, bottom: 0 }} />}

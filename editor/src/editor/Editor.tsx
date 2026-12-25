@@ -32,6 +32,8 @@ import { Viewer } from './Viewer';
 const NONE: Scene[] = [];
 /** Under this width the film, the chat and the controls do not fit beside each other. */
 const NARROW = 1180;
+/** What is left of the timeline when it is closed: its line of buttons. */
+const LANE = 37;
 
 const toggle = (panel: RefObject<PanelImperativeHandle | null>) => (panel.current?.isCollapsed() ? panel.current.expand() : panel.current?.collapse());
 
@@ -61,11 +63,9 @@ export function Editor({ server }: { server: FilmServer }) {
   const video = film?.film === 'main' && server.cut !== null;
   const cutting = useCut(video ? server.cut : null, stage, locked);
   const picking = useWords(cutting);
-  const [lane, setLane] = useState(() => localStorage.getItem('launchxd-timeline') !== 'closed');
-  const showLane = (open: boolean) => {
-    localStorage.setItem('launchxd-timeline', open ? 'open' : 'closed');
-    setLane(open);
-  };
+  const [lane, setLane] = useState(true);
+  const timeline = usePanelRef();
+  const rows = useDefaultLayout({ id: 'launchxd-rows', panelIds: video ? ['picture', 'timeline'] : ['picture'], storage: localStorage });
   const cutHabits = useHabits(server.styles?.habits);
   // only the person's own video has a transcript
   const tab = wanted === 'transcript' && !video ? 'controls' : wanted;
@@ -176,12 +176,23 @@ export function Editor({ server }: { server: FilmServer }) {
         </ResizablePanel>
         <ResizableHandle aria-label="Resize the chat" onPointerDown={() => setResizing(true)} />
         <ResizablePanel id="film" minSize="420px">
-          <main data-surface="panel" className="flex h-full min-w-0 flex-col rounded-xl border">
-            <Viewer stage={stage} build={server.build} making={making} piece={piece} onDropPiece={() => setPiece(null)} onSend={send} />
+          <main data-surface="panel" className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border">
+            <ResizablePanelGroup orientation="vertical" className="min-h-0 flex-1" defaultLayout={rows.defaultLayout} onLayoutChanged={rows.onLayoutChanged}>
+              <ResizablePanel id="picture" minSize="160px" className="flex flex-col">
+                <Viewer stage={stage} build={server.build} making={making} piece={piece} onDropPiece={() => setPiece(null)} onSend={send} />
+              </ResizablePanel>
+              {video && (
+                <>
+                  <ResizableHandle aria-label="Resize the timeline" onPointerDown={() => setResizing(true)} />
+                  <ResizablePanel id="timeline" panelRef={timeline} defaultSize="152px" minSize="140px" maxSize="60%" collapsible collapsedSize={`${LANE}px`} groupResizeBehavior="preserve-pixel-size" onResize={(s) => setLane(s.inPixels > LANE + 1)}>
+                    <Timeline cutting={cutting} stage={stage} zoom={zoom} open={lane} onOpen={() => toggle(timeline)} />
+                  </ResizablePanel>
+                </>
+              )}
+            </ResizablePanelGroup>
             {scenes.length > 0 && film && film.film === 'main' && !making?.blank && (
               <Scenes scenes={scenes} duration={film.duration} frame={stage.frame} now={now} making={making?.status === 'running'} onOpen={(s) => (setFollow(false), stage.playFrom(s.from, s.to))} />
             )}
-            {video && <Timeline cutting={cutting} stage={stage} zoom={zoom} open={lane} onOpen={showLane} />}
             <Transport stage={stage} total={cutting.ready && cutting.whole && lane ? cutting.total : undefined} />
           </main>
         </ResizablePanel>
@@ -197,13 +208,13 @@ export function Editor({ server }: { server: FilmServer }) {
                   {video && <TabsTrigger value="transcript" title="Transcript (4)"><IconFileText /> {name('transcript', 'Transcript')}</TabsTrigger>}
                 </TabsList>
               </div>
-              <TabsContent value="controls" className="mt-0 min-h-0 flex-1 overflow-y-auto">
+              <TabsContent value="controls" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <Controls film={film} selection={stage.selection} styles={video ? server.styles : null} locked={locked} onAsk={(t) => send(t, null)} />
               </TabsContent>
               <TabsContent value="library" className="mt-0 min-h-0 flex-1">
                 <Library pieces={server.pieces} skills={server.skills} root={server.root} build={server.build.id} stage={server.stage} chosen={piece} onUse={(p) => setPiece(piece === p ? null : p)} />
               </TabsContent>
-              <TabsContent value="taste" className="mt-0 min-h-0 flex-1 overflow-y-auto">
+              <TabsContent value="taste" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <TastePanel taste={server.taste} edits={server.edits} styles={video ? server.styles : null} />
               </TabsContent>
               {video && (

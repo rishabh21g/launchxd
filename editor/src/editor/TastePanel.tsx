@@ -1,4 +1,4 @@
-import { IconCheck, IconMovie, IconPlus, IconStack2, IconX, IconSparkles, IconTrash } from '@tabler/icons-react';
+import { IconBulb, IconCheck, IconListCheck, IconMovie, IconPlus, IconStack2, IconX, IconSparkles, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/wensity/button';
@@ -66,7 +66,7 @@ export function TastePanel({ taste, edits, styles }: { taste: Taste; edits: Edit
     const r = await post('taste/suggest');
     if (r && r.found === 0) toast('No clear pattern yet. Keep or undo a few more edits.');
   };
-  const heading = 'px-4 pt-4 pb-1 text-xs font-medium text-muted-foreground';
+  const heading = 'flex items-center gap-2 px-4 pt-4 pb-2 text-sm font-medium [&_svg]:size-4 [&_svg]:text-muted-foreground';
   return (
     <div>
       {styles && <StylesSection styles={styles} />}
@@ -78,8 +78,8 @@ export function TastePanel({ taste, edits, styles }: { taste: Taste; edits: Edit
       </div>
       {taste.suggestions.length > 0 && (
         <section>
-          <h2 className={heading}>Suggested</h2>
-          <ul className="flex flex-col gap-2 px-3 pt-1">
+          <h2 className={heading}><IconBulb aria-hidden /> Suggested</h2>
+          <ul className="flex flex-col gap-2 px-4">
             {taste.suggestions.map((s) => (
               <SuggestionItem key={s.id} s={s} edits={edits} />
             ))}
@@ -87,13 +87,13 @@ export function TastePanel({ taste, edits, styles }: { taste: Taste; edits: Edit
         </section>
       )}
       <section>
-        <h2 className={heading}>Used in every edit</h2>
-        <ul className="flex flex-col gap-2 px-3 pt-1">
+        <h2 className={heading}><IconListCheck aria-hidden /> Used in every edit</h2>
+        <ul className="flex flex-col gap-2 px-4">
           {taste.rules.map((r) => (
             <RuleItem key={r.id} rule={r} />
           ))}
         </ul>
-        <div className="px-4 py-3">
+        <div className="px-4 pt-2 pb-4">
           <Words label="New rule" placeholder="Add a rule, such as “no bouncy motion”" value={text} onChange={setText} />
           <div className="mt-2 flex items-center justify-between">
             <ScopePicker value={scope} onChange={setScope} />

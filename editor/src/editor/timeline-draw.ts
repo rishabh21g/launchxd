@@ -4,15 +4,18 @@ import { placeCut, type Segment } from '../../../skills/launchxd/kit/src/kit/foo
 import type { Strip } from './types';
 
 export const RULER = 20;
-export const PICTURES = 34;
-export const WAVE = 26;
-export const HEIGHT = RULER + PICTURES + WAVE + 6;
 const TOP = RULER + 2;
+/** The pictures and the loudness share what is left under the ruler. */
+const rows = (height: number) => {
+  const room = Math.max(30, height - TOP - 4);
+  const pictures = Math.round(room * 0.57);
+  return { pictures, wave: room - pictures };
+};
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600];
 const LABEL = 72; // px a time needs
 
 export type Ink = Record<'line' | 'faint' | 'text' | 'clip' | 'wave' | 'accent' | 'mark', string>;
-export type View = { width: number; left: number; pps: number };
+export type View = { width: number; height: number; left: number; pps: number };
 /** While an edge is pulled, `gap` px open up in front of part `at`: what comes after stays where it is until let go. */
 export type Shift = { at: number; gap: number } | null;
 export type Drawn = { cut: readonly Segment[]; fps: number; part: number | null; shift: Shift; strip: Strip | null; sheets: (HTMLImageElement | null)[]; wave: Uint8Array | null; range: { from: number; to: number } | null };
@@ -42,8 +45,9 @@ function ruler(g: CanvasRenderingContext2D, { width, left, pps }: View, ink: Ink
 }
 
 export function draw(g: CanvasRenderingContext2D, view: View, d: Drawn, ink: Ink) {
-  const { width, left, pps } = view;
-  g.clearRect(0, 0, width, HEIGHT);
+  const { width, height, left, pps } = view;
+  const { pictures, wave } = rows(height);
+  g.clearRect(0, 0, width, height);
   ruler(g, view, ink);
   placeCut(d.cut, d.fps).forEach((p, i) => {
     const push = d.shift && i >= d.shift.at ? d.shift.gap : 0;
@@ -52,34 +56,34 @@ export function draw(g: CanvasRenderingContext2D, view: View, d: Drawn, ink: Ink
     if (x > width || x + w < 0) return;
     const inset = w > 6 ? 1 : 0;
     const box = new Path2D();
-    box.roundRect(x + inset, TOP, Math.max(1, w - 2 * inset), PICTURES + WAVE, Math.min(5, w / 3));
+    box.roundRect(x + inset, TOP, Math.max(1, w - 2 * inset), pictures + wave, Math.min(5, w / 3));
     g.save();
     g.clip(box);
     g.fillStyle = ink.clip;
-    g.fillRect(x, TOP, w, PICTURES + WAVE);
+    g.fillRect(x, TOP, w, pictures + wave);
     const [from, to] = [Math.max(0, x), Math.min(width, x + w)];
     const second = (at: number) => p.from + ((at - x) / pps) * p.speed;
     if (d.strip) {
-      const { cell, every, cols, rows, count } = d.strip;
-      const tile = (PICTURES * cell[0]) / cell[1];
+      const { cell, every, cols, rows: lines, count } = d.strip;
+      const tile = (pictures * cell[0]) / cell[1];
       // tiles sit on the video, not on the clip: pulling an edge uncovers them instead of sliding them
       const each = (tile / pps) * p.speed;
       for (let k = Math.floor(second(from) / each); k * each < second(to); k++) {
         const n = Math.max(0, Math.min(count - 1, Math.round((k * each) / every)));
-        const sheet = d.sheets[Math.floor(n / (cols * rows))];
-        const on = n % (cols * rows);
-        if (sheet) g.drawImage(sheet, (on % cols) * cell[0], Math.floor(on / cols) * cell[1], cell[0], cell[1], x + ((k * each - p.from) / p.speed) * pps, TOP, tile + 0.5, PICTURES);
+        const sheet = d.sheets[Math.floor(n / (cols * lines))];
+        const on = n % (cols * lines);
+        if (sheet) g.drawImage(sheet, (on % cols) * cell[0], Math.floor(on / cols) * cell[1], cell[0], cell[1], x + ((k * each - p.from) / p.speed) * pps, TOP, tile + 0.5, pictures);
       }
     }
     if (d.wave && d.strip) {
-      const middle = TOP + PICTURES + WAVE / 2;
+      const middle = TOP + pictures + wave / 2;
       g.fillStyle = ink.wave;
       // bars stand on the page's own grid, so they do not shimmer while it scrolls
       for (let at = Math.floor((from + left) / 3) * 3 - left; at < to; at += 3) {
         const [a, b] = [Math.max(0, Math.floor(second(at) * d.strip.rate)), Math.ceil(second(at + 3) * d.strip.rate)];
         let loud = 0;
         for (let n = a; n < Math.max(a + 1, b); n++) loud = Math.max(loud, d.wave[n] ?? 0);
-        const h = Math.max(1, (loud / 255) * (WAVE - 6));
+        const h = Math.max(1, (loud / 255) * (wave - 6));
         g.fillRect(at, middle - h / 2, 2, h);
       }
     }
@@ -97,6 +101,6 @@ export function draw(g: CanvasRenderingContext2D, view: View, d: Drawn, ink: Ink
   if (d.range) {
     const x = (d.range.from / d.fps) * pps - left;
     g.fillStyle = ink.mark;
-    g.fillRect(x, TOP, ((d.range.to - d.range.from) / d.fps) * pps, PICTURES + WAVE);
+    g.fillRect(x, TOP, ((d.range.to - d.range.from) / d.fps) * pps, pictures + wave);
   }
 }

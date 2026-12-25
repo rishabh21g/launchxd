@@ -39,7 +39,7 @@ function Pieces({ pieces, chosen, onUse, build, stage }: { pieces: Piece[]; chos
   const found = useMemo(() => pieces.filter((p) => (kind === 'all' || p.category === kind) && q.split(/\s+/).every((w) => `${words(p.name)} ${p.name} ${p.use} ${p.looks} ${p.tags.join(" ")} ${KINDS[p.category]?.label}`.toLowerCase().includes(w))), [pieces, kind, q]);
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="px-3 pt-3">
+      <div className="px-4 pt-3">
         {open.film && <Preview piece={open} build={build} stage={stage} />}
         <div className="flex items-center gap-2 pt-2.5">
           <h2 className="truncate text-sm font-medium">{words(open.name)}</h2>
@@ -49,11 +49,11 @@ function Pieces({ pieces, chosen, onUse, build, stage }: { pieces: Piece[]; chos
         </div>
         <p className="line-clamp-3 min-h-12 pt-1 text-xs text-muted-foreground first-letter:uppercase">{open.looks}</p>
       </div>
-      <div className="flex items-center gap-2 px-3 py-2.5">
+      <div className="flex items-center gap-2 px-4 py-3">
         <Input inputSize="sm" type="text" role="searchbox" aria-label="Search the library" placeholder="Search" leftIcon={<IconSearch />} value={query} clearable onClear={() => setQuery('')} onChange={(e) => setQuery(e.target.value)} containerClassName="min-w-0 flex-1" />
         <Select aria-label="Kind" selectSize="sm" fullWidth={false} options={kinds} value={kind} onValueChange={setKind} />
       </div>
-      <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
         {found.map((p) => {
           const kind = KINDS[p.category];
           return (
@@ -82,7 +82,7 @@ function Skills({ skills, root }: { skills: Skill[]; root: string }) {
     }
   };
   return (
-    <ul className="flex flex-col gap-2 p-3">
+    <ul className="flex flex-col gap-2 px-4 py-3">
       {skills.map((s) => {
         const At = SKILL_ICONS[s.name] ?? IconPuzzle;
         return (
@@ -115,14 +115,14 @@ export function Library({ pieces, skills, root, build, stage, chosen, onUse }: {
   const shown = pieces.filter((p) => p.from !== null);
   return (
     <Tabs variant="segmented" size="sm" defaultValue={shown.length ? 'pieces' : 'skills'} className="flex h-full min-h-0 flex-col">
-      <TabsList className="mx-3 mt-3 self-start">
+      <TabsList className="mx-4 mt-3 self-start">
         <TabsTrigger value="pieces"><IconPlayerPlay /> Motion</TabsTrigger>
         <TabsTrigger value="skills"><IconUsersGroup /> Agents</TabsTrigger>
       </TabsList>
       <TabsContent value="pieces" className="mt-0 min-h-0 flex-1">
         {shown.length ? <Pieces pieces={shown} chosen={chosen} onUse={onUse} build={build} stage={stage} /> : <p className="p-4 text-sm text-muted-foreground">This film’s kit has no motion library. Films made with a newer kit do.</p>}
       </TabsContent>
-      <TabsContent value="skills" className="mt-0 min-h-0 flex-1 overflow-y-auto">
+      <TabsContent value="skills" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <Skills skills={skills} root={root} />
       </TabsContent>
     </Tabs>
