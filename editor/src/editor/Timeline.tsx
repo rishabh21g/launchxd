@@ -71,7 +71,7 @@ const Canvas = memo(function Canvas({ view, ink, ...d }: Drawn & { view: View; i
   return <canvas ref={ref} className="pointer-events-none sticky left-0 block" style={{ width: view.width, height: view.height }} aria-hidden />;
 });
 
-type Drag = { kind: 'scrub' | 'click' | 'from' | 'to' | 'move'; i: number; x: number; cut: Segment[]; gap: number | null; label: string; /** where the playhead was: it follows the edge, which must not stick to it */ head: number };
+type Drag = { kind: 'scrub' | 'click' | 'from' | 'to' | 'move'; i: number; x: number; /** the cut it began on */ on: Segment[]; cut: Segment[]; gap: number | null; label: string; /** where the playhead was: it follows the edge, which must not stick to it */ head: number };
 /** What the editor's keys do here. */
 export type Zoom = {
   by: (k: number) => void;
@@ -91,7 +91,9 @@ export function Timeline({ cutting, layering, stage, zoom, open, onOpen }: { cut
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [left, setLeft] = useState(0);
   const [scale, setScale] = useState<number | null>(null); // px a second; null shows it all
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [dragged, setDrag] = useState<Drag | null>(null);
+  // an agent can change the cut under it: what was held is then another part, or none
+  const drag = dragged && (dragged.kind === 'scrub' || dragged.on === segments) ? dragged : null;
   const [ink, setInk] = useState<Ink | null>(null);
   const [cursor, setCursor] = useState('default');
   const { sheets, wave } = useStrip(strip);
@@ -235,7 +237,7 @@ export function Timeline({ cutting, layering, stage, zoom, open, onOpen }: { cut
     settle();
     const s = spot(e);
     stage.pause();
-    setDrag({ kind: s.kind, i: s.i, x: s.x, cut: segments, gap: null, label: '', head: stage.frame });
+    setDrag({ kind: s.kind, i: s.i, x: s.x, on: segments, cut: segments, gap: null, label: '', head: stage.frame });
     if (s.below) layering.pick(null);
     if (s.kind === 'scrub') stage.seek(s.frame);
     else cutting.pick(s.i);

@@ -14,10 +14,13 @@ const TINY = 1e-6; // of a frame
 const ms = (n: number) => Math.round(n * 1000) / 1000;
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 
-/** The list with these changes made to it, as the server makes them (cli/editor/layers.mjs). One for a layer that is gone does nothing. */
+/**
+ * The list with these changes made to it, as the server makes them (cli/editor/layers.mjs). One for a layer that is gone
+ * does nothing, and one that is there already is not added again: the server's list can be here before its answer.
+ */
 export const applyChanges = (layers: readonly Layer[], changes: readonly LayerChange[]): Layer[] =>
   changes.reduce<Layer[]>((all, c) => {
-    if (c.do === 'add') return [...all, c.layer];
+    if (c.do === 'add') return [...all.filter((l) => l.id !== c.layer.id), c.layer];
     if (c.do === 'remove') return all.filter((l) => l.id !== c.id);
     return all.map((l) => (l.id === c.id ? (Object.fromEntries(Object.entries({ ...l, ...c.values }).filter(([, v]) => v !== null)) as Layer) : l));
   }, [...layers]);

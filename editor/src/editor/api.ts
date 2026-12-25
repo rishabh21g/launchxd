@@ -1,18 +1,32 @@
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
-import type { Build, Cut, Edit, Export, FilmServer, Layers, Make, Menu, Options, Problem, StartServer, Styles, Taste } from './types';
+import type { Answer } from './ahead';
+import type { Build, Cut, Edit, Export, FilmServer, Held, Layers, Make, Menu, Options, Problem, StartServer, Styles, Taste } from './types';
 
-/** Posts to the local server. A failure shows as a toast and returns false. */
-export async function post(path: string, body: object = {}): Promise<Record<string, unknown> | false> {
+type Data = Record<string, unknown>;
+async function ask(path: string, body: object): Promise<{ data: Data } | { error: string; lost?: boolean }> {
   try {
     const r = await fetch(`/api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const data = await r.json();
-    if (r.ok) return data;
-    toast.error(data.error);
+    return r.ok ? { data } : { error: data.error };
   } catch {
-    toast.error('The editor is not running. Start it again from the terminal.');
+    return { error: 'The editor is not running. Start it again from the terminal.', lost: true };
   }
+}
+
+/** Posts to the local server. A failure shows as a toast and returns false. */
+export async function post(path: string, body: object = {}): Promise<Data | false> {
+  const r = await ask(path, body);
+  if ('data' in r) return r.data;
+  toast.error(r.error);
   return false;
+}
+
+/** Posts a change by hand, for the version it made. Whoever made the change says what becomes of a refusal. */
+export async function change(path: string, body: object): Promise<Answer> {
+  const r = await ask(path, body);
+  return 'data' in r ? { rev: String(r.data.rev) } : r;
 }
 
 const saves = new Set<Promise<unknown>>();
@@ -69,12 +83,15 @@ export function useServer() {
     const es = new EventSource('/api/events');
     const on = (type: string, fn: (data: never) => void) => es.addEventListener(type, (e) => fn(JSON.parse((e as MessageEvent).data) as never));
     const merge = (patch: object) => setState((s) => s && ({ ...s, ...patch } as Server));
+    // each version is drawn before the next is read: what waits for one must not miss it (ahead.ts)
+    const version = (patch: object) => flushSync(() => merge(patch));
     on('hello', (d: Server) => setState({ ...d, online: true }));
     on('build', (build: Build) => merge({ build }));
     on('edits', (edits: Edit[]) => merge({ edits }));
-    on('styles', (styles: Styles | null) => merge({ styles }));
-    on('cut', (cut: Cut | null) => merge({ cut }));
-    on('layers', (layers: Layers | null) => merge({ layers }));
+    on('styles', (styles: Styles | null) => version({ styles }));
+    on('cut', (cut: Cut | null) => version({ cut }));
+    on('layers', (layers: Layers | null) => version({ layers }));
+    on('held', (held: Held) => merge({ held }));
     on('taste', (taste: Taste) => merge({ taste }));
     on('make', (make: Make) => merge({ make }));
     on('problem', (problem: Problem | null) => merge({ problem }));

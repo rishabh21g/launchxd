@@ -60,12 +60,13 @@ export function Editor({ server }: { server: FilmServer }) {
   const { make } = server;
   const making = make && make.status !== 'done' ? make : null;
   const scenes = make?.board.scenes ?? NONE;
-  const busy = server.edits.some((e) => e.status === 'working' || e.status === 'checking');
-  const locked = make?.status === 'running' ? 'Changes by hand wait until your video is ready.' : busy ? 'Changes by hand wait for the edit that is running.' : server.export.job?.status === 'running' ? 'Changes by hand wait for the export.' : null;
+  // what is changed by hand meanwhile is held by the server and written after it, so nothing is locked for it
+  const editing = server.edits.some((e) => e.status === 'working' || e.status === 'checking');
+  const locked = make?.status === 'running' ? 'Changes by hand wait until your video is ready.' : server.export.job?.status === 'running' ? 'Changes by hand wait for the export.' : null;
   const video = film?.film === 'main' && server.cut !== null;
   const layering = useLayers(video ? server.layers : null, locked);
   const stage = useLayerLink(shownFilm, layering);
-  const cutting = useCut(video ? server.cut : null, stage, locked);
+  const cutting = useCut(video ? server.cut : null, stage, locked, editing ? (server.held?.count ?? 0) : null);
   // one thing is picked at a time, a clip or a layer, or nobody can tell what Delete takes
   useEffect(() => {
     if (layering.picked) cutting.clear();
@@ -180,7 +181,7 @@ export function Editor({ server }: { server: FilmServer }) {
         </Button>
         <AgentPicker server={server} />
         <IconAction label="Keyboard shortcuts" keys={['?']} onClick={() => setHelp(true)}><IconKeyboard /></IconAction>
-        <ExportButton server={server} film={film} blocked={Boolean(making) || !server.build.ok} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} asked={asked} />
+        <ExportButton server={server} film={film} blocked={Boolean(making) || !server.build.ok} editing={editing} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} asked={asked} />
         <IconAction label={open.side ? 'Hide the controls' : 'Show the controls'} keys={[']']} pressed={open.side} onClick={() => toggle(side)}><IconLayoutSidebarRight /></IconAction>
       </header>
       <Shortcuts open={help} onOpen={setHelp} />
@@ -225,7 +226,7 @@ export function Editor({ server }: { server: FilmServer }) {
                 </TabsList>
               </div>
               <TabsContent value="controls" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <Controls film={film} layering={layering} cutting={cutting} stage={stage} onSay={say} styles={video ? server.styles : null} locked={locked} onAsk={(t) => send(t, null)} />
+                <Controls film={film} layering={layering} cutting={cutting} stage={stage} onSay={say} styles={video ? server.styles : null} locked={locked} editing={editing} onAsk={(t) => send(t, null)} />
               </TabsContent>
               <TabsContent value="library" className="mt-0 min-h-0 flex-1">
                 <Library pieces={server.pieces} skills={server.skills} root={server.root} build={server.build.id} stage={server.stage} chosen={piece} onUse={(p) => setPiece(piece === p ? null : p)} />

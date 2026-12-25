@@ -18,7 +18,7 @@ const since = (at: number) => {
 export type Asked = ({ folder: string | null; name: string | null } & Partial<Choices>) | null;
 export const videoName = (project: string, film: string) => (film === 'main' ? project : `${project}-${film}`);
 
-type Props = { asked: Asked; server: FilmServer; film: Film | null; blocked: boolean; open: boolean; onOpen: (open: boolean) => void };
+type Props = { asked: Asked; server: FilmServer; film: Film | null; blocked: boolean; /** an edit is running: the choices can be made, and it can start after it */ editing: boolean; open: boolean; onOpen: (open: boolean) => void };
 
 const LARGER = [{ value: '1440p', label: '1440p', short: 1440 }, { value: '4k', label: '4K', short: 2160 }];
 const QUALITY = [
@@ -28,7 +28,7 @@ const QUALITY = [
 ];
 
 /** Asks what the video is like and where it goes, then renders it. It goes on when the window is closed. */
-export function ExportButton({ server, film, blocked, open, onOpen, asked }: Props) {
+export function ExportButton({ server, film, blocked, editing, open, onOpen, asked }: Props) {
   const { job, folder: usual, choices: last, browse } = server.export;
   const running = job?.status === 'running';
   const [folder, setFolder] = useState(usual);
@@ -79,7 +79,7 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
 
   const start = async () => {
     // the Enter that sent “export the video” from the chat is not an answer to where it should go
-    if (busy || running || blocked || performance.now() - openedAt.current < 500) return;
+    if (busy || running || blocked || editing || performance.now() - openedAt.current < 500) return;
     setBusy(true);
     await post('export/start', { film: film?.film, short, folder, name, ...choices });
     setBusy(false);
@@ -100,7 +100,7 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
         <DialogContent variant="scrollable">
           <DialogHeader>
             <DialogTitle>{running ? 'Exporting your video' : 'Export the video'}</DialogTitle>
-            <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : 'A long film can take many minutes, and 4K or 120 fps much longer.'}</DialogDescription>
+            <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : editing ? 'It can start when the edit that is running is done.' : 'A long film can take many minutes, and 4K or 120 fps much longer.'}</DialogDescription>
           </DialogHeader>
           <form
             className="flex min-h-0 flex-1 flex-col"
@@ -134,7 +134,7 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
                   <IconPlayerStopFilled /> Stop
                 </Button>
               ) : (
-                <Button type="submit" loading={busy} disabled={blocked || !folder.trim() || !name.trim()}>
+                <Button type="submit" loading={busy} disabled={blocked || editing || !folder.trim() || !name.trim()}>
                   {!busy && <IconUpload />} Export
                 </Button>
               )}

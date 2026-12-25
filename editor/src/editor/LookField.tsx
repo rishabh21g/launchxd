@@ -58,7 +58,7 @@ export function LookField<P extends string>({ field: f, value, disabled, onSet, 
     drafted.current = v;
     setDraft(v);
   };
-  // a drag that is cut off by an edit never ends, and must not come back after it
+  // a drag that is cut off, as by an export, never ends, and must not come back after it
   useEffect(() => {
     if (disabled) move(undefined);
   }, [disabled]);

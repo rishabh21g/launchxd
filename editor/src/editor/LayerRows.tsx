@@ -108,6 +108,10 @@ export const LayerRows = memo(function LayerRows({ list, locked, pick, change, p
     onDraft(null);
   };
   useEscape(hold !== null, drop);
+  // an agent changed the cut under it: the place that was held is another one now
+  useEffect(() => {
+    if (hold) drop();
+  }, [cut]);
   const down = (e: PointerEvent<HTMLButtonElement>, layer: Layer, place: Place, at: number) => {
     e.stopPropagation(); // the clips are not pressed
     if (e.button !== 0) return;

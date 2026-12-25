@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/wensity/po
 import { TextShimmer } from '@/components/wensity/text-shimmer';
 import { post } from './api';
 import { Ask } from './Ask';
+import { Checked, Yours } from './Checked';
 import { ChromeAsk } from './ChromeAsk';
 import { IconAction } from './IconAction';
 import { STATUS } from './icons';
@@ -92,6 +93,8 @@ export function Answer({ edit: e, quiet }: { edit: Edit; quiet: boolean }) {
       </div>
       {e.summary && !live && e.status !== 'failed' && <p className={`leading-relaxed wrap-anywhere whitespace-pre-wrap select-text ${quiet ? 'text-muted-foreground' : ''}`}><Said text={e.summary} /></p>}
       {e.error && <p className="max-h-32 overflow-auto overscroll-contain text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{e.error}</p>}
+      {e.report && (e.status === 'ready' || e.status === 'kept') && <Checked edit={e.id} report={e.report} quiet={quiet} />}
+      {e.yours && <Yours yours={e.yours} />}
       {live && e.ask && <Ask key={e.ask.id} edit={e.id} ask={e.ask} />}
       {(e.log?.length ?? 0) > 1 && <Steps log={e.log!} />}
       {e.status === 'asking' && e.host && (

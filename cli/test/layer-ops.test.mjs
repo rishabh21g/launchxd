@@ -11,7 +11,7 @@ const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'launchxd-')))
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 fs.copyFileSync(path.join(repo, 'skills/launchxd/kit/src/kit/footage-time.ts'), path.join(dir, 'time.mts'));
 fs.writeFileSync(path.join(dir, 'ops.mts'), fs.readFileSync(path.join(repo, 'editor/src/editor/layer-ops.ts'), 'utf8').replace(/'[^']*footage-time'/, "'./time.mts'"));
-const { clipsHeight, moveLayer, nudgeLayer, packRows, places, ROW, rowsIn, snapPoints, trimLayer } = await import(pathToFileURL(path.join(dir, 'ops.mts')));
+const { applyChanges, clipsHeight, moveLayer, nudgeLayer, packRows, places, ROW, rowsIn, snapPoints, trimLayer } = await import(pathToFileURL(path.join(dir, 'ops.mts')));
 
 const clock = { fps: 30, seconds: 20 };
 // film: 0..120 is 0 to 4 s, 120..180 is 6 to 10 s at double speed, 180..420 is 12 to 20 s
@@ -124,4 +124,9 @@ test('the clips stay usable whatever the number of rows', () => {
   assert.ok(89 - clipsHeight(89, 40) >= ROW, 'and a row can be seen');
   assert.equal(clipsHeight(400, 40), 160);
   assert.equal(places(whole, { from: 1, to: 2 }, 30).length, 1);
+});
+
+test('a layer the server has already is not added a second time', () => {
+  const layer = { id: 'a', kind: 'title', name: 'A', text: 'A', from: 0, to: 1 };
+  assert.deepEqual(applyChanges([layer], [{ do: 'add', layer }]), [layer]);
 });

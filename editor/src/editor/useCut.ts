@@ -4,58 +4,44 @@ import { cutFrames, runOn, type Segment, type Word } from '../../../skills/launc
 import { post, saved } from './api';
 import { carry, edges, partAt, type Range, removeFrames, removeSource, restoreSource, split, tidy, trimToFrame } from './cut-ops';
 import type { Cut } from './types';
+import { useAhead } from './useAhead';
 import type { Stage } from './useStage';
 
 export type Said = { words: Word[]; silences: Range[]; why: string | null };
 const SILENT: Said = { words: [], silences: [], why: null };
+/** `was` is the list it was made from. */
+type Change = { was: Segment[]; next: Segment[] };
 const same = (a: readonly Segment[], b: readonly Segment[]) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * Cutting the person's own video by hand. A change shows at once and is saved behind it, one after another, so each is
- * a step of its own to take back. `locked` says why nothing can be cut now, such as an edit that is running.
+ * a step of its own to take back. `locked` says why nothing can be cut now, such as an export. `held` is how many changes
+ * wait for the edit that is running, or null when none is: only those can be taken back then.
  */
-export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
+export function useCut(cut: Cut | null, stage: Stage, locked: string | null, held: number | null) {
   const fps = cut?.source?.fps ?? 30;
   const seconds = cut?.source?.seconds ?? 0;
-  const [local, setLocal] = useState<Segment[] | null>(null);
+  const refused = useRef(false);
+  const { mine, add } = useAhead<Change>(cut?.rev, {
+    path: 'cut/save',
+    body: ({ next }) => ({ segments: next }),
+    // the whole list is sent: on another one than it was made from, it would take back what something else cut
+    fits: ({ was }): boolean => same(tidy(was, fps), tidy(now.current.saved, fps)),
+    onRefused: () => (refused.current = true),
+  });
+  const local: Segment[] | null = mine.at(-1)?.next ?? null;
   const [part, setPart] = useState<number | null>(null);
   const [marks, setMarks] = useState<{ from: number | null; to: number | null }>({ from: null, to: null });
   const [said, setSaid] = useState<Said>(SILENT);
-  const segments = useMemo(() => tidy(local ?? cut?.segments ?? [], fps), [local, cut?.segments, fps]);
+  const kept = useRef<Segment[]>([]);
+  // the same list is the same one to all that hangs on it, however often the server says it again
+  const segments = useMemo(() => {
+    const next = tidy(local ?? cut?.segments ?? [], fps);
+    return same(next, kept.current) ? kept.current : (kept.current = next);
+  }, [local, cut?.segments, fps]);
   const total = segments.length ? cutFrames(segments, fps) : 0;
-  const now = useRef({ segments, frame: stage.frame, locked, rev: cut?.rev, part, marks });
-  now.current = { segments, frame: stage.frame, locked, rev: cut?.rev, part, marks };
-
-  // ---- saving
-  const waiting = useRef<Segment[][]>([]);
-  const saving = useRef<Promise<boolean> | null>(null);
-  const base = useRef<string | undefined>(undefined);
-  const refused = useRef(false);
-  const flush = useCallback(async () => {
-    while (waiting.current.length) {
-      const r = await post('cut/save', { base: base.current ?? now.current.rev, segments: waiting.current[0] });
-      if (!r) {
-        waiting.current = [];
-        base.current = undefined;
-        refused.current = true;
-        setLocal(null);
-        return false;
-      }
-      waiting.current.shift();
-      base.current = r.rev as string;
-    }
-    if (now.current.rev === base.current) {
-      base.current = undefined;
-      setLocal(null);
-    }
-    return true;
-  }, []);
-  useEffect(() => {
-    // the server has caught up, or something else changed the cut: from here on it is right
-    if (saving.current) return;
-    base.current = undefined;
-    setLocal(null);
-  }, [cut?.rev]);
+  const now = useRef({ segments, saved: cut?.segments ?? [], frame: stage.frame, locked, part, marks });
+  now.current = { segments, saved: cut?.segments ?? [], frame: stage.frame, locked, part, marks };
 
   /** Resolves to whether it was saved. */
   const own = useRef<Segment[]>([]); // the list as it was last put here
@@ -65,15 +51,14 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
       if (n.locked) return toast(n.locked), false;
       if (next === n.segments || same(next, n.segments)) return false;
       if (!next.length) return toast('Something has to be left to play.'), false;
+      const was = n.segments;
       own.current = tidy(next, fps);
       n.segments = next; // two keys can come before the page is drawn again
-      waiting.current.push(next);
-      setLocal(next);
       setPart(pick);
       setMarks({ from: null, to: null });
-      return (saving.current ??= flush().finally(() => (saving.current = null)));
+      return add({ was, next });
     },
-    [flush, fps],
+    [fps],
   );
 
   // the playhead stays on its moment, whoever changed the cut
@@ -106,8 +91,7 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
   }, [words]);
 
   const back = useCallback(async (what: 'undo' | 'cut/redo') => {
-    await saving.current;
-    await saved(); // the look and the layers have the same way back
+    await saved(); // also of the look and the layers, which have the same way back
     await post(what);
   }, []);
 
@@ -132,8 +116,8 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null) {
     said,
     strip: cut?.strip ?? null,
     locked,
-    canUndo: Boolean(cut?.undo),
-    canRedo: Boolean(cut?.redo) && !local,
+    canUndo: Boolean(cut?.undo) && held !== 0,
+    canRedo: Boolean(cut?.redo) && !local && held === null,
     put,
     whole: cut?.whole ?? false,
     /** One thing is picked at a time, or nobody can tell what Delete takes. */

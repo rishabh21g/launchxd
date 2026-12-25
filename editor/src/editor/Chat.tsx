@@ -9,6 +9,7 @@ import type { Edit, FilmServer, Make, Selection } from './types';
 import type { Files } from './useAttachments';
 import { useFollow } from './useFollow';
 import type { Stage } from './useStage';
+import { Waiting } from './Waiting';
 
 export type ChatProps = {
   server: FilmServer;
@@ -54,6 +55,7 @@ export function Chat({ server, making, follow, onFollow, stage, piece, onDropPie
         )}
       </div>
       <div className="shrink-0 px-3 pt-2 pb-3">
+        <Waiting count={server.held?.count ?? 0} />
         <About stage={stage} />
         <Composer
           id="change"

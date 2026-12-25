@@ -21,6 +21,8 @@ export type ControlsProps = {
   styles: Styles | null;
   /** why nothing can be changed by hand now */
   locked: string | null;
+  /** an edit is running: what would ask the agent for more waits for it */
+  editing: boolean;
   /** asks the agent for something, as if it was typed in the chat */
   onAsk: (request: string) => Promise<boolean>;
   /** to the chat's box, with a sentence begun */
@@ -74,7 +76,7 @@ function Connect({ about, action, request, locked, onAsk }: { about: string; act
 }
 
 /** What can be seen and set by hand: the thing that is selected, or the whole film. */
-export function Controls({ film, stage, cutting, layering, styles, locked, onAsk, onSay }: ControlsProps) {
+export function Controls({ film, stage, cutting, layering, styles, locked, editing, onAsk, onSay }: ControlsProps) {
   const fresh = useRef<string | null>(null);
   if (!film) return null;
   const { selection } = stage;
@@ -91,10 +93,10 @@ export function Controls({ film, stage, cutting, layering, styles, locked, onAsk
       </ul>
       {why && <div className="border-b px-4 py-3"><Alert variant="warning" density="compact" description={why} /></div>}
       {ready && !picked && cutting.ready && <LayerList {...shared} onSay={onSay} />}
-      {styles?.wired && !ready && !why && cutting.ready && <Connect about="Titles and zooms are in the film's own code." action="Put on timeline" request={LAYERS_REQUEST} locked={Boolean(locked)} onAsk={onAsk} />}
+      {styles?.wired && !ready && !why && cutting.ready && <Connect about="Titles and zooms are in the film's own code." action="Put on timeline" request={LAYERS_REQUEST} locked={editing || Boolean(locked)} onAsk={onAsk} />}
       {styles?.problem && <div className="border-b px-4 py-3"><Alert variant="warning" density="compact" description={styles.problem} /></div>}
       {styles?.wired && <LookControls styles={styles} film={film} locked={locked} />}
-      {styles && !styles.wired && <Connect about="This film keeps its look in its own code." action="Connect controls" request={CONNECT} locked={Boolean(locked)} onAsk={onAsk} />}
+      {styles && !styles.wired && <Connect about="This film keeps its look in its own code." action="Connect controls" request={CONNECT} locked={editing || Boolean(locked)} onAsk={onAsk} />}
       {!styles && !selection && <p className="flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground"><IconPointer className="size-4 shrink-0" aria-hidden /> Click anything in the film to change it.</p>}
     </>
   );

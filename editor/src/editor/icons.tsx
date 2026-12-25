@@ -1,9 +1,10 @@
 import {
   IconAlertTriangle, IconAppWindow, IconArrowBackUp, IconArrowsExchange, IconBackground, IconBoxMultiple, IconBrandChrome, IconBrush, IconCamera, IconChartBar, IconCheck, IconCircleCheckFilled, IconClock,
-  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMessage, IconMicrophone, IconMovie, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTypography, IconVolume, IconZoomIn, type Icon,
+  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMessage, IconMicrophone, IconMovie, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTilde, IconTypography, IconVolume,
+  IconX, IconZoomIn, type Icon,
 } from '@tabler/icons-react';
 import type { BadgeVariant } from '@/components/wensity/badge';
-import type { EditStatus, Layer, Selection } from './types';
+import type { Compare, EditStatus, Layer, Selection } from './types';
 
 /** The motion library's categories: their name and picture, the same everywhere they show. */
 export const KINDS: Record<string, { label: string; icon: Icon }> = {
@@ -35,6 +36,12 @@ export const STATUS: Record<Exclude<EditStatus, 'working' | 'checking'>, { label
   stopped: { label: 'Stopped', icon: IconPlayerStop, tone: 'neutral' },
   kept: { label: 'Kept', icon: IconCheck, tone: 'success' },
   undone: { label: 'Undone', icon: IconArrowBackUp, tone: 'neutral' },
+};
+/** How far a value of the film is from the reference's. */
+export const VERDICTS: Record<Compare['rows'][number]['verdict'], { label: string; icon: Icon }> = {
+  close: { label: 'Close', icon: IconCheck },
+  near: { label: 'Near', icon: IconTilde },
+  off: { label: 'Off', icon: IconX },
 };
 /** The three kinds of layer over the person's own video. */
 export const LAYERS: Record<Layer['kind'], { label: string; icon: Icon }> = {
