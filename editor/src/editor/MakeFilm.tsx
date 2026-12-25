@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Alert } from '@/components/wensity/alert';
 import { Button } from '@/components/wensity/button';
-import { Input } from '@/components/wensity/input';
 import { Select } from '@/components/wensity/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/wensity/tabs';
 import { Textarea } from '@/components/wensity/text-area';
@@ -11,6 +10,7 @@ import { canMake, switchAgent } from './AgentPicker';
 import { post, upload } from './api';
 import { Chip } from './Chip';
 import { FileButton } from './FileButton';
+import { isLink, LinkField } from './LinkField';
 import type { StartServer } from './types';
 import { shortPath } from './short-path';
 import { useFileDrop } from './useFileDrop';
@@ -30,15 +30,6 @@ const IDEAS = [
   { label: 'New feature', text: 'A short film about one new feature: ' },
   { label: 'Update', text: 'A product update film covering what changed this month: ' },
 ];
-
-const isLink = (v: string) => !v.trim() || /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+([/?#:]\S*)?$/i.test(v.trim());
-
-function LinkField({ icon: At, label, hint, value, onChange }: { icon: Icon; label: string; hint: string; value: string; onChange: (v: string) => void }) {
-  const [left, setLeft] = useState(false);
-  return (
-    <Input label={label} leftIcon={<At />} type="text" inputMode="url" autoComplete="off" spellCheck={false} placeholder={hint} value={value} clearable onClear={() => onChange('')} error={left && !isLink(value) ? 'This is not a link' : undefined} onBlur={() => setLeft(true)} onChange={(e) => onChange(e.target.value)} />
-  );
-}
 
 /** A film from a brief, and whatever helps it. */
 export function MakeFilm({ server, active }: { server: StartServer; active: boolean }) {

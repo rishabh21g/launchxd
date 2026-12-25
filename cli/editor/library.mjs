@@ -62,6 +62,9 @@ export const skillDir = (root, name) => {
   return dir ? fs.realpathSync(dir) : null;
 };
 
+/** Every agent of the bundle that is on this machine, with the folder it is read from. */
+export const agentDirs = (root) => SKILLS.map(({ name, about }) => ({ name, about, dir: skillDir(root, name) })).filter((s) => s.dir);
+
 /** The agents the editor needs that are not on this machine. */
 export const missingAgents = (root) => SKILLS.filter((s) => !s.optional).map((s) => s.name).filter((name) => !skillDir(root, name));
 

@@ -1,11 +1,13 @@
-import { IconArrowRight, IconMovie, IconPalette, IconPlus, IconVideoPlus, IconX } from '@tabler/icons-react';
+import { IconLink, IconMovie, IconPalette, IconPlus, IconSparkles, IconUpload, IconVideoPlus, IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Button } from '@/components/wensity/button';
 import { Select } from '@/components/wensity/select';
 import { Textarea } from '@/components/wensity/text-area';
-import { post, send } from './api';
+import { post, send, upload } from './api';
+import { Chip } from './Chip';
 import { FileButton } from './FileButton';
+import { isLink, LinkField } from './LinkField';
 import { Progress } from './Progress';
 import type { StartServer } from './types';
 import { shortPath } from './short-path';
@@ -30,13 +32,16 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
   const [error, setError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
   const [style, setStyle] = useState('none');
-  const [busy, setBusy] = useState(false);
+  const [reference, setReference] = useState('');
+  const [clip, setClip] = useState<{ id: string; name: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState<'open' | 'whole' | null>(null);
   const [asked, setAsked] = useState(false);
   const sending = useRef<AbortController | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => () => sending.current?.abort(), []);
 
-  const why = !video ? 'Add your video first.' : !video.id ? 'Your video is still being added.' : !server.skills ? 'Install the agents first.' : null;
+  const why = !video ? 'Add your video first.' : !video.id ? 'Your video is still being added.' : !server.skills ? 'Install the agents first.' : adding ? 'Your reference is still being added.' : !isLink(reference) ? 'The reference is not a link.' : null;
 
   const remove = () => {
     sending.current?.abort();
@@ -66,18 +71,27 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
     }
   };
   const over = useFileDrop(active, (files) => void add(files));
-  const open = async () => {
+  const addClip = async ([file]: File[]) => {
+    setAdding(true);
+    const held = await upload(file, 'clip');
+    setAdding(false);
+    if (held) setClip(held);
+  };
+  /** `whole`: the agents do the edit from start to finish. Without it the video opens, and only what is written is done. */
+  const open = async (whole: boolean) => {
     setAsked(true);
-    if (why || busy) return;
-    setBusy(true);
-    const ok = await post('start/video', { video: video!.id, prompt: prompt.trim() || undefined, name: server.name || undefined, style: style === 'none' ? undefined : style });
+    if (why || busy || (whole && server.problem)) return;
+    setBusy(whole ? 'whole' : 'open');
+    const ok = await post('start/video', { video: video!.id, prompt: prompt.trim() || undefined, name: server.name || undefined, style: style === 'none' ? undefined : style, whole, reference: reference.trim() || undefined, clip: clip?.id });
     if (ok) {
       // the server has taken the file
       setVideo(null);
       setPrompt('');
+      setReference('');
+      setClip(null);
       setAsked(false);
     }
-    setBusy(false);
+    setBusy(null);
   };
   const part = video ? Math.min(1, video.sent / Math.max(1, video.size)) : 0;
 
@@ -97,7 +111,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
                 {!video.id && <Progress label={`Adding ${video.name}`} value={part * 100} className="mt-2" />}
               </div>
               {video.id ? (
-                <Button size="icon" variant="ghost" disabled={busy} aria-label={`Remove ${video.name}`} title="Remove" onClick={remove}>
+                <Button size="icon" variant="ghost" disabled={Boolean(busy)} aria-label={`Remove ${video.name}`} title="Remove" onClick={remove}>
                   <IconX />
                 </Button>
               ) : (
@@ -130,16 +144,16 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
             maxRows={8}
             maxLength={8000}
             value={prompt}
-            aria-label="What should change first? You can leave this empty."
-            placeholder="What should change first? You can leave this empty"
+            aria-label="What do you want? You can leave this empty."
+            placeholder="What do you want? You can leave this empty"
             textareaClassName="border-0 bg-transparent px-5 pt-4 text-lg leading-7 hover:bg-transparent focus:ring-0 focus:ring-offset-0"
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void open();
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void open(!server.problem);
             }}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 py-3 pr-3 pl-5">
+        <div className="flex flex-wrap gap-1.5 px-5 pt-1 pb-5">
           {IDEAS.filter((i) => !prompt.includes(i.text.trim())).map((i) => (
             <Button
               key={i.label}
@@ -153,7 +167,19 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
               <IconPlus /> {i.label}
             </Button>
           ))}
-          <div className="ml-auto flex items-center gap-1.5">
+        </div>
+        <div className="px-5 pb-5">
+          <LinkField icon={IconLink} label="Reference" hint={clip ? 'Its link, if you have it' : 'A post to take the feel of: YouTube, X, LinkedIn or Instagram'} value={reference} onChange={setReference} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t py-3 pr-3 pl-2.5">
+          {clip ? (
+            <Chip icon={IconMovie} name={clip.name} onRemove={() => setClip(null)} />
+          ) : (
+            <FileButton size="sm" variant="ghost" title="Use a clip of your own as the reference" accept="video/*,.mkv" disabled={adding} onFiles={addClip}>
+              <IconUpload /> {adding ? 'Adding' : 'Reference clip'}
+            </FileButton>
+          )}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             {server.styles.length > 0 && (
               <Select
                 aria-label="Style"
@@ -165,8 +191,11 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
                 onValueChange={setStyle}
               />
             )}
-            <Button loading={busy} disabled={!server.skills} onClick={open}>
-              Open in the editor {!busy && <IconArrowRight />}
+            <Button variant="secondary" loading={busy === 'open'} disabled={!server.skills || Boolean(busy)} onClick={() => open(false)}>
+              Open in the editor
+            </Button>
+            <Button title="Cuts it, then adds captions, titles, zooms, music and sound" loading={busy === 'whole'} disabled={!server.skills || Boolean(busy) || Boolean(server.problem)} onClick={() => open(true)}>
+              {busy !== 'whole' && <IconSparkles />} Edit it for me
             </Button>
           </div>
         </div>

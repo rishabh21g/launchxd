@@ -40,7 +40,7 @@ test('a damaged file is a fresh start', (t) => {
 test('the usual Claude account is chosen by leaving the variable out', () => {
   const env = { A: '1', CLAUDE_CONFIG_DIR: '/shell' };
   assert.deepEqual(withAccount(env, null), env);
-  assert.deepEqual(withAccount(env, ''), { A: '1' });
+  assert.deepEqual(withAccount(env, ''), { A: '1', LAUNCHXD_ACCOUNT: 'plain' });
   assert.deepEqual(withAccount(env, '/mine'), { A: '1', CLAUDE_CONFIG_DIR: '/mine' });
 });
 

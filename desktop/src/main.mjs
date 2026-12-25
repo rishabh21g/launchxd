@@ -97,6 +97,11 @@ async function open(dir) {
     const page = connect(link, (h) => {
       if (editor !== page) return;
       hello = h;
+      // picked in the editor's own menu: the next film opens with it too
+      if (typeof h.account === 'string' && h.account !== (env.CLAUDE_CONFIG_DIR ?? '')) {
+        env.CLAUDE_CONFIG_DIR = h.account;
+        store.set({ account: h.account });
+      }
       if (h.mode === 'film') store.opened(h.root);
       store.set({ last: h.mode === 'film' ? h.root : h.cwd });
       refreshMenu();
@@ -137,7 +142,7 @@ const setupView = () => {
     checking: tools.checking,
     problem: tools.problem,
     tools: tools.list,
-    accounts: [{ value: 'shell', name: 'As in Terminal' }, { value: 'usual', name: '~/.claude' }, ...names.map((d) => ({ value: d, name: d.replace(os.homedir(), '~') }))],
+    accounts: [{ value: 'shell', name: 'As in Terminal' }, { value: 'usual', name: 'Plain claude' }, ...names.map((d) => ({ value: d, name: d.replace(os.homedir(), '~') }))],
     account: said === null ? 'shell' : said || 'usual',
     folder: filmsFolder().replace(os.homedir(), '~'),
     first: !store.ready,

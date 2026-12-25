@@ -20,6 +20,9 @@ const MAX_REQUEST = 4000;
 const MAX_PAGES = 3;
 const MAX_LOG = 60;
 export const MAX_IMAGES = 6;
+/** What a whole edit may do without a yes: the film's own scripts, which it may not change. */
+const WHOLE = { run: [...['frames', 'sfx', 'logos', 'assets'].map((n) => `Bash(node scripts/${n}.mjs *)`), 'Bash(npx tsc --noEmit)'], write: ['src/**', 'public/**'] };
+export const WHOLE_EDIT = 'Edit the whole video';
 
 /** Type errors as `file: message`, without line numbers, so ones that were there before an edit can be told apart. */
 export function typeCheck(root, tsc) {
@@ -40,9 +43,10 @@ const place = (l) => l.replace(/\(\d+,\d+\)/, '');
  * `habits` are the person's own settings for cutting this film, which step aside for a style's.
  * `compare` measures the film against a reference (report.mjs), and `reference` is the one the film was made from.
  * `land` writes what the person changed by hand while an edit ran, once it has ended (held.mjs).
+ * `agents` lists the bundle's agents on this machine (library.mjs): what is typed as /<name> is done the way it says.
  * `recut` says whether the video was cut by hand since the agent last heard from the person (cuts.mjs).
  */
-export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, compare, reference = null, recut = () => false, land = async () => null, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, compare, reference = null, agents = () => [], recut = () => false, land = async () => null, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
   const write = (e) => {
@@ -189,13 +193,23 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     const say = (step) => !signal.aborted && set(e, { step });
     const piece = pieces.find((p) => p.name === e.piece);
     // a command goes as it is typed: what it does with a link or a clip is its own business
-    const command = agent.full ? commandPrompt({ ...e, piece }) : null;
-    if (e.clip && !e.study && !command) set(e, { study: await study({ clip: path.join(root, e.clip), signal, say }) });
+    const team = agents();
+    const called = team.find((a) => a.name === /^\/([a-z][\w-]*)(?:\s|$)/i.exec(e.request)?.[1].toLowerCase()) ?? null;
+    const command = agent.full && !called ? commandPrompt({ ...e, piece }) : null;
+    let problem = null;
+    if ((e.clip || e.link) && !e.study && !command) {
+      try {
+        set(e, { study: await study({ clip: e.clip && path.join(root, e.clip), link: e.link, signal, say }) });
+      } catch (err) {
+        if (!e.whole || signal.aborted) throw err;
+        problem = err.message.split('\n')[0]; // a whole edit is worth having without it
+      }
+    }
     if (pages && !command) {
       for (const url of linksIn(e.request).slice(0, MAX_PAGES)) {
         if (signal.aborted) return;
         // one that cannot be measured, such as a post with no video, is still a page
-        if (study && !e.study && isReference(url, e.request)) {
+        if (study && !e.study && !problem && isReference(url, e.whole ? 'like' : e.request)) {
           const found = await study({ link: url, signal, say }).catch(() => null);
           if (found) set(e, { study: found });
           if (found || signal.aborted) continue;
@@ -230,13 +244,15 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     // a video film from before layers.ts can take the kit files for it from the installed skill, so it may read them
     const layers = hasLayers(root);
     const kit = !layers && isVideo(root) ? layersKit(skillDir) : null;
+    // a whole edit goes on to its end without questions, unless they chose to approve each step
+    const unasked = e.whole && agent.full && !['manual', 'plan'].includes(agent.options?.mode);
     const run = async (prompt, session) => {
-      const r = await agent.run({ prompt, cwd: root, sessionId: session, saved, readDirs: [skillDir, kit].filter(Boolean), system: systemPrompt(e.film), ask: (request) => put(e, request, signal), signal, onStep: (step) => step !== e.step && set(e, { step, log: [...(e.log ?? []), step].slice(-MAX_LOG) }) });
+      const r = await agent.run({ prompt, cwd: root, sessionId: session, saved, readDirs: [skillDir, kit, ...team.map((a) => a.dir)].filter(Boolean), ...(unasked ? { access: WHOLE } : {}), system: systemPrompt(e.film), ...(unasked ? {} : { ask: (request) => put(e, request, signal) }), signal, onStep: (step) => step !== e.step && set(e, { step, log: [...(e.log ?? []), step].slice(-MAX_LOG) }) });
       r.touched.forEach((f) => touched.add(f));
       if (r.sessionId) keepSession(r.sessionId);
       return r;
     };
-    const prompt = command ?? editPrompt({ ...e, undone, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers, kit, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full) });
+    const prompt = command ?? editPrompt({ ...e, undone, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers, kit, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full), agents: team, called, whole: Boolean(e.whole), problem });
     if (!command) undone = [];
     let r = await run(prompt, sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet
@@ -325,11 +341,11 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       return { used, words };
     },
     /** `images` and `clip` are files handed over with it; they move into the film. `look` is a saved style to use. */
-    add({ request, film, frame, fps, selection, piece, images = [], clip = null }, look = null) {
+    add({ request, film, frame, fps, selection, piece, images = [], clip = null, link = null, whole = false }, look = null) {
       const { used, words } = api.ready({ request, piece });
-      const into = (f, ...dir) => path.relative(root, keepFile(f, path.join(root, ...dir))).split(path.sep).join('/');
+      const into = (f, ...dir) => path.relative(root, f.startsWith(root + path.sep) ? f : keepFile(f, path.join(root, ...dir))).split(path.sep).join('/');
       const files = { images: images.map((f) => into(f, 'public', 'brand')), clip: clip && into(clip, 'refs', 'upload') };
-      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, ...(look ? { look } : {}), ...files, status: 'queued', step: null, files: [], summary: '', error: null };
+      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, ...(look ? { look } : {}), ...(whole ? { whole } : {}), ...(link ? { link } : {}), ...files, status: 'queued', step: null, files: [], summary: '', error: null };
       list.push(e);
       byId.set(e.id, e);
       emit('edits', api.state());

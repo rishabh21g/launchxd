@@ -6,6 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, beforeEach, describe, test } from 'node:test';
+import { listAccounts } from '../editor/accounts.mjs';
 import { chooseAgent } from '../editor/agent.mjs';
 import { codex, codexArgs, codexError, codexLogin, codexReader } from '../editor/codex.mjs';
 import { codexCommand } from '../editor/proc.mjs';
@@ -189,6 +190,41 @@ describe('choosing the agent', () => {
     await assert.rejects(chooseAgent({ ...o, pick: 'cursor' }), /claude, codex/);
     fs.writeFileSync(path.join(home, 'agent.json'), '{');
     assert.equal((await chooseAgent({ ...o, has: async () => true })).id, 'claude');
+  });
+  test('Claude accounts are found by their aliases and folders, and plain claude is one of them', () => {
+    const home = temp();
+    for (const d of ['.claude', '.claude-b', '.claude-c', '.claude-empty', 'my dir']) fs.mkdirSync(path.join(home, d));
+    for (const d of ['.claude-b', '.claude-c']) fs.writeFileSync(path.join(home, d, '.claude.json'), '{}');
+    fs.writeFileSync(path.join(home, '.zshrc'), ['alias ll="ls -l"', 'alias claude-personal="CLAUDE_CONFIG_DIR=$HOME/.claude claude"', `alias cb='CLAUDE_CONFIG_DIR="$HOME/.claude-b" claude --model opus'`, `alias spaced='CLAUDE_CONFIG_DIR="$HOME/my dir" claude'`, '# alias off="CLAUDE_CONFIG_DIR=$HOME/.claude-c claude"', 'alias gone="CLAUDE_CONFIG_DIR=$HOME/.gone claude"', 'alias npx-it="CLAUDE_CONFIG_DIR=$HOME/.claude-c npx launchxd"'].join('\n'));
+    const at = (d) => path.join(home, d);
+    assert.deepEqual(listAccounts({ home, env: {} }), [
+      { dir: '', name: 'Claude Code' },
+      { dir: at('.claude'), name: 'claude-personal' },
+      { dir: at('.claude-b'), name: 'cb' },
+      { dir: at('my dir'), name: 'spaced' },
+      { dir: at('.claude-c'), name: '~/.claude-c' },
+    ]);
+    assert.deepEqual(listAccounts({ home: temp(), env: { CLAUDE_CONFIG_DIR: '/else' } }).at(-1), { dir: '/else', name: '/else' });
+  });
+  test('a picked account is used and remembered; the one said at the start comes first', async () => {
+    const home = temp();
+    const seen = [];
+    const adapters = fakes(seen);
+    adapters[0].accounts = () => [{ dir: '', name: 'Claude Code' }, { dir: '/a', name: 'a' }];
+    const start = (env) => chooseAgent({ home, adapters, has: async () => true, env });
+    const env = {};
+    const agent = await start(env);
+    const { sessionId } = await agent.run({ prompt: 'x' });
+    agent.useAccount('/a');
+    assert.deepEqual([agent.account, env.CLAUDE_CONFIG_DIR], ['/a', '/a']);
+    await agent.run({ prompt: 'y', sessionId });
+    assert.equal(seen.at(-1)[1], null, 'a conversation stays in its account');
+    assert.throws(() => agent.useAccount('/etc'), /not one of the choices/);
+    assert.equal((await start({})).account, '/a');
+    assert.equal((await start({ CLAUDE_CONFIG_DIR: '/b' })).account, '/b');
+    assert.equal((await start({ LAUNCHXD_ACCOUNT: 'plain' })).account, '');
+    agent.useAccount('');
+    assert.equal('CLAUDE_CONFIG_DIR' in env, false);
   });
   test('a session never crosses to another agent, nor back', async () => {
     const seen = [];

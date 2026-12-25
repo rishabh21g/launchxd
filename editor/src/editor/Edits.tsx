@@ -1,4 +1,4 @@
-import { IconPointer, IconScissors } from '@tabler/icons-react';
+import { IconPointer, IconScissors, IconSparkles } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Button } from '@/components/wensity/button';
 import { EmptyState } from '@/components/wensity/empty-state';
@@ -41,12 +41,18 @@ export function NoEdits({ footage, onAsk }: { footage?: boolean; onAsk: (request
       icon={<At className="size-6 text-muted-foreground" aria-hidden />}
       title={footage ? 'What should change?' : 'Click anything in the film to change it'}
       action={
-        footage &&
-        VIDEO_IDEAS.map((i) => (
-          <Button key={i} size="sm" variant="outline" disabled={asking} onClick={() => ask(i)}>
-            {i}
-          </Button>
-        ))
+        footage && (
+          <>
+            <Button size="sm" title="Cuts it, then adds captions, titles, zooms, music and sound" disabled={asking} onClick={() => ask('/full-edit')}>
+              <IconSparkles /> Edit it all for me
+            </Button>
+            {VIDEO_IDEAS.map((i) => (
+              <Button key={i} size="sm" variant="outline" disabled={asking} onClick={() => ask(i)}>
+                {i}
+              </Button>
+            ))}
+          </>
+        )
       }
     />
   );

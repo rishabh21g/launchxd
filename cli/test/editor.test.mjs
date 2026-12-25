@@ -308,9 +308,9 @@ describe('a chat as in a terminal', () => {
   });
   test('a slash command or skill goes as it is typed; a path does not count as one', async () => {
     steps = [write('A\n'), write('B\n')];
-    await until(await ask('/launchxd-assets find a font'), 'ready');
+    await until(await ask('/my-skill find a font'), 'ready');
     await until(await ask('/Users/me/logo.png is the logo'), 'ready');
-    assert.equal(prompts[0].prompt, '/launchxd-assets find a font');
+    assert.equal(prompts[0].prompt, '/my-skill find a font');
     assert.match(prompts[0].system, /LaunchXd film editor/);
     assert.match(prompts[1].prompt, /<request>/);
   });
@@ -358,11 +358,15 @@ describe('a chat as in a terminal', () => {
     (await chooseAgent(o)).choose({ model: 'sonnet', mode: 'plan' });
     const again = await chooseAgent({ ...o, pick: undefined });
     await again.run({});
-    assert.deepEqual(seen, [{ model: 'sonnet', effort: 'default', mode: 'plan' }]);
-    for (const bad of [{ model: '--dangerously-skip-permissions' }, { mode: 'bypassPermissions' }, { effort: 'x' }]) assert.throws(() => again.choose(bad));
+    assert.deepEqual(seen, [{ model: 'sonnet', effort: 'default', mode: 'plan', chrome: 'off' }]);
+    for (const bad of [{ model: '--dangerously-skip-permissions' }, { mode: 'bypassPermissions' }, { effort: 'x' }, { chrome: 'yes' }]) assert.throws(() => again.choose(bad));
     const args = claudeArgs({ options: again.options });
     assert.deepEqual([args[args.indexOf('--model') + 1], args[args.indexOf('--permission-mode') + 1]], ['sonnet', 'plan']);
     assert.ok(!args.some((a) => a.startsWith('Edit(src')), 'planning may not edit');
+    // their Chrome only when they turned it on, and never where nobody is there to see it
+    const on = { system: 'S', options: { chrome: 'on' } };
+    assert.deepEqual([claudeArgs({ system: 'S' }), claudeArgs(on), claudeArgs({ ...on, access: {} }), claudeArgs({ ...on, tools: false })].map((a) => a.includes('--chrome')), [false, true, false, false]);
+    assert.match(claudeArgs(on).join(' '), /S The person turned on Chrome[\s\S]*Never send/);
   });
   test('Claude Code’s questions get its own kind of answer, and nobody there is a no', async () => {
     const sent = [];

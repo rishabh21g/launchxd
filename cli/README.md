@@ -37,6 +37,9 @@ The chat is on the left, the film and its timeline are in the middle, and what y
 - **Pictures and references:** add up to six pictures and one clip to a change with the paperclip, by dropping them in the window, or by pasting. Say what they are for: "use this logo", "lay it out like this", "move like this clip". A clip, or a link to a video post, is measured for its pace, colours and layout, and never shown in the film.
 - **Links:** put one in your request, or in the brief, and the editor opens the page: its words, how it looks and its pictures go to the agent. Most sites open by themselves. A few, such as X, only open in a real browser; the editor then asks once whether to use your Chrome.
 - **Edit the video in a post:** "edit the video in this post" with its link, in the brief or in the chat, downloads it with yt-dlp and makes it the film's footage, with its sound and what is said in it. Use only videos you have the right to use.
+- **The whole edit in one go:** add your video on the start screen, with a reference if you like, and press *Edit it for me*. Or type `/full-edit` in the chat, with what you want and a link to a post you like. The agents find the story, cut it, set the captions, titles and zooms, add music and sound, and check the result. One undo takes the film back. Codex does the cut and the look, not the sound.
+- **Your Chrome:** with Claude Code, the Chrome button under the chat box lets the agent use your own browser, signed in as you are, as `claude --chrome` does in a terminal. It needs the [Claude extension](https://claude.com/chrome) and is off until you turn it on. Making a film and *Edit it for me* never use it. For pages that need no sign-in, or to test one with Playwright, just ask: the agent has a terminal.
+- **Every agent by name:** type `/launchxd-sound`, `/launchxd-inspire`, `/launchxd-assets`, `/launchxd-talking-head`, `/launchxd-studio` or `/launchxd`, whichever Claude account you use. Ordinary requests find the right one by themselves.
 - **Ask anything:** the chat is your agent, so questions get an answer. With Claude Code it can also run commands, search the web and download files, as in a terminal.
 - **Skills and commands:** with Claude Code, type `/` for every skill and command your terminal has in that folder. Pick the mode, model and effort under the box. It asks its questions, and for a yes when it needs one, in the chat. The conversation goes on after you close the editor; `/clear` starts a new one.
 - **Shortcuts:** Space plays, the arrow keys step through frames, `/` starts a change, `K` keeps the newest one and `Cmd/Ctrl+Z` undoes it. Press `?` for all of them.
@@ -61,16 +64,7 @@ What was read is kept in the film, in `pages/` and `public/pages/`. A page being
 
 ### More than one Claude account
 
-The editor starts `claude` itself, so it does not see your shell's aliases. If yours choose an account with `CLAUDE_CONFIG_DIR`, set the same folder for the editor:
-
-```sh
-CLAUDE_CONFIG_DIR="$HOME/.claude-work" npx launchxd
-
-# or once, in ~/.zshrc or ~/.bashrc
-alias launchxd-work='CLAUDE_CONFIG_DIR="$HOME/.claude-work" npx launchxd'
-```
-
-In PowerShell: `$env:CLAUDE_CONFIG_DIR="$HOME\.claude-work"; npx launchxd`. Without it, the editor uses the account plain `claude` uses.
+**More than one Claude account?** Pick it at the top right. Aliases such as `alias claude-work='CLAUDE_CONFIG_DIR="$HOME/.claude-work" claude'` are listed by their names, next to plain `claude` and any other `~/.claude-...` folder you have signed in with. Your pick is remembered. To choose at the start instead: `CLAUDE_CONFIG_DIR="$HOME/.claude-work" npx launchxd`, or in PowerShell `$env:CLAUDE_CONFIG_DIR="$HOME\.claude-work"; npx launchxd`.
 
 The editor plays films with [Remotion](https://remotion.dev), which is installed in your film and has [its own licence](https://remotion.dev/license): free for individuals and companies of up to three people, paid for larger ones.
 

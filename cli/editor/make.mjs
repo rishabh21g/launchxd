@@ -8,6 +8,7 @@ import { readBoard } from './board.mjs';
 import { fetchVideo } from './download.mjs';
 import { needFfmpeg } from './ffmpeg.mjs';
 import { keepFile } from './files.mjs';
+import { WHOLE_EDIT } from './edits.mjs';
 import { originalOf, readFootage } from './footage.mjs';
 import { skillDir } from './library.mjs';
 import { createPages, linksIn, NeedsChrome, webLink } from './pages.mjs';
@@ -36,7 +37,7 @@ export function readVideo(b, file, cwd) {
   const prompt = String(b.prompt ?? '').trim();
   if (prompt.length > 4000) throw new Error('Keep what should change under 4000 characters.');
   const want = slug(String(b.name ?? '')) || slug(path.parse(file).name);
-  return { kind: 'video', prompt, shape: 'wide', name: freeName(b.name && want ? want : want && want !== 'video' ? `${want.replace(/-video$/, '')}-video` : 'my-video', cwd) };
+  return { kind: 'video', prompt, whole: b.whole === true, reference: webLink(b.reference), shape: 'wide', name: freeName(b.name && want ? want : want && want !== 'video' ? `${want.replace(/-video$/, '')}-video` : 'my-video', cwd) };
 }
 
 /** Checks what the start screen sent. Throws words the person can act on. */
@@ -303,7 +304,8 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       ctl = null;
       hooks.ended?.();
       // what they asked for along with the video is their first edit, as if typed once it was open
-      if (video && m.status === 'done' && m.prompt) hooks.session().edits.add({ request: m.prompt, film: 'main', frame: 0, fps: filmFps(root) });
+      const first = m.prompt || (m.whole ? WHOLE_EDIT : m.reference || m.clip ? 'Make this video feel like the reference' : '');
+      if (video && m.status === 'done' && first) hooks.session().edits.add({ request: first, film: 'main', frame: 0, fps: filmFps(root), whole: m.whole, link: m.reference, clip: m.clip });
     },
     stop: () => ctl?.abort(),
     /** Goes on from the step that did not finish; `without` leaves out what that step was after, `clip` replaces the reference, `chrome` lets links open in their Chrome. */

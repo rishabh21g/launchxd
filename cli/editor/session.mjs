@@ -4,12 +4,12 @@ import path from 'node:path';
 import { createBuilder } from './build.mjs';
 import { createCuts, readCut, readWords, wordsAt } from './cuts.mjs';
 import { createExporter, exportRequest } from './export.mjs';
-import { createEdits, MAX_IMAGES, typeCheck } from './edits.mjs';
+import { createEdits, MAX_IMAGES, typeCheck, WHOLE_EDIT } from './edits.mjs';
 import { CLIP, isVideo } from './footage.mjs';
 import { createHeld } from './held.mjs';
 import { createHistory } from './history.mjs';
 import { changeLayers } from './layers.mjs';
-import { loadPieces, loadSkills, referencesDir } from './library.mjs';
+import { agentDirs, loadPieces, loadSkills, referencesDir } from './library.mjs';
 import { fetchVideo } from './download.mjs';
 import { loadMake } from './make.mjs';
 import { createPages } from './pages.mjs';
@@ -199,7 +199,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   const study = async ({ clip, link, signal, say }) => (await readReference({ root, home, run: runner(signal, root), clip, link, say, python })).study;
   const video = ({ url, signal, say }) => fetchVideo({ root, home, url, run: runner(signal, root), say, signal, tools: { python, ...downloading } });
   const compare = createCompare({ root, home, python });
-  const edits = createEdits({ compare, reference: made?.study ?? null, habits: ownHabits, recut: cuts.told, land, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const edits = createEdits({ agents: () => agentDirs(root), compare, reference: made?.study ?? null, habits: ownHabits, recut: cuts.told, land, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -265,12 +265,16 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
           else choose({ [what.toLowerCase()]: value });
           return { said: /clear|new/i.test(what) ? 'New conversation. The film stays as it is.' : `The ${what.toLowerCase()} is now ${value}.` };
         }
+        // the editor's own command: the whole edit of their video, with whatever they add to it
+        const all = /^\/full-edit(?:\s+([\s\S]*))?$/i.exec(String(b.request ?? '').trim());
+        if (all && !isVideo(root)) throw new Error('A full edit is for a video of your own. Say what should change in this film.');
+        if (all) b = { ...b, request: all[1]?.trim() || WHOLE_EDIT, selection: null };
         const ids = Array.isArray(b.images) ? b.images : [];
         if (ids.length > MAX_IMAGES) throw new Error(`Add up to ${MAX_IMAGES} pictures to one change.`);
-        const wanted = b.selection || b.piece || ids.length || b.clip ? null : exportRequest(b.request);
+        const wanted = b.selection || b.piece || ids.length || b.clip || all ? null : exportRequest(b.request);
         if (wanted) return { export: wanted };
         edits.ready(b); // a file handed over can be used once: not for a request that is refused
-        return edits.add({ ...b, images: ids.map((id) => take(id, 'image')), clip: b.clip ? take(b.clip, 'clip') : null });
+        return edits.add({ ...b, link: null, whole: Boolean(all), images: ids.map((id) => take(id, 'image')), clip: b.clip ? take(b.clip, 'clip') : null });
       },
       'edits/answer': (b) => edits.answer(b.id, b.ask, b),
       'edits/stop': (b) => edits.stop(b.id),

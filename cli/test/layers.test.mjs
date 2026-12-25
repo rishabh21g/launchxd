@@ -120,13 +120,14 @@ test('the agent may read the skill\'s kit while a film has no layers, and only t
     while (asked.length === before) await new Promise((r) => setTimeout(r, 10));
     return asked.at(-1);
   };
-  assert.deepEqual((await ask()).readDirs, [path.join(root, 'skills/launchxd/references')]);
+  const first = (await ask()).readDirs;
+  assert.deepEqual([first[0], first.includes(kit)], [path.join(root, 'skills/launchxd/references'), false]);
   put(FILM, WIRED.replace(/^.*\n/, ''));
-  assert.equal((await ask()).readDirs.length, 1, 'a skill from before layers has nothing to take');
+  assert.equal((await ask()).readDirs.includes(kit), false, 'a skill from before layers has nothing to take');
   for (const f of ['src/kit/layers.tsx', 'starter/layers.ts']) put(`skills/launchxd/kit/${f}`, '');
   const older = await ask();
   assert.equal(older.readDirs[1], kit);
   assert.ok(older.prompt.includes(`<kit> is ${kit}.`));
   put(FILM, WIRED);
-  assert.equal((await ask()).readDirs.length, 1);
+  assert.equal((await ask()).readDirs.includes(kit), false);
 });

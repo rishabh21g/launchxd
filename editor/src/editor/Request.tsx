@@ -1,4 +1,4 @@
-import { IconMovie, IconPhoto } from '@tabler/icons-react';
+import { IconLink, IconMovie, IconPhoto } from '@tabler/icons-react';
 import { Button } from '@/components/wensity/button';
 import { SelectionIcon } from './icons';
 import { clock } from './Transport';
@@ -6,7 +6,7 @@ import type { Edit } from './types';
 
 /** What the person asked for, with what they pointed at and added. */
 export function Request({ edit: e, quiet, onSeek }: { edit: Edit; quiet: boolean; onSeek: (e: Edit) => void }) {
-  const files = [...(e.images ?? []).map((path) => ({ path, icon: IconPhoto })), ...(e.clip ? [{ path: e.clip, icon: IconMovie }] : [])];
+  const files = [...(e.images ?? []).map((path) => ({ path, icon: IconPhoto })), ...(e.clip ? [{ path: e.clip, icon: IconMovie }] : []), ...(e.link ? [{ path: e.link.replace(/^https?:\/\/(www\.)?/, '').replace(/[/?#]+$/, ''), icon: IconLink, whole: true }] : [])];
   return (
     <div className="ml-8 flex flex-col gap-1 self-end rounded-xl bg-muted px-3 py-2">
       {e.request && <p className={`wrap-anywhere whitespace-pre-wrap select-text ${quiet ? 'text-muted-foreground' : ''}`}>{e.request}</p>}
@@ -15,7 +15,7 @@ export function Request({ edit: e, quiet, onSeek }: { edit: Edit; quiet: boolean
           {files.map((f) => (
             <li key={f.path} className="flex max-w-full min-w-0 items-center gap-1">
               <f.icon className="size-3.5 shrink-0" aria-hidden />
-              <span className="truncate">{f.path.split('/').at(-1)}</span>
+              <span className="truncate">{'whole' in f ? f.path : f.path.split('/').at(-1)}</span>
             </li>
           ))}
         </ul>

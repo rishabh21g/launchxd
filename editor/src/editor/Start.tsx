@@ -55,7 +55,7 @@ export function Start({ server }: { server: StartServer }) {
                 variant="error"
                 className="mb-8"
                 title={server.problem.say}
-                description={server.problem.command ? <code className="font-mono select-text">{server.problem.command}</code> : undefined}
+                description={server.problem.command ? <><code className="font-mono select-text">{server.problem.command}</code>{server.agentId === 'claude' && (server.accounts?.length ?? 0) > 1 && <span className="mt-1 block">Or pick another account at the top right.</span>}</> : undefined}
                 action={
                   <span className="flex items-center gap-2">
                     {server.problem.link && (

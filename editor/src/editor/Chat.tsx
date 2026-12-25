@@ -11,6 +11,13 @@ import { useFollow } from './useFollow';
 import type { Stage } from './useStage';
 import { Waiting } from './Waiting';
 
+const FULL_EDIT = { name: 'full-edit', about: 'Edits your whole video: cut, captions, titles, zooms, music and sound', hint: 'what you want, a reference link' };
+/** What the editor can always do goes first, then what the agent's own terminal has. */
+const commandsOf = ({ footage, skills, menu }: FilmServer) => {
+  const own = [...(footage ? [FULL_EDIT] : []), ...skills.filter((s) => s.installed).map((s) => ({ name: s.name, about: s.about, hint: '' }))];
+  return [...own, ...(menu?.commands ?? []).filter((c) => !own.some((o) => o.name === c.name))];
+};
+
 export type ChatProps = {
   server: FilmServer;
   /** the film while it is being made, or null */
@@ -63,9 +70,9 @@ export function Chat({ server, making, follow, onFollow, stage, piece, onDropPie
           controls={full && options && <ChatOptions options={options} menu={menu ?? null} />}
           piece={piece}
           onDropPiece={onDropPiece}
-          placeholder={piece ? 'Click where it goes, or say it' : full ? 'Say a change, or / for skills' : 'Say a change, or “export”'}
+          placeholder={piece ? 'Click where it goes, or say it' : full ? 'Say a change, or / for skills' : 'Say a change, or / for agents'}
           takesDrops={!stage.selection || stage.selection.kind === 'layer'}
-          commands={menu?.commands}
+          commands={commandsOf(server)}
           onSend={(t, files) => send(t, stage.selection, files)}
         />
       </div>

@@ -18,7 +18,7 @@ export type Selection = {
 /** Something the agent waits for: an answer to its questions, or a yes to what it wants to do. */
 export type Ask = { id: string; tool: string; about: string; detail: string; questions: { question: string; header?: string; multiSelect?: boolean; options: { label: string; description?: string }[] }[] | null };
 /** The person's choices for the chat, and what its agent offers. */
-export type Options = { model: string; effort: string; mode: string };
+export type Options = { model: string; effort: string; mode: string; /** the agent may use the person's own Chrome */ chrome?: 'on' | 'off' };
 export type Menu = { commands: { name: string; about: string; hint: string }[]; models: { id: string; name: string; efforts: string[] }[] };
 export type EditStatus = 'queued' | 'asking' | 'working' | 'checking' | 'ready' | 'answered' | 'failed' | 'stopped' | 'kept' | 'undone';
 export type Edit = {
@@ -39,6 +39,8 @@ export type Edit = {
   /** pictures and a reference clip that came with it, as paths in the film */
   images?: string[];
   clip?: string | null;
+  /** the post it was asked to take the feel of, on the start screen */
+  link?: string | null;
   /** what it did, one line each */
   log?: string[];
   ask?: Ask | null;
@@ -136,7 +138,7 @@ export type Choices = { size: 'film' | '1440p' | '4k'; fps: '60' | '120' | 'film
 export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped'; film: string; file: string | null; error: string | null; at: number } | null; folder: string; /** as they were for the last export */ choices: Choices; browse: boolean };
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
-type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };
+type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; /** the Claude accounts there are, by folder, and the one in use */ accounts?: { dir: string; name: string }[]; account?: string; problem: Problem | null };
 export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; layers: Layers | null; held?: Held; /** only for a video cut on the timeline */ styles: Styles | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
 /** `title` is what it is shown as, and `video` whether there is one to show a picture of. */
 export type StartFilm = { path: string; name: string; title: string; at: number; video: boolean };

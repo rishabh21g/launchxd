@@ -74,7 +74,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   };
   // what can be typed after a slash and which models there are: asked once for each folder and agent
   const menus = new Map();
-  const menuKey = () => `${agent.id} ${session?.root ?? cwd}`;
+  const menuKey = () => `${agent.id} ${agent.account ?? ''} ${session?.root ?? cwd}`;
   const readMenu = async () => {
     const key = menuKey();
     if (!agent.full || !agent.menu || menus.has(key)) return;
@@ -92,6 +92,8 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     agent: agent.name,
     agentId: agent.id ?? null,
     agents: agent.agents?.() ?? [],
+    accounts: agent.accounts?.() ?? [],
+    account: agent.account ?? '',
     full: Boolean(agent.full),
     options: agent.options ?? null,
     menu: menus.get(menuKey()) ?? null,
@@ -166,8 +168,10 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       if (!agent.agents?.().some((a) => a.id === b.id)) throw new Error('That agent is not one of the choices.');
       if (held()) throw new Error('A film is being made. Stop it first.');
       if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
-      if (b.id !== agent.id) {
-        agent.use(b.id);
+      const other = b.account !== undefined && b.account !== agent.account;
+      if (b.id !== agent.id || other) {
+        if (other) agent.useAccount(b.account);
+        if (b.id !== agent.id) agent.use(b.id);
         problem = null; // it was the other one's
         renew();
       }
@@ -186,16 +190,18 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       maker = makerFor({ ...brief, root: path.join(cwd, brief.name), images, clip });
       void maker.start();
     },
-    // the person's own video: no agent takes part, so none has to be signed in
+    // the person's own video: opening it takes no agent, so none has to be signed in
     'start/video': async (b) => {
       busy();
       if (!agentsReady(cwd)) throw new Error('Install the LaunchXd agents first.');
+      if (b.whole && (await checkAgent())) throw new Error(problem.say); // the edit is the point of it
+      busy();
       readVideo(b, '', cwd); // refused before the video is taken: an upload can be used once
       const style = b.style ? createStyles(home).get(b.style) : null;
       if (b.style && !style) throw new Error('That style no longer exists.');
       const video = uploads.use(b.video, 'video');
       const brief = readVideo(b, path.basename(video), cwd);
-      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video, look: style?.look ?? null });
+      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video, clip: b.clip ? uploads.use(b.clip, 'clip') : null, look: style?.look ?? null });
       void maker.start();
     },
     'start/open': async (b) => {

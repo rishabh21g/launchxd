@@ -171,33 +171,37 @@ describe('from the start screen', () => {
   let ed;
   let runs;
   let footage;
+  let signedIn;
+  const ALL = ['', '-inspire', '-assets', '-studio', '-talking-head', '-sound'].map((a) => `launchxd${a}`);
   const tools = { resolve: () => null, tsc: null, esbuild: { context: async () => ({ rebuild: async () => ({ outputFiles: [{ path: '/x/stage.js', contents: Buffer.from('ok') }] }), dispose: async () => {} }) } };
   const agent = {
     name: 'Fake',
-    problem: async () => ({ say: 'Signed out.' }),
+    full: true,
+    problem: async () => (signedIn ? null : { say: 'Signed out.' }),
     run: async (o) => {
       runs.push(o);
       const f = path.join(o.cwd, 'src/films/main/Film.tsx');
-      put(f, 'edited');
+      put(f, `edited ${runs.length}`);
       return { ok: true, text: 'Cut.', sessionId: 's', touched: [f], error: null };
     },
   };
   beforeEach(async () => {
     cwd = temp();
     runs = [];
+    signedIn = false;
     footage = async ({ root, say }) => {
       say('Copying your video');
       put(path.join(root, 'src/films/main/cut.ts'), 'export const SOURCE = { fps: 60 };');
       return { problem: 'No captions.' };
     };
-    for (const a of ['', '-inspire', '-assets', '-studio', '-talking-head']) put(path.join(cwd, `skills/launchxd${a}/SKILL.md`), '');
+    for (const a of ALL) put(path.join(cwd, `skills/${a}/SKILL.md`), '');
     const kit = path.join(cwd, 'skills/launchxd/kit');
     put(path.join(kit, 'scripts/safe.mjs'), '');
     put(path.join(kit, 'starter/Video.tsx'), '');
     put(path.join(kit, 'src/kit/look.ts'), '');
     put(path.join(kit, 'scripts/new-film.mjs'), `import fs from 'node:fs'; import path from 'node:path'; const d = process.argv[2]; if (!process.argv.includes('--video')) process.exit(1);
       fs.mkdirSync(path.join(d, 'src/films/main'), { recursive: true }); fs.writeFileSync(path.join(d, 'package.json'), '{}'); fs.writeFileSync(path.join(d, 'src/films.ts'), ''); fs.writeFileSync(path.join(d, 'src/films/main/Film.tsx'), 'starter');`);
-    ed = await startEditor({ cwd, agent, home: path.join(cwd, 'home'), load: () => tools, check: async () => [], make: { install: async () => ({ ok: true }), load: () => tools, ffmpeg: async () => {}, footage: (o) => footage(o) } });
+    ed = await startEditor({ cwd, agent, home: path.join(cwd, 'home'), load: () => tools, check: async () => [], make: { python: async () => { throw new Error('No Python here.'); }, install: async () => ({ ok: true }), load: () => tools, ffmpeg: async () => {}, footage: (o) => footage(o) } });
   });
   afterEach(() => ed.close());
   const send = async (p, body, type = 'application/json') => {
@@ -242,6 +246,46 @@ describe('from the start screen', () => {
     assert.equal((await send('start/video', { video, style: style.id })).status, 200);
     await until((h) => h.make?.status === 'done');
     assert.equal(readLook(path.join(cwd, 'my-talk-video')).look.captions.size, 90);
+  });
+  test('the whole edit in one go: the reference is studied, every agent is at hand, and nobody is asked', async () => {
+    const link = 'https://youtu.be/abc';
+    signedIn = true;
+    assert.equal((await send('start/video', { video: await add(), whole: true, reference: link })).status, 200);
+    const h = await until((x) => x.edits?.[0]?.status === 'ready');
+    // there is no Python here to study it with: the edit is made without it, and says so
+    assert.deepEqual([h.edits[0].request, h.edits[0].whole, h.edits[0].link], ['Edit the whole video', true, link]);
+    const [{ prompt, readDirs, access, ask }] = runs;
+    assert.match(prompt, /whole edit in one go[\s\S]*story\.md[\s\S]*edit-grammar\.md[\s\S]*launchxd-sound\/SKILL\.md[\s\S]*could not be read/);
+    for (const a of ALL) assert.ok(prompt.includes(path.join(cwd, 'skills', a, 'SKILL.md')) && readDirs.includes(path.join(cwd, 'skills', a)), a);
+    assert.ok(access.run.some((r) => r.includes('sfx.mjs')));
+    assert.equal(ask, undefined);
+  });
+  test('the whole edit needs an agent that can work, before the video is taken', async () => {
+    const video = await add();
+    assert.match((await send('start/video', { video, whole: true })).error, /Signed out/);
+    assert.equal((await send('start/video', { video })).status, 200);
+    await until((h) => h.make?.status === 'done');
+    assert.equal(runs.length, 0);
+  });
+  test('in the chat: the whole edit by its command, and each of the six agents by its name', async () => {
+    await send('start/video', { video: await add() });
+    await until((h) => h.make?.status === 'done');
+    const say = async (request) => {
+      const { id, error } = await send('edits', { request, film: 'main', frame: 0, fps: 30 });
+      assert.ok(id, error);
+      return (await until((h) => h.edits.find((e) => e.id === id)?.status === 'ready')).edits.find((e) => e.id === id);
+    };
+    const all = await say('/full-edit keep it under a minute');
+    assert.deepEqual([all.request, all.whole], ['keep it under a minute', true]);
+    for (const a of ALL) {
+      await say(`/${a} do your part`);
+      const { prompt, ask } = runs.at(-1);
+      assert.ok(prompt.includes(`called the LaunchXd agent ${a}. Read ${path.join(cwd, 'skills', a)}/SKILL.md first`), a);
+      assert.doesNotMatch(prompt, /whole edit in one go/);
+      assert.equal(typeof ask, 'function');
+    }
+    await say('Cut the pauses');
+    assert.match(runs.at(-1).prompt, /When a request is one's job[\s\S]*launchxd-sound/);
   });
   test('stopped while it is read, it goes on from there and asks for the edit once', async () => {
     const whole = footage;

@@ -20,7 +20,8 @@ export function listAccounts(home = os.homedir()) {
 export function withAccount(env, account) {
   const { CLAUDE_CONFIG_DIR: said, ...rest } = env;
   const dir = account ?? said;
-  return dir ? { ...rest, CLAUDE_CONFIG_DIR: dir } : rest;
+  // the editor remembers a pick of its own: this says that the usual one was chosen here
+  return dir ? { ...rest, CLAUDE_CONFIG_DIR: dir } : account === '' ? { ...rest, LAUNCHXD_ACCOUNT: 'plain' } : rest;
 }
 
 export const checkTools = ({ node, check, cli, env, cwd }) =>
