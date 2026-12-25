@@ -44,7 +44,28 @@ export type Edit = {
   ask?: Ask | null;
   /** the site that only opens in their own Chrome, while the edit waits for a yes */
   host?: string;
+  /** what was checked when it finished (cli/editor/report.mjs) */
+  report?: Report;
+  /** what the person changed by hand while it ran, written after it: how many changes, and in words where the two met */
+  yours?: { kept: number; notes: string[] };
 };
+/** Only what was measured or counted. `hear` is what nobody measured: the person has to listen. */
+export type Report = {
+  /** the film builds */ built: boolean;
+  /** type errors this edit brought, and those the film had before it */ types: { fresh: number; old: number };
+  hear: string[];
+  /** there is a reference, so the film can be compared with it */ reference: boolean;
+  compare?: Compare;
+};
+export type Compare = {
+  status: 'running' | 'done' | 'failed' | 'stopped';
+  step: string | null;
+  error: string | null;
+  rows: { what: string; ref: string; film: string; verdict: 'close' | 'near' | 'off' }[];
+  /** frames that look the same as one of the reference: they have to go */ copied: number;
+};
+/** Changes by hand that wait for the edit that is running. The film's state shows them already; the picture does not. */
+export type Held = { count: number };
 /** One entry of the motion library, with the frames of its reel that show it. */
 export type Piece = { name: string; category: string; looks: string; use: string; tags: string[]; film: string | null; from: number | null; to: number | null };
 /** Small pictures and the loudness of the person's video, for the timeline (cli/editor/strip.mjs). */
@@ -116,5 +137,5 @@ export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped';
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
 type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };
-export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; layers: Layers | null; /** only for a video cut on the timeline */ styles: Styles | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
+export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; layers: Layers | null; held?: Held; /** only for a video cut on the timeline */ styles: Styles | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
 export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; styles: { id: string; name: string }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };
