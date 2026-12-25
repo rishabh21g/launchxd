@@ -223,6 +223,8 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
     fs.rmSync(entry, { force: true });
   };
   process.once('exit', clean);
+  // stopped from outside, it ends without an 'exit' of its own
+  for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130]]) process.once(signal, () => process.exit(code));
   fs.mkdirSync(work);
   fs.copyFileSync(fileURLToPath(new URL('./master.tsx', import.meta.url)), entry);
   const file = (name) => path.join(work, name);

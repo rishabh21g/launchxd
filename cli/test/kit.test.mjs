@@ -1,6 +1,6 @@
 // The kit's guard: what its download and write scripts may touch.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -66,4 +66,19 @@ test('the master takes a frame rate it can aim for, and refuses any other', () =
   const master = (...a) => spawnSync(process.execPath, [path.join(kit, 'master.mjs'), ...a], { cwd: dir, encoding: 'utf8' }).stderr;
   for (const a of [[], ['--fps', '120'], ['--fps', '60']]) assert.match(master(...a), /Remotion is not installed/, a.join(' '));
   for (const v of ['0', '-60', '240', 'fast', '--muted']) assert.match(master('--fps', v), /--fps needs a number from 1 to 120/, v);
+});
+test('a master that is stopped leaves nothing of its work behind', { skip: process.platform === 'win32' }, async () => {
+  const film = path.join(dir, 'stopped');
+  const cli = path.join(film, 'node_modules', '@remotion', 'cli');
+  fs.mkdirSync(cli, { recursive: true });
+  fs.writeFileSync(path.join(cli, 'package.json'), '{}');
+  fs.writeFileSync(path.join(cli, 'remotion-cli.js'), "require('node:fs').writeFileSync('rendering', ''); setTimeout(() => {}, 60_000);");
+  // in a group of its own and stopped as one, as the editor does it (proc.mjs)
+  const child = spawn(process.execPath, [path.join(kit, 'master.mjs')], { cwd: film, detached: true, stdio: 'ignore' });
+  const ended = new Promise((r) => child.on('exit', r));
+  while (!fs.existsSync(path.join(film, 'rendering'))) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(fs.readdirSync(path.join(film, 'out')).length, 2);
+  process.kill(-child.pid, 'SIGTERM');
+  await ended;
+  assert.deepEqual(fs.readdirSync(path.join(film, 'out')), []);
 });
