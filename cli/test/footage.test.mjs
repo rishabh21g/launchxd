@@ -141,6 +141,20 @@ describe('reading a video', { skip: none }, () => {
     assert.match(problem, /needs Python/);
     assert.match(text('footage/NOTES.md'), /There is no transcript: .*needs Python/);
   });
+  test('holes in the sound are filled, or it would run ahead of the picture, and whole sound is left as it is', async () => {
+    const samples = (f) => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'frame=nb_samples', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout.split('\n').reduce((n, l) => n + Number(l), 0);
+    const md5 = (f, stream) => spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-map', `0:${stream}`, '-c', 'copy', '-f', 'md5', '-'], { encoding: 'utf8' }).stdout;
+    for (const hole of [true, false]) {
+      const clip = path.join(temp(), 'a.mp4');
+      ffmpeg('-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=4', '-f', 'lavfi', '-i', 'sine=440:r=48000:d=4', ...(hole ? ['-af', "asetnsamples=1024,aselect='not(between(t,1,1.06))'"] : []), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '30', '-c:a', 'aac', clip);
+      if (hole) assert.ok(samples(clip) < 4 * 48000 - 2000, 'the clip has a hole');
+      const got = path.join((await read(clip)).root, 'public/footage/clip.mp4');
+      // AAC comes in blocks of 1024
+      assert.ok(Math.abs(samples(got) - 4 * 48000) <= 1024, `${samples(got)} samples`);
+      assert.equal(md5(got, 'v'), md5(clip, 'v'));
+      assert.equal(md5(got, 'a') === md5(clip, 'a'), !hole);
+    }
+  });
   test('a video that already plays is not encoded again, one with rare keyframes is', async () => {
     const md5 = (f) => spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-map', '0:v', '-c', 'copy', '-f', 'md5', '-'], { encoding: 'utf8' }).stdout;
     for (const [g, same] of [['30', true], ['250', false]]) {

@@ -35,7 +35,7 @@ const rate = (s) => {
 
 /** What ffprobe says about a video, in the shape it is watched in. */
 export async function probe(run, file) {
-  const r = await run('ffprobe', ['-v', 'quiet', '-show_entries', 'stream=index,codec_type,codec_name,pix_fmt,width,height,sample_aspect_ratio,field_order,color_range,color_space,color_transfer,color_primaries,r_frame_rate,avg_frame_rate,start_time,duration,channels:stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate:format=duration', '-of', 'json', file]);
+  const r = await run('ffprobe', ['-v', 'quiet', '-show_entries', 'stream=index,codec_type,codec_name,pix_fmt,width,height,sample_aspect_ratio,field_order,color_range,color_space,color_transfer,color_primaries,r_frame_rate,avg_frame_rate,start_time,duration,sample_rate,channels:stream_disposition=attached_pic:stream_side_data=rotation:stream_tags=rotate:format=duration', '-of', 'json', file]);
   let found = null;
   try {
     found = r.ok ? JSON.parse(r.all) : null;
@@ -73,6 +73,22 @@ async function plays(run, root, file, p) {
   return at[0].key && at.every((x, i) => !i || Math.abs(x.t - at[i - 1].t - 1 / p.fps) < 0.004) && keys.every((t, i) => !i || t - keys[i - 1] <= 1.05);
 }
 
+/**
+ * Whether the sound has holes: times with nothing in them, as recorders and downloads leave. A browser waits at a hole and
+ * a render runs over it, so from there on the film's sound would come before its picture.
+ */
+async function hasHoles(run, root, file, a) {
+  const list = path.join(root, 'footage', '.sound.csv');
+  const r = await run('ffprobe', ['-v', 'quiet', '-select_streams', String(a.index), '-show_entries', 'frame=pts_time,nb_samples', '-of', 'csv=p=0', '-o', list, file]);
+  const rows = r.ok && fs.existsSync(list) ? fs.readFileSync(list, 'utf8').split('\n').filter(Boolean).map((l) => l.split(',').map(Number)) : [];
+  fs.rmSync(list, { force: true });
+  const rate = Number(a.sample_rate);
+  // times are kept to a tick of the file, which can be a millisecond
+  return rows.some(([t], i) => i > 0 && t - rows[i - 1][0] - rows[i - 1][1] / rate > 0.002);
+}
+/** Sound without holes, from the film's first moment on. Left to itself the filter lets it run up to 0.1 s ahead first. */
+const SOUND = ['-af', 'aresample=async=1:min_hard_comp=0.005:first_pts=0', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'];
+
 /** To ordinary colour. HDR shown as if it were ordinary looks grey, so it is converted with the best this FFmpeg has. */
 async function colour(run, v, [w, h]) {
   const size = `scale=${w}:${h}`;
@@ -99,7 +115,8 @@ async function copy({ root, original, run, say }) {
   const end = ['-map_metadata', '-1', '-map_chapters', '-1', '-movflags', '+faststart', part];
   const start = ['-v', 'error', '-nostdin', '-y'];
   if (await plays(run, root, original, p)) {
-    const r = await run('ffmpeg', [...start, '-i', original, ...streams, '-c', 'copy', ...end]);
+    const sound = p.audio && (await hasHoles(run, root, original, p.audio)) ? SOUND : ['-c:a', 'copy'];
+    const r = await run('ffmpeg', [...start, '-i', original, ...streams, '-c:v', 'copy', ...sound, ...end]);
     if (r.ok) return fs.renameSync(part, to);
   }
   const fps = p.fps >= 49.5 ? 60 : 30;
@@ -115,7 +132,7 @@ async function copy({ root, original, run, say }) {
       // it has not started writing yet
     }
   }, 2000);
-  const r = await run('ffmpeg', [...start, '-progress', progress, '-i', original, ...streams, '-vf', look, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-g', String(fps), ...(p.audio ? ['-af', 'aresample=async=1:first_pts=0', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'] : []), ...end]);
+  const r = await run('ffmpeg', [...start, '-progress', progress, '-i', original, ...streams, '-vf', look, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-g', String(fps), ...(p.audio ? SOUND : []), ...end]);
   clearInterval(eye);
   fs.rmSync(progress, { force: true });
   if (!r.ok) {
