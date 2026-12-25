@@ -16,7 +16,11 @@ const cli = (t, body) => {
   return dir;
 };
 const LISTEN = `const s = (await import('node:http')).createServer().listen(0, '127.0.0.1', () => console.log('LaunchXd editor: http://127.0.0.1:' + s.address().port + '/?token=a-b_1'));`;
-const start = (dir, more = {}) => startServer({ node: process.execPath, serve, cli: dir, cwd: dir, env: process.env, ...more });
+const launch = (dir, more = {}) => startServer({ node: process.execPath, serve, cli: dir, cwd: dir, env: process.env, ...more });
+const start = async (dir, more) => {
+  const s = launch(dir, more);
+  return { ...s, url: await s.ready };
+};
 const alive = (pid) => {
   try {
     return process.kill(pid, 0);
@@ -43,6 +47,14 @@ test('a server that cannot start says why', async (t) => {
   await assert.rejects(start(cli(t, `console.error('launchxd: no film here'); process.exit(1);`)), /no film here/);
 });
 
+test('it can be stopped before it listens', async (t) => {
+  const s = launch(cli(t, `console.log('Installing'); setInterval(() => {}, 1000);`));
+  const failed = assert.rejects(s.ready);
+  await s.stop();
+  await failed;
+  assert.ok(await gone(s.pid));
+});
+
 test('an end nobody asked for is told, and one that was asked for is not', async (t) => {
   const dir = cli(t, `${LISTEN} setTimeout(() => process.exit(3), args[0] === 'die' ? 100 : 1e6);`);
   await new Promise((resolve, reject) => start(dir, { args: ['die'], onExit: resolve }).catch(reject));
@@ -55,7 +67,7 @@ test('an end nobody asked for is told, and one that was asked for is not', async
 test('the server ends when the app is gone, even killed', async (t) => {
   const dir = cli(t, LISTEN);
   // a parent that starts the server and is then killed, as a crash would do
-  const code = `import { startServer } from ${JSON.stringify(path.resolve(import.meta.dirname, '../src/server.mjs'))}; const s = await startServer({ node: process.execPath, serve: ${JSON.stringify(serve)}, cli: ${JSON.stringify(dir)}, env: process.env }); console.log(s.pid);`;
+  const code = `import { startServer } from ${JSON.stringify(path.resolve(import.meta.dirname, '../src/server.mjs'))}; const s = startServer({ node: process.execPath, serve: ${JSON.stringify(serve)}, cli: ${JSON.stringify(dir)}, env: process.env }); await s.ready; console.log(s.pid);`;
   const parent = spawn(process.execPath, ['--input-type=module', '-e', code]);
   const pid = Number(await new Promise((r) => parent.stdout.once('data', (d) => r(String(d)))));
   assert.ok(alive(pid));

@@ -13,8 +13,10 @@
     "electron-builder": "26.18.0"
   },
   "scripts": {
-    "prepare:app": "node scripts/prepare.mjs",
-    "pack": "node scripts/prepare.mjs && electron-builder --mac dir --publish never",
+    "ui": "../editor/node_modules/.bin/tsc -p ui && ../editor/node_modules/.bin/vite build ui --config ui/vite.config.mjs",
+    "stage": "node scripts/prepare.mjs",
+    "pack": "npm run ui && npm run stage && electron-builder --mac dir --publish never",
+    "start": "npm run ui && npm run stage && electron .",
     "test": "node --test \"test/*.test.mjs\""
   }
 }

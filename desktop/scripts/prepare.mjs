@@ -51,5 +51,5 @@ execFileSync('/usr/bin/tar', ['-xzf', file, '-C', node, '--strip-components', '1
 // the same list npm publishes
 const { files } = JSON.parse(fs.readFileSync(path.join(CLI, 'package.json'), 'utf8'));
 for (const f of ['package.json', ...files]) fs.cpSync(path.join(CLI, f), path.join(STAGE, 'cli', f), { recursive: true });
-fs.copyFileSync(path.join(ROOT, 'resources', 'serve.mjs'), path.join(STAGE, 'serve.mjs'));
+for (const f of ['serve.mjs', 'check.mjs']) fs.copyFileSync(path.join(ROOT, 'resources', f), path.join(STAGE, f));
 console.log(`Ready for ${arch}: Node ${NODE} and launchxd ${JSON.parse(fs.readFileSync(path.join(CLI, 'package.json'), 'utf8')).version}`);

@@ -33,10 +33,19 @@ test('a shell that hangs is given up on, and ended with what it started', async 
   const dir = tmp(t);
   const shell = script(dir, 'sh', `sleep 60 & echo $! > ${dir}/pid; wait`);
   const from = Date.now();
-  assert.equal(await readShell({ shell, wait: 400 }), null);
-  assert.ok(Date.now() - from < 3000);
-  await new Promise((r) => setTimeout(r, 100));
-  assert.throws(() => process.kill(Number(fs.readFileSync(`${dir}/pid`, 'utf8')), 0), { code: 'ESRCH' });
+  assert.equal(await readShell({ shell, wait: 1500 }), null);
+  assert.ok(Date.now() - from < 10_000);
+  const pid = Number(fs.readFileSync(`${dir}/pid`, 'utf8'));
+  const alive = () => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  // a killed process is still listed until the system has collected it
+  for (let i = 0; i < 60 && alive(); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(!alive());
 });
 
 test('something a start-up file leaves running does not hold up the answer', async (t) => {

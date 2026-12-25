@@ -5,6 +5,7 @@ directories:
   buildResources: resources
 files:
   - src/**
+  - ui/dist/**
 extraResources:
   - from: stage
     to: .
@@ -18,6 +19,13 @@ mac:
   identity: '-'
   hardenedRuntime: false
   gatekeeperAssess: false
+  extendInfo:
+    # a film is a folder: it can be dropped on the Dock icon, or opened with LaunchXd from Finder
+    CFBundleDocumentTypes:
+      - CFBundleTypeName: Film folder
+        CFBundleTypeRole: Editor
+        LSHandlerRank: None
+        LSItemContentTypes: [public.folder]
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false

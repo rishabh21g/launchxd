@@ -1,0 +1,16 @@
+{
+  "extends": "../../editor/tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "typeRoots": ["../../editor/node_modules/@types"],
+    "paths": {
+      "@/*": ["../../editor/src/*"],
+      "react": ["../../editor/node_modules/@types/react"],
+      "react/*": ["../../editor/node_modules/@types/react/*"],
+      "react-dom/*": ["../../editor/node_modules/@types/react-dom/*"],
+      "sonner": ["../../editor/node_modules/sonner"],
+      "@tabler/icons-react": ["../../editor/node_modules/@tabler/icons-react"]
+    }
+  },
+  "include": ["src"]
+}
