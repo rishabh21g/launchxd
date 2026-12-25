@@ -199,6 +199,8 @@ describe('from the start screen', () => {
     put(path.join(kit, 'scripts/safe.mjs'), '');
     put(path.join(kit, 'starter/Video.tsx'), '');
     put(path.join(kit, 'src/kit/look.ts'), '');
+    put(path.join(kit, 'src/kit/layers.tsx'), '');
+    put(path.join(kit, 'starter/layers.ts'), '');
     put(path.join(kit, 'scripts/new-film.mjs'), `import fs from 'node:fs'; import path from 'node:path'; const d = process.argv[2]; if (!process.argv.includes('--video')) process.exit(1);
       fs.mkdirSync(path.join(d, 'src/films/main'), { recursive: true }); fs.writeFileSync(path.join(d, 'package.json'), '{}'); fs.writeFileSync(path.join(d, 'src/films.ts'), ''); fs.writeFileSync(path.join(d, 'src/films/main/Film.tsx'), 'starter');`);
     ed = await startEditor({ cwd, agent, home: path.join(cwd, 'home'), load: () => tools, check: async () => [], make: { python: async () => { throw new Error('No Python here.'); }, install: async () => ({ ok: true }), load: () => tools, ffmpeg: async () => {}, footage: (o) => footage(o) } });
@@ -303,7 +305,7 @@ describe('from the start screen', () => {
     assert.match((await send('start/upload?name=a.gif&kind=video', 'x', 'application/octet-stream')).error, /up to 4 GB/);
     assert.match((await send('start/video', { video: 'made-up' })).error, /no longer here/);
     // each came with a newer version; without one the page offers to install them again
-    for (const f of ['src/kit/look.ts', 'starter/Video.tsx']) {
+    for (const f of ['src/kit/look.ts', 'src/kit/layers.tsx', 'starter/layers.ts', 'starter/Video.tsx']) {
       const at = path.join(cwd, 'skills/launchxd/kit', f);
       fs.rmSync(at);
       assert.equal((await hello()).skills, false, f);

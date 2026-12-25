@@ -78,6 +78,8 @@ beforeEach(async () => {
   put(path.join(kit, 'kit/scripts/safe.mjs'), '');
   put(path.join(kit, 'kit/starter/Video.tsx'), '');
   put(path.join(kit, 'kit/src/kit/look.ts'), '');
+  put(path.join(kit, 'kit/src/kit/layers.tsx'), '');
+  put(path.join(kit, 'kit/starter/layers.ts'), '');
   const s = path.join(cwd, 'skills/launchxd-inspire');
   put(path.join(s, 'SKILL.md'), '');
   for (const a of ['assets', 'studio', 'talking-head']) put(path.join(cwd, `skills/launchxd-${a}/SKILL.md`), '');
