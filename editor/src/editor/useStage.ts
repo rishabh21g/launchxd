@@ -162,6 +162,8 @@ export function useStage(origin: string, build: number, wanted: string | null, q
     else frames.current.delete(id);
   }, []);
 
-  return { film, slots: [shown, loading].filter((s): s is Slot => Boolean(s)), shown, frame, playing, muted, hover, selection, click, outline, area, crash, key, ref, seek, hold, playFrom, toggle, mute, clear, watch, pause: () => post('pause'), parent: () => post('parent') };
+  /** The outline is measured in the film's size on screen, so a new size ends it until the pointer moves. */
+  const unhover = useCallback(() => setHover(null), []);
+  return { film, slots: [shown, loading].filter((s): s is Slot => Boolean(s)), shown, frame, playing, muted, hover, unhover, selection, click, outline, area, crash, key, ref, seek, hold, playFrom, toggle, mute, clear, watch, pause: () => post('pause'), parent: () => post('parent') };
 }
 export type Stage = ReturnType<typeof useStage>;

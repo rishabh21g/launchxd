@@ -17,8 +17,9 @@ function ResizablePanelGroup({
   )
 }
 
-function ResizablePanel({ ...props }: ResizablePrimitive.PanelProps) {
-  return <ResizablePrimitive.Panel data-slot="resizable-panel" {...props} />
+/** The library lets every panel scroll. Here what is inside does that itself, or bars flash up while a panel is resized. */
+function ResizablePanel({ style, ...props }: ResizablePrimitive.PanelProps) {
+  return <ResizablePrimitive.Panel data-slot="resizable-panel" style={{ overflow: "hidden", ...style }} {...props} />
 }
 
 /** The gap between two windows: a grip that lights up, and a resize cursor, over its whole width. */

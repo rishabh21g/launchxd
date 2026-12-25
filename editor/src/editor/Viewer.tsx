@@ -107,7 +107,8 @@ export function Viewer({ stage, layering, build, making, piece, onDropPiece, onS
   const ratio = stage.film ? stage.film.width / stage.film.height : 16 / 9;
   const w = Math.floor(Math.min(space.w, space.h * ratio));
   const h = Math.floor(w / ratio);
-  const { hover, area } = stage;
+  const { hover, unhover, area } = stage;
+  useEffect(unhover, [w, h, unhover]);
   const { picked } = layering;
   // a layer that was picked beside the film is only shown; what was clicked in it also gets the box to type in
   const beside = stage.selection?.kind === 'layer' ? stage.selection : null;
