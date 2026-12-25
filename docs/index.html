@@ -111,7 +111,11 @@
     .screen video.on { opacity: 1; }
     .base { position: relative; height: 2.5cqw; border-radius: .3cqw .3cqw 2.4cqw 2.4cqw; background: linear-gradient(#8B9197, #565B61 45%, #2A2E32); }
     .base::before { content: ""; position: absolute; top: 0; left: 50%; width: 15cqw; height: 1cqw; border-radius: 0 0 1cqw 1cqw; background: #3A3F44; transform: translateX(-50%); }
-    .now-on { margin-top: 26px; text-align: center; }
+    .now-on { height: 28px; margin-top: 22px; text-align: center; }
+    #pick:not([hidden]) { display: flex; justify-content: center; gap: 22px; }
+    #pick [aria-pressed] { text-decoration: none; }
+    #pick [aria-pressed="true"] { color: var(--text); }
+    #pick [aria-pressed="true"]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--flare); vertical-align: 2px; }
 
     /* the other tabs: a narrow column of words, and what it is about beside it */
     .two { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 56px 96px; align-items: start; }
@@ -171,7 +175,7 @@
       .rows svg { width: 22px; height: 22px; padding: 4px; border-radius: 5px; }
       .copy { padding: 8px 0; }
       .mac { margin-top: 0; }
-      .now-on { margin-top: 14px; }
+      .now-on { height: 34px; margin-top: 8px; }
       .reel a { gap: 11px; padding: 6px; }
       .reel img { width: 36px; height: 36px; border-radius: 8px; }
       .films { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
@@ -232,10 +236,14 @@
         <div class="mac">
           <div class="lid"><div class="screen" id="screen">
             <div class="win"><i><span></span></i><img src="media/editor.webp" width="1545" height="784" alt="The LaunchXd editor: a chat on the left, and a film on the right with its headline picked and a change being typed under it."></div>
+            <video id="trailer" muted loop playsinline preload="metadata" src="https://github.com/rishabh21g/launchxd/releases/download/site-media/launchxd-trailer.mp4?v=1" aria-label="LaunchXd launch trailer"></video>
           </div></div>
           <div class="base"></div>
         </div>
-        <p class="now-on sub" id="now-on">The editor</p>
+        <div class="now-on">
+          <p class="sub" id="now-on" hidden></p>
+          <div id="pick"><button class="copy" type="button" id="see-trailer" aria-pressed="false">Trailer</button><button class="copy" type="button" id="see-editor" aria-pressed="true">Editor</button><button class="copy" type="button" id="sound" hidden>Sound on</button></div>
+        </div>
       </div>
       <div>
         <h2 class="label">Films</h2>
@@ -380,6 +388,7 @@
           var on = a.hash === '#' + to.id;
           if (on) { a.setAttribute('aria-current', 'page'); a.parentNode.scrollLeft = a.offsetLeft - a.parentNode.offsetLeft - 60; } else a.removeAttribute('aria-current');
         });
+        run();
         if (film) film.scrollIntoView({ block: 'center' }); else scrollTo(0, 0);
       }
 
@@ -425,17 +434,38 @@
         return d;
       }
 
-      // Overview: point at a film and it plays on the Mac.
+      // Overview: the trailer plays on the Mac. Point at a film and that plays instead.
+      var trailer = $('trailer');
+      var wanted = !calm;
+      function run() {
+        var on = wanted && !playing && $('overview').classList.contains('on');
+        if (on) trailer.play().catch(function () { if (!trailer.muted) sound(false); }); else trailer.pause();
+        trailer.classList.toggle('on', wanted);
+        $('see-trailer').setAttribute('aria-pressed', wanted);
+        $('see-editor').setAttribute('aria-pressed', !wanted);
+        $('sound').hidden = !wanted;
+      }
+      function sound(on) {
+        trailer.muted = !on;
+        $('sound').textContent = on ? 'Sound off' : 'Sound on';
+      }
+      $('see-trailer').onclick = function () { wanted = true; run(); };
+      $('see-editor').onclick = function () { wanted = false; run(); };
+      $('sound').onclick = trailer.onclick = function () { sound(trailer.muted); };
+      trailer.onerror = function () { wanted = false; run(); $('see-trailer').hidden = true; };
       var playing = null;
       function show(f, a) {
         hide();
         a.classList.add('now');
         $('now-on').textContent = f.label;
+        $('now-on').hidden = false;
+        $('pick').hidden = true;
         var v = video(f.slug, 'auto');
         v.addEventListener('playing', function () { v.classList.add('on'); });
         $('screen').appendChild(v);
         v.play().catch(function () {});
         playing = { v: v, a: a };
+        run();
       }
       function hide() {
         if (!playing) return;
@@ -443,7 +473,9 @@
         playing.v.pause();
         playing.v.remove();
         playing = null;
-        $('now-on').textContent = 'The editor';
+        $('now-on').hidden = true;
+        $('pick').hidden = false;
+        run();
       }
       FILMS.slice(0, 7).forEach(function (f) {
         var li = el('li');
@@ -471,7 +503,7 @@
           else e.target.pause();
         });
       }, { threshold: [0, 0.4] });
-      FILMS.forEach(function (f) {
+      [{ slug: 'launchxd-trailer', label: 'LaunchXd trailer', length: '12 s', link: BASE + 'launchxd-trailer.mp4' }].concat(FILMS).forEach(function (f) {
         var a = link(f);
         a.id = 'film-' + f.slug;
         var v = video(f.slug, 'none');
