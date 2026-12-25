@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong>Launch films made by agents, changed by you.</strong><br>
+  <strong>Launch films made by <em>agents</em>, changed by <em>you</em>.</strong><br>
   Describe your launch and watch it being made. Then click anything in it and say what should change.<br>
   Or attach your own video, and edit it by typing or on a timeline.
 </p>

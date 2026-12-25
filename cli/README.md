@@ -1,6 +1,6 @@
 # launchxd
 
-Launch films made by agents, changed by you.
+**Launch films made by *agents*, changed by *you*.**
 
 ```sh
 npx launchxd
