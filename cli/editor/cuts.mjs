@@ -1,69 +1,13 @@
 // Cutting by hand: the list of parts in src/films/main/cut.ts, read as data and written back whole. The agent changes the
 // same list, so there is one truth, and a version of the file stands behind every change.
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHistory, read, revOf, valueAt } from './history.mjs';
 import { plain } from './plain.mjs';
-import { writeJson } from './taste.mjs';
 
 const MAIN = path.join('src', 'films', 'main');
 const FILE = path.join(MAIN, 'cut.ts');
 const MOST = 4000; // parts
-const KEEP = 100; // steps back
-const revOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
-const read = (file) => {
-  try {
-    return fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
-};
-
-/** Skips a string or a comment that starts at `i`; gives `i` back when none does. */
-function past(src, i) {
-  if (src.startsWith('//', i)) return Math.max(i, src.indexOf('\n', i) < 0 ? src.length : src.indexOf('\n', i));
-  if (src.startsWith('/*', i)) return src.indexOf('*/', i) < 0 ? src.length : src.indexOf('*/', i) + 2;
-  if (!`'"\``.includes(src[i])) return i;
-  let k = i + 1;
-  while (k < src.length && src[k] !== src[i]) k += src[k] === '\\' ? 2 : 1;
-  return k + 1;
-}
-
-/** Where the value of `const name` is written: from its first character to the end of the expression. */
-function valueAt(src, name) {
-  // found outside comments and strings only: a note about the list is not the list
-  const is = new RegExp(`(?:export\\s+)?const\\s+${name}\\b[^=]*=\\s*`, 'y');
-  let from = -1;
-  for (let i = 0; i < src.length && from < 0; ) {
-    const k = past(src, i);
-    if (k > i) {
-      i = k;
-      continue;
-    }
-    is.lastIndex = i;
-    if (!/\w/.test(src[i - 1] ?? '') && is.test(src)) from = is.lastIndex;
-    i++;
-  }
-  if (from < 0) return null;
-  let deep = 0;
-  let i = from;
-  while (i < src.length) {
-    const k = past(src, i);
-    if (k > i) {
-      i = k;
-      continue;
-    }
-    const c = src[i];
-    if ('([{'.includes(c)) deep++;
-    else if (')]}'.includes(c)) deep--;
-    else if (!deep && c === ';') break;
-    // without a semicolon it ends with its line, unless the next one goes on with it
-    else if (!deep && c === '\n' && i > from && /[\])}\w'"]\s*$/.test(src.slice(from, i)) && !/^\s*[.?:+*/&|-]/.test(src.slice(i))) break;
-    i++;
-  }
-  const type = /\s+(?:as|satisfies)\s+[\w\s[\]<>.,]+$/.exec(src.slice(from, i));
-  return { from, to: type ? from + type.index : i };
-}
 
 function valueOf(src, name, deep = 0) {
   const at = deep < 8 ? valueAt(src, name) : null;
@@ -125,94 +69,39 @@ export function readWords(root) {
   return { words, silences: list(path.join('footage', 'silences.json')), why: words.length ? null : why };
 }
 
-/**
- * Changes by hand and the way back. A step keeps the list it replaced word for word, and the versions of the file before
- * and after it (`from`, `to`): it can be taken only when the file is that version. So steps from before an agent's change
- * wait under it, and are good again when that change is taken back.
- */
-export function createCuts(root) {
-  const kept = path.join(root, '.launchxd', 'cuts.json');
-  let h = { version: 2, past: [], future: [], told: true };
-  try {
-    const saved = JSON.parse(read(kept));
-    if (saved?.version === 2 && Array.isArray(saved.past) && Array.isArray(saved.future)) h = saved;
-  } catch {
-    // broken: the film matters, not the steps to it
-  }
-  let wrote = null;
+/** Cutting by hand. The way back is one with the look's (history.mjs), so an undo here can also take back a change of the look. */
+export function createCuts(root, history = createHistory(root)) {
   const now = () => {
     const c = readCut(root);
     if (!c) throw new Error('This film has no video to cut.');
-    if (c.why) throw new Error(c.why);
     return c;
   };
-  /** How many steps can be taken one after another from this version. */
-  const count = (steps, rev, [here, there]) => {
-    let n = 0;
-    for (const s of steps.toReversed()) {
-      if (s[here] !== rev) break;
-      rev = s[there];
-      n++;
-    }
-    return n;
+  /** Makes a change that gives back which file it wrote, and says whether the film plays differently for it. */
+  const plays = (change) => {
+    const was = now();
+    const file = change();
+    return { file, plays: file !== 'cut.ts' || played(readCut(root).segments) !== played(was.segments) };
   };
-  /** Writes the file, and says whether the film plays differently for it. `next` gets the step this was. */
-  const put = (c, change, next) => {
-    const file = path.join(root, FILE);
-    const old = fs.readFileSync(file, 'utf8');
-    const at = valueAt(old, 'CUT');
-    const text = change(old, at);
-    fs.writeFileSync(file, text);
-    wrote = revOf(text);
-    h = { version: 2, ...next({ at: Date.now(), list: old.slice(at.from, at.to), from: c.rev, to: wrote }), told: false };
-    writeJson(kept, h);
-    return played(readCut(root).segments) !== played(c.segments);
-  };
-  const putList = (list) => (old, at) => old.slice(0, at.from) + list + old.slice(at.to);
   return {
     state() {
       const c = readCut(root);
-      return c && { ...c, undo: c.why ? 0 : count(h.past, c.rev, ['to', 'from']), redo: c.why ? 0 : count(h.future, c.rev, ['from', 'to']) };
+      return c && { ...c, ...history.counts() };
     },
     /** `base` is the version the person was looking at: a list drawn from another one would throw away what came between. */
     save({ base, segments }) {
       const c = now();
+      if (c.why) throw new Error(c.why);
       if (base !== c.rev) throw new Error('The cut was changed by something else just now. This is how it is; do it again if you still want it.');
       if (!Array.isArray(segments) || segments.length > MOST || !segments.every((s) => isPart(s, c.source.seconds))) throw new Error('That cut could not be saved.');
       if (!segments.length) throw new Error('Something has to be left to play.');
       const next = segments.map(bare);
-      if (JSON.stringify(next) === JSON.stringify(c.segments)) return false;
-      return put(c, putList(listOf(next)), (step) => ({ past: [...h.past, step].slice(-KEEP), future: [] }));
+      if (JSON.stringify(next) === JSON.stringify(c.segments)) return { file: 'cut.ts', plays: false };
+      return plays(() => history.add('cut.ts', listOf(next)));
     },
     /** When the newest change by hand was made, or 0 when there is none to take back. */
-    last() {
-      const step = h.past.at(-1);
-      return step && step.to === readCut(root)?.rev ? step.at : 0;
-    },
-    undo() {
-      const c = now();
-      const step = h.past.at(-1);
-      if (step?.to !== c.rev) throw new Error('There is nothing to undo.');
-      return put(c, putList(step.list), ({ list }) => ({ past: h.past.slice(0, -1), future: [...h.future, { ...step, list }] }));
-    },
-    redo() {
-      const c = now();
-      const step = h.future.at(-1);
-      if (step?.from !== c.rev) throw new Error('There is nothing to redo.');
-      return put(c, putList(step.list), ({ at, list }) => ({ past: [...h.past, { ...step, at, list }], future: h.future.slice(0, -1) }));
-    },
-    /** Whether the file is as it was just written here: its change on disk is no news. Once something else wrote it, it is. */
-    mine() {
-      const is = wrote !== null && revOf(read(path.join(root, FILE)) ?? '') === wrote;
-      if (!is) wrote = null;
-      return is;
-    },
-    /** Whether it was changed by hand since the agent was last told. */
-    told() {
-      if (h.told) return false;
-      h = { ...h, told: true };
-      writeJson(kept, h);
-      return true;
-    },
+    last: () => (readCut(root) ? history.last() : 0),
+    undo: () => plays(history.undo),
+    redo: () => plays(history.redo),
+    told: history.told,
   };
 }

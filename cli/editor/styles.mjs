@@ -126,6 +126,46 @@ const same = (a, b) => {
   if (Array.isArray(a) && Array.isArray(b)) return [...a].sort().join('\n') === [...b].sort().join('\n');
   return a === b;
 };
+/** A look with one value changed. */
+const withValue = (look, where, value) => {
+  const [group, key] = where.split('.');
+  return { ...look, [group]: { ...look[group], [key]: value } };
+};
+
+/**
+ * Changes values of the film's look by hand, all in one step or none, and says whether that changed anything. `values`
+ * goes by path, such as { 'captions.size': 64 }. A value that cannot be used is refused: in the file it would become the
+ * default, which nobody chose.
+ */
+export function setLook(root, history, { base, values }) {
+  const found = readLook(root);
+  if (!found) throw new Error('This film has no look that can be read. Use a saved style on it once, and then it can be changed here.');
+  if (!found.wired) throw new Error('This film keeps its look in its own code. Use a saved style on it once, and then it can be changed here.');
+  if (!values || typeof values !== 'object' || Array.isArray(values) || !Object.keys(values).length) throw new Error('Say what to change in the look.');
+  const set = Object.entries(values).map(([where, value]) => {
+    // how it is cut is the person's own setting, kept beside the film
+    if (!PATHS.includes(where) || where.startsWith('cutting.')) throw new Error('That is not a part of the look that can be changed here.');
+    const to = valueAt(CHECKS, where)(value);
+    if (to === undefined) throw new Error(`That value cannot be used for the ${NAMES[where]?.[0] ?? 'captions'}.`);
+    return { path: where, was: valueAt(found.look, where), to };
+  });
+  if (base !== history.rev('look.ts')) throw new Error('The look was changed by something else just now. This is how it is; do it again if you still want it.');
+  const fresh = set.filter((s) => s.to !== s.was);
+  if (!fresh.length) return false;
+  history.add('look.ts', () => writeLook(root, fresh.reduce((look, s) => withValue(look, s.path, s.to), found.look)), fresh);
+  return true;
+}
+
+/** Learns from what was chosen by hand and is still so. What an agent set since is left out: that is learned when it is kept. */
+export function learnChosen(root, history, styles) {
+  const after = readLook(root)?.look;
+  if (!after) return;
+  const still = Object.entries(history.chosen()).filter(([where, { to }]) => PATHS.includes(where) && valueAt(after, where) === to);
+  if (!still.length) return;
+  const before = still.reduce((look, [where, { first, was, to }]) => (first === to || was === to ? look : withValue(look, where, was)), after);
+  styles.learn({ film: root, before, after, kept: true });
+  history.learned(still.map(([where]) => where)); // only now: with a broken styles file they wait for the next export
+}
 const hash = (text) => createHash('sha256').update(String(text)).digest('hex').slice(0, 16);
 
 const percent = (v) => `${Math.round(v * 100)}%`;
@@ -282,10 +322,7 @@ export function createStyles(home = process.env.LAUNCHXD_HOME || path.join(os.ho
       const old = data.styles.find((x) => x.id === to || sameName(x.name, cleanName(to)));
       // an id that is gone must not become the name of a new style
       if (!old && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(to)) need(data, to);
-      const look = structuredClone(old?.look ?? DEFAULT_LOOK);
-      const [group, key] = s.path.split('.');
-      look[group][key] = s.value;
-      const style = put(data, old?.name ?? to, look);
+      const style = put(data, old?.name ?? to, withValue(old?.look ?? DEFAULT_LOOK, s.path, s.value));
       // answered: it is offered again only when the person does it again
       data.evidence = data.evidence.filter((e) => !(e.path === s.path && e.value === s.value));
       write(data);
