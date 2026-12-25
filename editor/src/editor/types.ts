@@ -1,7 +1,8 @@
 export type Box = { x: number; y: number; w: number; h: number };
 export type Source = { name: string; file: string; line: number; column: number; host: boolean };
 export type Selection = {
-  kind: 'element' | 'area';
+  /** `layer` is one that was picked beside the film: it can be off the screen, and a zoom is never on it */
+  kind: 'element' | 'area' | 'layer';
   /** in the stage's own pixels, for drawing the frame round it */
   box: Box;
   filmBox: Box;
@@ -10,6 +11,9 @@ export type Selection = {
   chain: Source[];
   frame: number;
   inside?: { text: string; chain: Source[] }[];
+  /** the title, zoom or graphic it is or belongs to: its id in layers.ts, and which of them it is */
+  layer?: string;
+  of?: Layer['kind'];
 };
 /** Something the agent waits for: an answer to its questions, or a yes to what it wants to do. */
 export type Ask = { id: string; tool: string; about: string; detail: string; questions: { question: string; header?: string; multiSelect?: boolean; options: { label: string; description?: string }[] }[] | null };

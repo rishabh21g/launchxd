@@ -62,7 +62,7 @@ export function Chat({ server, making, follow, onFollow, stage, piece, onDropPie
           piece={piece}
           onDropPiece={onDropPiece}
           placeholder={piece ? 'Click where it goes, or say it' : full ? 'Say a change, or / for skills' : 'Say a change, or “export”'}
-          takesDrops={!stage.selection}
+          takesDrops={!stage.selection || stage.selection.kind === 'layer'}
           commands={menu?.commands}
           onSend={(t, files) => send(t, stage.selection, files)}
         />

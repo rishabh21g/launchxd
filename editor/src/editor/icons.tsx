@@ -1,9 +1,9 @@
 import {
-  IconAlertTriangle, IconAppWindow, IconArrowBackUp, IconArrowsExchange, IconBackground, IconBoxMultiple, IconBrandChrome, IconBrush, IconCamera, IconCheck, IconCircleCheckFilled, IconClock,
-  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMessage, IconMicrophone, IconMovie, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTypography, type Icon,
+  IconAlertTriangle, IconAppWindow, IconArrowBackUp, IconArrowsExchange, IconBackground, IconBoxMultiple, IconBrandChrome, IconBrush, IconCamera, IconChartBar, IconCheck, IconCircleCheckFilled, IconClock,
+  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMessage, IconMicrophone, IconMovie, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTypography, IconZoomIn, type Icon,
 } from '@tabler/icons-react';
 import type { BadgeVariant } from '@/components/wensity/badge';
-import type { EditStatus, Selection } from './types';
+import type { EditStatus, Layer, Selection } from './types';
 
 /** The motion library's categories: their name and picture, the same everywhere they show. */
 export const KINDS: Record<string, { label: string; icon: Icon }> = {
@@ -35,8 +35,14 @@ export const STATUS: Record<Exclude<EditStatus, 'working' | 'checking'>, { label
   kept: { label: 'Kept', icon: IconCheck, tone: 'success' },
   undone: { label: 'Undone', icon: IconArrowBackUp, tone: 'neutral' },
 };
-/** What kind of thing is selected: an area, a line of words, or a built part. */
+/** The three kinds of layer over the person's own video. */
+export const LAYERS: Record<Layer['kind'], { label: string; icon: Icon }> = {
+  title: { label: 'Title', icon: IconTypography },
+  zoom: { label: 'Zoom', icon: IconZoomIn },
+  graphic: { label: 'Graphic', icon: IconChartBar },
+};
+/** What kind of thing is selected: a layer, an area, a line of words, or a built part. */
 export function SelectionIcon({ selection: s, className }: { selection: Selection; className?: string }) {
-  const At = s.kind === 'area' ? IconSquareDashed : s.name === 'Whole frame' ? IconBackground : s.text && s.text.length < 60 && s.chain.length && !/Card|Row|Box|Tile/.test(s.name ?? '') ? IconTypography : IconLayoutDashboard;
+  const At = s.of ? LAYERS[s.of].icon : s.kind === 'area' ? IconSquareDashed : s.name === 'Whole frame' ? IconBackground : s.text && s.text.length < 60 && s.chain.length && !/Card|Row|Box|Tile/.test(s.name ?? '') ? IconTypography : IconLayoutDashboard;
   return <At className={className} aria-hidden />;
 }

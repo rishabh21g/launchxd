@@ -3,7 +3,7 @@ import { Player } from '@remotion/player';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { FILMS } from 'launchxd-film';
-import { chainOf, inArea, parentOf, pick, textOf, wholeOf } from './select.js';
+import { chainOf, inArea, layerOf, parentOf, pick, seenBox, textOf, wholeOf } from './select.js';
 
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -19,6 +19,7 @@ const send = (type, data = {}) => parent.postMessage({ from: 'launchxd-stage', b
 let player = null;
 let selected = null;
 let hovered = null;
+let watched = null; // the id of the layer that is picked in the page
 let failed = false;
 const fail = (e) => {
   failed = true;
@@ -30,7 +31,10 @@ addEventListener('unhandledrejection', (e) => {
   if (e.reason?.name !== 'NotAllowedError' && e.reason?.name !== 'AbortError') send('warning', { message: String(e.reason?.message ?? e.reason).slice(0, 300) });
 });
 
+/** A layer is the element that carries its id. It fills the frame, so its box is that of what is seen in it. */
+const isLayer = (node) => layerOf(node) === node;
 const boxOf = (node) => {
+  if (isLayer(node)) return seenBox(node);
   const r = node.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 };
@@ -38,11 +42,25 @@ const toFilm = (b) => {
   const k = size.width / innerWidth;
   return { x: Math.round(b.x * k), y: Math.round(b.y * k), w: Math.round(b.w * k), h: Math.round(b.h * k) };
 };
-const describe = (node) => ({ kind: 'element', box: boxOf(node), filmBox: toFilm(boxOf(node)), text: textOf(node), name: label(node), chain: chainOf(node).slice(0, 12), frame: player.getCurrentFrame() });
-const choose = (node) => {
-  selected = node;
-  send('select', { selection: node ? describe(node) : null });
+const describe = (node, box) => ({ kind: 'element', box, filmBox: toFilm(box), text: textOf(node), name: label(node), chain: isLayer(node) ? [] : chainOf(node).slice(0, 12), layer: layerOf(node)?.dataset.layer, frame: player.getCurrentFrame() });
+/** `click` tells the page that the person did it: only then does the layer that is picked change with it. */
+const choose = (node, click = false) => {
+  const box = node && boxOf(node);
+  selected = box ? node : null;
+  send('select', { selection: box ? describe(node, box) : null, click });
 };
+const layerNode = (id) => root.querySelector(`[data-layer="${CSS.escape(id)}"]`);
+/** Tells the page where the picked layer is, once this frame is drawn. */
+const watch = () =>
+  watched !== null &&
+  !player.isPlaying() &&
+  requestAnimationFrame(() => {
+    if (watched === null) return;
+    const node = layerNode(watched);
+    const box = node && boxOf(node);
+    send('layer', { id: watched, box, filmBox: box && toFilm(box) });
+  });
+const track = () => selected && requestAnimationFrame(() => send('track', { box: selected?.isConnected ? boxOf(selected) : null }));
 
 // ---------------------------------------------------------------- pointing
 let down = null;
@@ -61,7 +79,7 @@ addEventListener('pointermove', (e) => {
   const n = target(e);
   if (n === hovered) return;
   hovered = n;
-  send('hover', { box: n ? boxOf(n) : null, name: n ? label(n) : null });
+  send('hover', { box: n ? boxOf(n) : null, name: n ? label(n) : null, layer: n ? layerOf(n)?.dataset.layer : undefined });
 });
 addEventListener('pointerup', (e) => {
   if (!down) return;
@@ -74,23 +92,23 @@ addEventListener('pointerup', (e) => {
   if (moved) {
     selected = null;
     const nodes = inArea(root, box);
-    send('select', { selection: { kind: 'area', box, filmBox: toFilm(box), frame: player.getCurrentFrame(), text: '', name: 'Area', chain: [], inside: nodes.map((n) => ({ text: textOf(n).slice(0, 80), chain: chainOf(n).slice(0, 4) })) } });
+    send('select', { click: true, selection: { kind: 'area', box, filmBox: toFilm(box), frame: player.getCurrentFrame(), text: '', name: 'Area', chain: [], inside: nodes.map((n) => ({ text: textOf(n).slice(0, 80), chain: chainOf(n).slice(0, 4) })) } });
     return;
   }
   const n = target(e);
   // clicking what is already selected steps out to what holds it
-  const again = selected && n && (n === selected || selected.contains(n));
-  choose(again ? parentOf(root, selected) ?? n : n);
+  const again = selected && n && !isLayer(n) && (n === selected || selected.contains(n));
+  choose(again ? parentOf(root, selected) ?? n : n, true);
 });
 addEventListener('pointercancel', () => (down = null));
 document.documentElement.addEventListener('pointerleave', () => {
   hovered = null;
   send('hover', { box: null });
 });
-/** What a click means: the whole thing the film wrote there, or with Alt the exact part under the pointer. */
+/** What a click means: the layer or the whole thing the film wrote there, or with Alt the exact part under the pointer. */
 const target = (e) => {
   const n = pick(root, e.clientX, e.clientY);
-  return n && !e.altKey ? wholeOf(root, n) : n;
+  return n && !e.altKey ? layerOf(n) ?? wholeOf(root, n) : n;
 };
 const areaTo = (e) => {
   const x = Math.max(0, Math.min(down.x, e.clientX));
@@ -98,6 +116,7 @@ const areaTo = (e) => {
   return { x, y, w: Math.min(innerWidth, Math.max(down.x, e.clientX)) - x, h: Math.min(innerHeight, Math.max(down.y, e.clientY)) - y };
 };
 const label = (node) => {
+  if (isLayer(node)) return textOf(node).slice(0, 32) || node.dataset.layer;
   const b = node.getBoundingClientRect();
   if (b.width >= innerWidth - 2 && b.height >= innerHeight - 2) return 'Whole frame';
   const chain = chainOf(node);
@@ -124,9 +143,14 @@ addEventListener('message', (e) => {
   if (m.type === 'mute') m.muted ? player.mute() : player.unmute();
   if (m.type === 'clear') choose(null);
   // after a rebuild: find the same thing again, on the same spot
-  if (m.type === 'pick') {
+  if (m.type === 'pick' && m.layer) requestAnimationFrame(() => choose(layerNode(m.layer))); // it may have moved
+  else if (m.type === 'pick') {
     const n = pick(root, m.x * innerWidth, m.y * innerHeight);
-    if (n) choose(wholeOf(root, n));
+    if (n && !layerOf(n)) choose(wholeOf(root, n));
+  }
+  if (m.type === 'layer') {
+    watched = m.id;
+    watch();
   }
   if (m.type === 'parent' && selected) choose(parentOf(root, selected) ?? selected);
 });
@@ -142,10 +166,14 @@ const App = () => {
     window.launchxdPlayer = player;
     player.addEventListener('frameupdate', (e) => {
       send('frame', { frame: e.detail.frame });
-      if (selected) requestAnimationFrame(() => send('track', { box: selected?.isConnected ? boxOf(selected) : null }));
+      track();
+      watch();
     });
     player.addEventListener('play', () => send('playing', { playing: true }));
-    player.addEventListener('pause', () => send('playing', { playing: false }));
+    player.addEventListener('pause', () => {
+      send('playing', { playing: false });
+      watch();
+    });
     player.addEventListener('ended', () => send('playing', { playing: false }));
     document.fonts.ready.then(() => requestAnimationFrame(() => !failed && send('ready', { film: id, films: ids, duration: film.duration, fps: film.fps, ...size })));
   }, []);
@@ -164,7 +192,10 @@ const App = () => {
     errorFallback: (p) => h(Fallback, p),
   });
 };
-addEventListener('resize', () => selected && requestAnimationFrame(() => send('track', { box: selected.isConnected ? boxOf(selected) : null })));
+addEventListener('resize', () => {
+  track();
+  if (player) watch();
+});
 
 /** A library piece on its own, looping: the page's Library shows pieces with it. No pointing, no sound. */
 const Preview = () => {

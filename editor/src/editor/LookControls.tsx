@@ -1,7 +1,8 @@
-import { IconBadgeCc, IconColorSwatch, type Icon as IconType, IconMusic, IconRotate2, IconSunHigh, IconTypography, IconZoomIn } from '@tabler/icons-react';
+import { IconBadgeCc, IconColorSwatch, type Icon as IconType, IconMusic, IconRotate2, IconSunHigh } from '@tabler/icons-react';
 import { useRef } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/wensity/collapsible';
 import { IconAction } from './IconAction';
+import { LAYERS } from './icons';
 import { type Field, LookField } from './LookField';
 import type { Film, Styles } from './types';
 import { DEFAULTS, type Path, useLook, valueAt } from './useLook';
@@ -10,7 +11,7 @@ const numbers = (options: Intl.NumberFormatOptions) => {
   const { format } = new Intl.NumberFormat('en', options);
   return (v: number) => format(v);
 };
-const percent = numbers({ style: 'percent' });
+export const percent = numbers({ style: 'percent' });
 const signed = numbers({ style: 'percent', signDisplay: 'exceptZero' });
 const seconds = numbers({ minimumFractionDigits: 1, maximumFractionDigits: 2 });
 const times = numbers({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -23,6 +24,16 @@ const font = (path: Path): Field => ({ path, label: 'Font', kind: 'choice', opti
 const weight = (path: Path): Field => ({ path, label: 'Weight', kind: 'slider', min: 100, max: 900, step: 10, per: 1, show: String });
 const share = (path: Path, label: string, min: number, max: number, show = percent): Field => ({ path, label, kind: 'slider', min, max, per: 100, show });
 const time = (path: Path, label: string): Field => ({ path, label, kind: 'slider', min: 0, max: 500, step: 5, per: 100, show: (v) => `${seconds(v)} s` });
+
+/** What a title and a zoom take from the look. A layer can set the same for itself, with the same rows (LayerControls.tsx). */
+export const TITLES: Field[] = [
+  font('titles.font'),
+  { path: 'titles.size', label: 'Size (px)', kind: 'size', min: 20, max: 400 },
+  weight('titles.weight'),
+  { path: 'titles.color', label: 'Colour', kind: 'colour' },
+  { path: 'titles.place', label: 'Place', kind: 'choice', options: PLACES },
+];
+export const ZOOMS: Field[] = [{ path: 'zoom.scale', label: 'Strength', kind: 'slider', min: 100, max: 400, step: 5, per: 100, show: (v) => `${times(v)}×` }, time('zoom.into', 'In'), time('zoom.out', 'Out')];
 
 /** Every value of the look. The ranges are those of CHECKS in cli/editor/styles.mjs, which refuses or trims the rest. */
 const groups = (tall: boolean, accent: string): { title: string; icon: IconType; fields: Field[] }[] => [
@@ -41,25 +52,16 @@ const groups = (tall: boolean, accent: string): { title: string; icon: IconType;
       { path: 'captions.y', label: 'From top', kind: 'slider', min: 5, max: 95, per: 100, show: percent, auto: tall ? 74 : 86, clear: 'Automatic height' },
     ],
   },
-  {
-    title: 'Titles',
-    icon: IconTypography,
-    fields: [
-      font('titles.font'),
-      { path: 'titles.size', label: 'Size (px)', kind: 'size', min: 20, max: 400 },
-      weight('titles.weight'),
-      { path: 'titles.color', label: 'Colour', kind: 'colour' },
-      { path: 'titles.place', label: 'Place', kind: 'choice', options: PLACES },
-    ],
-  },
-  { title: 'Zoom', icon: IconZoomIn, fields: [{ path: 'zoom.scale', label: 'Strength', kind: 'slider', min: 100, max: 400, step: 5, per: 100, show: (v) => `${times(v)}×` }, time('zoom.into', 'In'), time('zoom.out', 'Out')] },
+  { title: 'Titles', icon: LAYERS.title.icon, fields: TITLES },
+  { title: 'Zoom', icon: LAYERS.zoom.icon, fields: ZOOMS },
   { title: 'Grade', icon: IconSunHigh, fields: [share('grade.brightness', 'Brightness', 20, 200), share('grade.contrast', 'Contrast', 20, 200), share('grade.saturation', 'Saturation', 0, 300), share('grade.warmth', 'Warmth', -100, 100, signed)] },
   { title: 'Music', icon: IconMusic, fields: [share('music.volume', 'Level', 0, 100)] },
 ];
 
 const closed = new Set<string>(); // groups stay as they were left when another tab was open
 
-function Group({ title, icon: Icon, onReset, children }: { title: string; icon: IconType; onReset: (() => void) | null; children: React.ReactNode }) {
+/** A part of the panel that folds. `action` is a button beside its name, `onReset` the usual one. */
+export function Group({ title, icon: Icon, onReset, action, children }: { title: string; icon: IconType; onReset?: (() => void) | null; action?: React.ReactNode; children: React.ReactNode }) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <div className="border-b">
@@ -70,6 +72,7 @@ function Group({ title, icon: Icon, onReset, children }: { title: string; icon: 
           </h2>
           {/* beside the arrow and over the row, so nothing moves when it comes */}
           <span className="absolute right-10 flex">
+            {action}
             {onReset && (
               <IconAction label={`Reset ${title.toLowerCase()}`} onClick={() => (onReset(), trigger.current?.focus())}><IconRotate2 /></IconAction>
             )}

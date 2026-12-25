@@ -1,4 +1,5 @@
 // From a point on the picture to the source that drew it.
+import { around, fills } from './box.mjs';
 import { sources } from './jsx-runtime.js';
 
 const fiberOf = (node) => {
@@ -41,11 +42,44 @@ function textAt(node, x, y) {
   return false;
 }
 
+const isMedia = (node) => MEDIA.has(node.tagName.toUpperCase());
+const drawsBox = (s) => !clear(s.backgroundColor) || s.backgroundImage !== 'none' || (s.borderTopStyle !== 'none' && parseFloat(s.borderTopWidth) > 0);
+
 /** Does this node draw anything here? Films stack full-frame transparent layers; those are never what was clicked. */
-function paints(node, x, y) {
-  if (MEDIA.has(node.tagName.toUpperCase()) || textAt(node, x, y)) return true;
+const paints = (node, x, y) => isMedia(node) || textAt(node, x, y) || drawsBox(getComputedStyle(node));
+
+const rectOf = (r) => ({ x: r.left, y: r.top, w: r.width, h: r.height });
+/** The title or graphic a node belongs to (kit/src/kit/layers.tsx), or null. */
+export const layerOf = (node) => node.closest('[data-layer]');
+/** A see-through shade over the whole picture, as a title can have: what is under it was meant, not the title. */
+function isShade(node, x, y) {
+  if (!layerOf(node) || isMedia(node) || textAt(node, x, y)) return false;
   const s = getComputedStyle(node);
-  return !clear(s.backgroundColor) || s.backgroundImage !== 'none' || (s.borderTopStyle !== 'none' && parseFloat(s.borderTopWidth) > 0);
+  return s.backgroundImage === 'none' && /[,/]\s*0?\.\d+\)$/.test(s.backgroundColor) && fills(rectOf(node.getBoundingClientRect()), innerWidth, innerHeight);
+}
+
+/** The box round what is seen of a layer: its words or its drawing, not the empty frame that holds them. Null when it is not there now. */
+export function seenBox(layer) {
+  const measure = (faint) => {
+    const rects = [];
+    const add = (r) => rects.push(rectOf(r));
+    const walk = (node) => {
+      const s = getComputedStyle(node);
+      if (!faint && Number(s.opacity) <= 0.04) return;
+      if (isMedia(node) || drawsBox(s)) add(node.getBoundingClientRect());
+      for (const child of node.childNodes) {
+        if (child.nodeType === 1) walk(child);
+        if (child.nodeType !== 3 || !child.data.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(child);
+        [...range.getClientRects()].forEach(add);
+      }
+    };
+    walk(layer);
+    return around(rects, innerWidth, innerHeight);
+  };
+  // on its first frame a title is there and not seen yet
+  return measure(false) ?? measure(true);
 }
 function visible(node, root) {
   let opacity = 1;
@@ -57,7 +91,7 @@ function visible(node, root) {
 export function pick(root, x, y) {
   for (const node of document.elementsFromPoint(x, y)) {
     if (node === root || !root.contains(node)) continue;
-    if (paints(node, x, y) && visible(node, root) && chainOf(node).length) return node;
+    if (paints(node, x, y) && !isShade(node, x, y) && visible(node, root) && chainOf(node).length) return node;
   }
   return null;
 }

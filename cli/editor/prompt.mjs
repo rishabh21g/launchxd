@@ -4,6 +4,9 @@ const at = (c) => `${c.name} at ${c.file}:${c.line}`;
 function where(sel) {
   if (!sel) return ['Nothing is selected: the request is about the film at this moment, or the whole film if it says so.'];
   const b = sel.filmBox;
+  // a layer is known by its id; one that is not on screen now, or a zoom, has no box
+  const layer = /^[a-z][\w-]{0,39}$/i.test(sel.layer ?? '') ? [`This is the layer ${sel.layer} in src/films/main/layers.ts.`] : [];
+  if (sel.kind === 'layer') return ['They picked one layer on the timeline.', ...layer, ...(sel.text ? [`Its text: "${sel.text}"`] : [])];
   const box = `x ${b.x}, y ${b.y}, ${b.w} x ${b.h} px in the film's own pixels`;
   if (sel.kind === 'area') {
     return [
@@ -11,7 +14,7 @@ function where(sel) {
       ...(sel.inside.length ? ['Inside it, front to back:', ...sel.inside.map((n) => `- ${n.text ? `"${n.text}" ` : ''}${n.chain.map(at).join(' < ')}`)] : ['No element was found inside it; it may be canvas or 3D.']),
     ];
   }
-  return [`They selected one element: ${box}.`, ...(sel.text ? [`Its text on screen: "${sel.text}"`] : []), 'Where it was written, innermost first:', ...sel.chain.map((c) => `- ${at(c)}`)];
+  return [`They selected one element: ${box}.`, ...layer, ...(sel.text ? [`Its text on screen: "${sel.text}"`] : []), ...(sel.chain.length || !layer.length ? ['Where it was written, innermost first:', ...sel.chain.map((c) => `- ${at(c)}`)] : [])];
 }
 
 /**

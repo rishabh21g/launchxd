@@ -1,11 +1,12 @@
-import { IconCornerLeftUp, IconX } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { IconCornerLeftUp, IconFocusCentered, IconX } from '@tabler/icons-react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Button } from '@/components/wensity/button';
 import { Composer } from './Composer';
-import { SelectionIcon } from './icons';
+import { LAYERS, SelectionIcon } from './icons';
 import type { Files } from './useAttachments';
-import type { Box, Build, Make, Selection } from './types';
+import type { Box, Build, Layer, Make, Selection } from './types';
+import type { Layering } from './useLayers';
 import { Workboard } from './Workboard';
 import type { Stage } from './useStage';
 
@@ -41,6 +42,7 @@ function placeFor(box: Box, w: number, h: number) {
 }
 
 function sourceLabel(s: Selection) {
+  if (s.of && !s.chain.length) return LAYERS[s.of].label;
   const c = s.chain.find((x) => x.file.startsWith('src/films/')) ?? s.chain[0];
   return c ? `${c.file.split('/').slice(-2).join('/')}:${c.line}` : `${s.filmBox.w} × ${s.filmBox.h}`;
 }
@@ -56,7 +58,45 @@ function Problem({ build, crash }: { build: Build; crash: string | null }) {
   );
 }
 
-export function Viewer({ stage, build, making, piece, onDropPiece, onSend }: { stage: Stage; build: Build; making: Make | null; piece: string | null; onDropPiece: () => void; onSend: (text: string, s: Selection, files: Files) => Promise<boolean> }) {
+/** The point a zoom goes to, over the picture it goes into. It is saved once, where it is let go. */
+function ZoomPoint({ zoom, w, h, locked, onMove }: { zoom: Extract<Layer, { kind: 'zoom' }>; w: number; h: number; locked: boolean; onMove: (to: { x: number; y: number }) => void }) {
+  const [drag, setDrag] = useState<{ x: number; y: number; from: { x: number; y: number }; to: { x: number; y: number } | null } | null>(null);
+  const kept = { x: zoom.x ?? 0.5, y: zoom.y ?? 0.5 };
+  const at = drag?.to ?? kept;
+  const part = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+  const move = (e: PointerEvent) => drag && setDrag({ ...drag, to: { x: part(drag.from.x + (e.clientX - drag.x) / w), y: part(drag.from.y + (e.clientY - drag.y) / h) } });
+  const drop = () => {
+    setDrag(null);
+    if (drag?.to && !locked && (drag.to.x !== kept.x || drag.to.y !== kept.y)) onMove(drag.to);
+  };
+  return (
+    <span className="absolute z-10 -translate-1/2" style={{ left: at.x * w, top: at.y * h }}>
+      {/* the keyboard has the two sliders in the controls */}
+      <Button
+        size="sm"
+        variant="secondary"
+        className={`w-8 touch-none px-0 ${drag ? 'cursor-grabbing' : 'cursor-grab'}`}
+        tabIndex={-1}
+        disabled={locked}
+        aria-label="The point this zoom goes to"
+        title="Drag to where the zoom goes"
+        onMouseDown={(e) => e.preventDefault()}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDrag({ x: e.clientX, y: e.clientY, from: kept, to: null });
+        }}
+        onPointerMove={move}
+        onPointerUp={drop}
+        onPointerCancel={() => setDrag(null)}
+      >
+        <IconFocusCentered />
+      </Button>
+    </span>
+  );
+}
+
+export function Viewer({ stage, layering, build, making, piece, onDropPiece, onSend }: { stage: Stage; layering: Layering; build: Build; making: Make | null; piece: string | null; onDropPiece: () => void; onSend: (text: string, s: Selection, files: Files) => Promise<boolean> }) {
   const room = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -67,7 +107,11 @@ export function Viewer({ stage, build, making, piece, onDropPiece, onSend }: { s
   const ratio = stage.film ? stage.film.width / stage.film.height : 16 / 9;
   const w = Math.floor(Math.min(space.w, space.h * ratio));
   const h = Math.floor(w / ratio);
-  const { selection: sel, hover, area } = stage;
+  const { hover, area } = stage;
+  const { picked } = layering;
+  // a layer that was picked beside the film is only shown; what was clicked in it also gets the box to type in
+  const beside = stage.selection?.kind === 'layer' ? stage.selection : null;
+  const sel = beside ? null : stage.selection;
   // an element is followed by the stage; a drawn area is only numbers, so it is scaled with the picture here
   const k = stage.film ? w / stage.film.width : 1;
   const box = sel && (sel.kind === 'area' ? { x: sel.filmBox.x * k, y: sel.filmBox.y * k, w: sel.filmBox.w * k, h: sel.filmBox.h * k } : sel.box);
@@ -84,6 +128,10 @@ export function Viewer({ stage, build, making, piece, onDropPiece, onSend }: { s
           <Problem build={build} crash={stage.crash} />
           {hover && !stage.playing && !area && <Brackets box={hover.box} label={hover.name} />}
           {area && <div className="pointer-events-none absolute border border-dashed border-primary bg-primary/10" style={{ left: area.x, top: area.y, width: area.w, height: area.h }} />}
+          {beside && beside.box.w > 0 && !stage.playing && <Brackets box={beside.box} strong />}
+          {picked?.kind === 'zoom' && !stage.playing && stage.shown && (
+            <ZoomPoint key={picked.id} zoom={picked} w={w} h={h} locked={Boolean(layering.locked)} onMove={(values) => layering.change({ do: 'set', id: picked.id, values })} />
+          )}
           {sel && box && (
             <>
               <Brackets box={box} strong />
@@ -94,7 +142,7 @@ export function Viewer({ stage, build, making, piece, onDropPiece, onSend }: { s
                   <span className="truncate font-medium">{sel.name}</span>
                   <span className="truncate font-mono text-muted-foreground">{sourceLabel(sel)}</span>
                   <span className="ml-auto flex">
-                    {sel.kind === 'element' && (
+                    {sel.kind === 'element' && !sel.layer && (
                       <Button variant="ghost" size="sm" className="w-8 px-0" title="Select what holds this" aria-label="Select what holds this" onClick={stage.parent}>
                         <IconCornerLeftUp />
                       </Button>

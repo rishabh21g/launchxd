@@ -15,8 +15,11 @@ export function useStage(origin: string, build: number, wanted: string | null, q
   const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(quiet);
-  const [hover, setHover] = useState<{ box: Box; name: string | null } | null>(null);
+  const [hover, setHover] = useState<{ box: Box; name: string | null; layer?: string } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [click, setClick] = useState<{ layer: string | null } | null>(null); // what the person clicked last in the film
+  const [outline, setOutline] = useState<{ box: Box; filmBox: Box } | null>(null); // where the picked layer is, while it is on screen
+  const watched = useRef<string | null>(null);
   const [area, setArea] = useState<Box | null>(null);
   const [crash, setCrash] = useState<string | null>(null);
   const [key, setKey] = useState<{ key: string; shift: boolean; n: number } | null>(null);
@@ -59,6 +62,7 @@ export function useStage(origin: string, build: number, wanted: string | null, q
         setCrash(null);
         setHover(null);
         held.current = false;
+        post('layer', { id: watched.current }, n.loading!.key);
         if (!sameFilm) {
           setFrame(0);
           setPlaying(false);
@@ -70,7 +74,7 @@ export function useStage(origin: string, build: number, wanted: string | null, q
         if (n.playing) post('play', {}, n.loading!.key);
         const s = n.selection;
         const el = frames.current.get(n.loading!.key);
-        if (s?.kind === 'element' && el) post('pick', { x: (s.box.x + s.box.w / 2) / el.clientWidth, y: (s.box.y + s.box.h / 2) / el.clientHeight }, n.loading!.key);
+        if (s?.kind === 'element' && el) post('pick', { x: (s.box.x + s.box.w / 2) / el.clientWidth, y: (s.box.y + s.box.h / 2) / el.clientHeight, layer: s.layer }, n.loading!.key);
         return;
       }
       if (m.build !== n.shown?.key) return;
@@ -82,12 +86,15 @@ export function useStage(origin: string, build: number, wanted: string | null, q
         }
       }
       if (m.type === 'playing') setPlaying(m.playing as boolean);
-      if (m.type === 'hover') setHover(m.box ? { box: m.box as Box, name: m.name as string | null } : null);
+      if (m.type === 'hover') setHover(m.box ? { box: m.box as Box, name: m.name as string | null, layer: m.layer as string | undefined } : null);
       if (m.type === 'area') setArea(m.box as Box | null);
       if (m.type === 'select') {
         setArea(null);
-        setSelection(m.selection as Selection | null);
+        const s = m.selection as Selection | null;
+        setSelection(s);
+        if (m.click) setClick({ layer: s?.layer ?? null });
       }
+      if (m.type === 'layer' && m.id === watched.current) setOutline(m.box ? { box: m.box as Box, filmBox: m.filmBox as Box } : null);
       if (m.type === 'track') setSelection((s) => s && (m.box ? { ...s, box: m.box as Box } : null));
       if (m.type === 'key') setKey((k) => ({ key: m.key as string, shift: m.shift as boolean, n: (k?.n ?? 0) + 1 }));
       if (m.type === 'error') setCrash(m.message as string);
@@ -144,11 +151,17 @@ export function useStage(origin: string, build: number, wanted: string | null, q
     setSelection(null);
     post('clear');
   }, [post]);
+  /** Follows a layer in the film, so that its box can be drawn. Null follows none. */
+  const watch = useCallback((id: string | null) => {
+    watched.current = id;
+    setOutline(null);
+    post('layer', { id });
+  }, [post]);
   const ref = useCallback((id: string) => (el: HTMLIFrameElement | null) => {
     if (el) frames.current.set(id, el);
     else frames.current.delete(id);
   }, []);
 
-  return { film, slots: [shown, loading].filter((s): s is Slot => Boolean(s)), shown, frame, playing, muted, hover, selection, area, crash, key, ref, seek, hold, playFrom, toggle, mute, clear, pause: () => post('pause'), parent: () => post('parent') };
+  return { film, slots: [shown, loading].filter((s): s is Slot => Boolean(s)), shown, frame, playing, muted, hover, selection, click, outline, area, crash, key, ref, seek, hold, playFrom, toggle, mute, clear, watch, pause: () => post('pause'), parent: () => post('parent') };
 }
 export type Stage = ReturnType<typeof useStage>;

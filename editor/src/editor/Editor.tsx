@@ -24,6 +24,7 @@ import type { Edit, FilmServer, Scene, Selection } from './types';
 import type { Files } from './useAttachments';
 import { useCut } from './useCut';
 import { useHabits } from './useHabits';
+import { useLayerLink } from './useLayerLink';
 import { useLayers } from './useLayers';
 import { useShortcuts } from './useShortcuts';
 import { useStage } from './useStage';
@@ -41,7 +42,7 @@ const toggle = (panel: RefObject<PanelImperativeHandle | null>) => (panel.curren
 /** An open film: the chat on the left, the film and its time in the middle, what can be set by hand on the right. */
 export function Editor({ server }: { server: FilmServer }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const stage = useStage(server.stage, server.build.id, picked ?? server.film, server.make?.status === 'running');
+  const shownFilm = useStage(server.stage, server.build.id, picked ?? server.film, server.make?.status === 'running');
   const [piece, setPiece] = useState<string | null>(null);
   const [wanted, setTab] = useState('controls');
   const [exporting, setExporting] = useState(false);
@@ -53,7 +54,7 @@ export function Editor({ server }: { server: FilmServer }) {
   const layout = useDefaultLayout({ id: 'launchxd-panels', storage: localStorage });
   const [chat, side] = [usePanelRef(), usePanelRef()];
   const [open, setOpen] = useState({ chat: true, side: true });
-  const { film } = stage;
+  const { film } = shownFilm;
   const zoom = useRef<Zoom>(null);
 
   const { make } = server;
@@ -62,8 +63,16 @@ export function Editor({ server }: { server: FilmServer }) {
   const busy = server.edits.some((e) => e.status === 'working' || e.status === 'checking');
   const locked = make?.status === 'running' ? 'Changes by hand wait until your video is ready.' : busy ? 'Changes by hand wait for the edit that is running.' : server.export.job?.status === 'running' ? 'Changes by hand wait for the export.' : null;
   const video = film?.film === 'main' && server.cut !== null;
-  const cutting = useCut(video ? server.cut : null, stage, locked);
   const layering = useLayers(video ? server.layers : null, locked);
+  const stage = useLayerLink(shownFilm, layering);
+  const cutting = useCut(video ? server.cut : null, stage, locked);
+  // one thing is picked at a time, a clip or a layer, or nobody can tell what Delete takes
+  useEffect(() => {
+    if (layering.picked) cutting.clear();
+  }, [layering.picked?.id]);
+  useEffect(() => {
+    if (cutting.part !== null) layering.pick(null);
+  }, [cutting.part]);
   const picking = useWords(cutting);
   const [lane, setLane] = useState(true);
   const timeline = usePanelRef();
@@ -101,12 +110,15 @@ export function Editor({ server }: { server: FilmServer }) {
     side.current?.expand();
     setTab(to);
   };
-  const say = () => {
+  /** To the chat's box, with a sentence begun when nothing is typed there yet. */
+  const say = (start?: string) => {
     // at once, or what is typed next is taken for shortcuts
     flushSync(() => chat.current?.expand());
-    document.getElementById('change')?.focus();
+    const box = document.getElementById('change') as HTMLTextAreaElement | null;
+    box?.focus();
+    if (start && box && !box.value) document.execCommand('insertText', false, start); // as typed: the box hears of it, and it can be undone
   };
-  useShortcuts({ server, stage, cutting, layering, picking, zoom, tab, video, onTab: openTab, onSay: say, onExport: () => setExporting(true), onHelp: () => setHelp(true), onPanel: (which) => toggle(which === 'chat' ? chat : side) });
+  useShortcuts({ server, stage, cutting, layering, picking, zoom, tab, video, onTab: openTab, onSay: () => say(), onExport: () => setExporting(true), onHelp: () => setHelp(true), onPanel: (which) => toggle(which === 'chat' ? chat : side) });
   useEffect(() => {
     if (innerWidth < NARROW) side.current?.collapse();
   }, []);
@@ -123,7 +135,9 @@ export function Editor({ server }: { server: FilmServer }) {
 
   const send = async (request: string, selection: Selection | null, files?: Files) => {
     if (!film) return false;
-    const ok = await post('edits', { request, film: film.film, frame: selection?.frame ?? stage.frame, fps: film.fps, selection, piece, ...files });
+    // a layer stays picked while its values are set, and "export" is not about it
+    const about = selection?.kind === 'layer' && /^\s*export\b/i.test(request) ? null : selection;
+    const ok = await post('edits', { request, film: film.film, frame: about?.frame ?? stage.frame, fps: film.fps, selection: about, piece, ...files });
     if (ok && ok.said) {
       toast(String(ok.said));
       return true;
@@ -181,7 +195,7 @@ export function Editor({ server }: { server: FilmServer }) {
           <main data-surface="panel" className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border">
             <ResizablePanelGroup orientation="vertical" className="min-h-0 flex-1" defaultLayout={rows.defaultLayout} onLayoutChanged={rows.onLayoutChanged}>
               <ResizablePanel id="picture" minSize="160px" className="flex flex-col">
-                <Viewer stage={stage} build={server.build} making={making} piece={piece} onDropPiece={() => setPiece(null)} onSend={send} />
+                <Viewer stage={stage} layering={layering} build={server.build} making={making} piece={piece} onDropPiece={() => setPiece(null)} onSend={send} />
               </ResizablePanel>
               {video && (
                 <>
@@ -211,7 +225,7 @@ export function Editor({ server }: { server: FilmServer }) {
                 </TabsList>
               </div>
               <TabsContent value="controls" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <Controls film={film} layering={layering} selection={stage.selection} styles={video ? server.styles : null} locked={locked} onAsk={(t) => send(t, null)} />
+                <Controls film={film} layering={layering} cutting={cutting} stage={stage} onSay={say} styles={video ? server.styles : null} locked={locked} onAsk={(t) => send(t, null)} />
               </TabsContent>
               <TabsContent value="library" className="mt-0 min-h-0 flex-1">
                 <Library pieces={server.pieces} skills={server.skills} root={server.root} build={server.build.id} stage={server.stage} chosen={piece} onUse={(p) => setPiece(piece === p ? null : p)} />
