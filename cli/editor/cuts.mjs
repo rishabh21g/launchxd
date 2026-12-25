@@ -42,8 +42,14 @@ export function readCut(root) {
 /** A line for each part, so an undo elsewhere can tell them apart. */
 const listOf = (segments) => `[\n${segments.map((s) => `  { from: ${s.from}, to: ${s.to}${s.speed ? `, speed: ${s.speed}` : ''} },`).join('\n')}\n]`;
 
+/** The file with another list in it. What is written round the list stays. */
+export function cutText(text, segments) {
+  const { from, to } = valueAt(text, 'CUT');
+  return text.slice(0, from) + listOf(segments) + text.slice(to);
+}
+
 /** What of it can be seen and heard: a part split in two plays as before. */
-const played = (segments) =>
+export const played = (segments) =>
   JSON.stringify(
     segments.reduce((out, s) => {
       const last = out.at(-1);
@@ -52,6 +58,20 @@ const played = (segments) =>
       return out;
     }, []),
   );
+
+/**
+ * The list a person asks for, checked against the cut `c` they were looking at; null when it is that already. `base` is the
+ * version it was drawn from: a list drawn from another one would throw away what came between.
+ */
+export function newCut(c, { base, segments }) {
+  if (!c) throw new Error('This film has no video to cut.');
+  if (c.why) throw new Error(c.why);
+  if (base !== c.rev) throw new Error('The cut was changed by something else just now. This is how it is; do it again if you still want it.');
+  if (!Array.isArray(segments) || segments.length > MOST || !segments.every((s) => isPart(s, c.source.seconds))) throw new Error('That cut could not be saved.');
+  if (!segments.length) throw new Error('Something has to be left to play.');
+  const next = segments.map(bare);
+  return JSON.stringify(next) === JSON.stringify(c.segments) ? null : next;
+}
 
 /** What is said and where it is quiet, for the transcript. */
 export const wordsAt = (root) => Math.round(fs.statSync(path.join(root, MAIN, 'words.json'), { throwIfNoEntry: false })?.mtimeMs ?? 0);
@@ -87,16 +107,9 @@ export function createCuts(root, history = createHistory(root)) {
       const c = readCut(root);
       return c && { ...c, ...history.counts() };
     },
-    /** `base` is the version the person was looking at: a list drawn from another one would throw away what came between. */
-    save({ base, segments }) {
-      const c = now();
-      if (c.why) throw new Error(c.why);
-      if (base !== c.rev) throw new Error('The cut was changed by something else just now. This is how it is; do it again if you still want it.');
-      if (!Array.isArray(segments) || segments.length > MOST || !segments.every((s) => isPart(s, c.source.seconds))) throw new Error('That cut could not be saved.');
-      if (!segments.length) throw new Error('Something has to be left to play.');
-      const next = segments.map(bare);
-      if (JSON.stringify(next) === JSON.stringify(c.segments)) return { file: 'cut.ts', plays: false };
-      return plays(() => history.add('cut.ts', listOf(next)));
+    save(change) {
+      const next = newCut(readCut(root), change);
+      return next ? plays(() => history.add('cut.ts', listOf(next))) : { file: 'cut.ts', plays: false };
     },
     /** When the newest change by hand was made, or 0 when there is none to take back. */
     last: () => (readCut(root) ? history.last() : 0),

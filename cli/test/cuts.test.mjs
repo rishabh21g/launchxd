@@ -188,17 +188,19 @@ describe('cutting in the editor', () => {
     assert.equal((await state()).build.id, build.id + 1, 'and a cut loads it once');
   });
 
-  test('nothing is cut while an agent writes, so its undo takes back only its own', async () => {
+  test('a cut waits while an agent writes, so its undo takes back only its own', async () => {
     let go;
     step = () => new Promise((r) => (go = () => r(write(`${MAIN}/Film.tsx`, 'new\nexport const duration = cutFrames(CUT, FPS);\n')())));
     const { id } = await ask();
     while (!go) await new Promise((r) => setTimeout(r, 5));
-    const r = await save(4);
-    assert.match(r.error, /An edit is running/);
+    assert.equal((await save(4)).held, true);
     assert.equal(segments(root)[0].to, 20);
     go();
     await until(id, 'ready');
-    assert.equal((await save(4)).status, 200);
+    while ((await state()).held.count) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(segments(root)[0].to, 4);
+    assert.equal((await post('edits/undo', { id })).status, 200);
+    assert.equal(segments(root)[0].to, 4);
   });
 
   test('undo takes the newest change first, whoever made it', async () => {

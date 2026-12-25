@@ -39,9 +39,10 @@ const place = (l) => l.replace(/\(\d+,\d+\)/, '');
  * take the feel of (reference.mjs), and `fetchVideo` downloads the video of a link to be in the film (download.mjs).
  * `habits` are the person's own settings for cutting this film, which step aside for a style's.
  * `compare` measures the film against a reference (report.mjs), and `reference` is the one the film was made from.
+ * `land` writes what the person changed by hand while an edit ran, once it has ended (held.mjs).
  * `recut` says whether the video was cut by hand since the agent last heard from the person (cuts.mjs).
  */
-export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, compare, reference = null, recut = () => false, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, compare, reference = null, recut = () => false, land = async () => null, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
   const write = (e) => {
@@ -299,6 +300,12 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       else set(e, { status: 'failed', step: null, error: err.message });
     }
     fs.rmSync(aside(e), { recursive: true, force: true });
+    try {
+      const yours = await land(e.done);
+      if (yours) set(e, { yours });
+    } catch {
+      // the edit is done, whatever became of these
+    }
     running = null;
     ended();
     if (!closing) next();

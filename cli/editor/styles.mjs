@@ -96,15 +96,21 @@ export const source = (v) => {
   return v && typeof v === 'object' ? `{ ${Object.entries(v).map(([k, x]) => `${k}: ${source(x)}`).join(', ')} }` : String(v);
 };
 
+const valuesOf = (look) => `{\n${Object.entries(look).map(([group, v]) => `  ${group}: ${source(v)},\n`).join('')}}`;
+/** The file with another look in it, or null when it has none. What is written round the values stays. */
+export function lookText(src, look) {
+  const found = literal(src);
+  return found && src.slice(0, found[0]) + valuesOf(look) + src.slice(found[1]);
+}
+
 /** Puts a look in the film and gives back what was written. What an agent wrote round the values stays. */
 export function writeLook(root, look) {
   const file = lookFile(root);
   const next = cleanLook(look);
-  const values = `{\n${Object.entries(next).map(([group, v]) => `  ${group}: ${source(v)},\n`).join('')}}`;
   const src = readText(file);
-  const found = src && literal(src);
-  if (found) {
-    fs.writeFileSync(file, src.slice(0, found[0]) + values + src.slice(found[1]));
+  const text = src && lookText(src, next);
+  if (text) {
+    fs.writeFileSync(file, text);
     return next;
   }
   // a film made before the kit had looks has no type to import, and would no longer build
@@ -116,11 +122,11 @@ export function writeLook(root, look) {
     '',
   ];
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${head.join('\n')}\nexport const LOOK${typed ? ': Look' : ''} = ${values};\n`);
+  fs.writeFileSync(file, `${head.join('\n')}\nexport const LOOK${typed ? ': Look' : ''} = ${valuesOf(next)};\n`);
   return next;
 }
 
-const valueAt = (look, where) => where.split('.').reduce((o, k) => o[k], look);
+export const valueAt = (look, where) => where.split('.').reduce((o, k) => o[k], look);
 /** The same choice: numbers a person cannot tell apart are one, and the order of filler words does not matter. */
 const same = (a, b) => {
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 0.03 * Math.max(Math.abs(a), Math.abs(b)) + 1e-9;
@@ -128,18 +134,17 @@ const same = (a, b) => {
   return a === b;
 };
 /** A look with one value changed. */
-const withValue = (look, where, value) => {
+export const withValue = (look, where, value) => {
   const [group, key] = where.split('.');
   return { ...look, [group]: { ...look[group], [key]: value } };
 };
 
 /**
- * Changes values of the film's look by hand, all in one step or none, and says whether that changed anything. `values`
- * goes by path, such as { 'captions.size': 64 }. A value that cannot be used is refused: in the file it would become the
- * default, which nobody chose.
+ * What a person's change does to the look they were looking at (`found`, version `rev`), as { path, was, to }, without what
+ * is so already. `values` goes by path, such as { 'captions.size': 64 }. A value that cannot be used is refused: in the
+ * file it would become the default, which nobody chose.
  */
-export function setLook(root, history, { base, values }) {
-  const found = readLook(root);
+export function newLook(found, rev, { base, values }) {
   if (!found) throw new Error('This film has no look that can be read. Use a saved style on it once, and then it can be changed here.');
   if (!found.wired) throw new Error('This film keeps its look in its own code. Use a saved style on it once, and then it can be changed here.');
   if (!values || typeof values !== 'object' || Array.isArray(values) || !Object.keys(values).length) throw new Error('Say what to change in the look.');
@@ -147,11 +152,17 @@ export function setLook(root, history, { base, values }) {
     // how it is cut is the person's own setting, kept beside the film
     if (!PATHS.includes(where) || where.startsWith('cutting.')) throw new Error('That is not a part of the look that can be changed here.');
     const to = valueAt(CHECKS, where)(value);
-    if (to === undefined) throw new Error(`That value cannot be used for the ${NAMES[where]?.[0] ?? 'captions'}.`);
+    if (to === undefined) throw new Error(`That value cannot be used for the ${nameOf(where)}.`);
     return { path: where, was: valueAt(found.look, where), to };
   });
-  if (base !== history.rev('look.ts')) throw new Error('The look was changed by something else just now. This is how it is; do it again if you still want it.');
-  const fresh = set.filter((s) => s.to !== s.was);
+  if (base !== rev) throw new Error('The look was changed by something else just now. This is how it is; do it again if you still want it.');
+  return set.filter((s) => s.to !== s.was);
+}
+
+/** Changes values of the film's look by hand, all in one step or none, and says whether that changed anything. */
+export function setLook(root, history, change) {
+  const found = readLook(root);
+  const fresh = newLook(found, history.rev('look.ts'), change);
   if (!fresh.length) return false;
   history.add('look.ts', () => writeLook(root, fresh.reduce((look, s) => withValue(look, s.path, s.to), found.look)), fresh);
   return true;
@@ -196,6 +207,8 @@ const NAMES = {
   'cutting.pause': ['shortest pause to cut', seconds],
   'cutting.breath': ['breath left beside a cut', seconds],
 };
+/** What a value is called. Showing the captions at all has no name of its own. */
+export const nameOf = (where) => NAMES[where]?.[0] ?? 'captions';
 function did(where, v) {
   if (where === 'captions.show') return `turned captions ${v ? 'on' : 'off'}`;
   if (where === 'cutting.fillers') return v.length ? `chose these filler words to cut: ${v.slice(0, 8).join(', ')}${v.length > 8 ? ` and ${v.length - 8} more` : ''},` : 'chose to cut no filler words';

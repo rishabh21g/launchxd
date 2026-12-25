@@ -6,8 +6,9 @@ import { createCuts, readCut, readWords, wordsAt } from './cuts.mjs';
 import { createExporter, exportRequest } from './export.mjs';
 import { createEdits, MAX_IMAGES, typeCheck } from './edits.mjs';
 import { CLIP, isVideo } from './footage.mjs';
+import { createHeld } from './held.mjs';
 import { createHistory } from './history.mjs';
-import { changeLayers, readLayers } from './layers.mjs';
+import { changeLayers } from './layers.mjs';
 import { loadPieces, loadSkills, referencesDir } from './library.mjs';
 import { fetchVideo } from './download.mjs';
 import { loadMake } from './make.mjs';
@@ -51,12 +52,13 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
 
   const history = createHistory(root);
   const cuts = createCuts(root, history);
+  const waiting = createHeld(root, history); // what is changed by hand while an edit runs
   const cutState = () => {
-    const c = cuts.state();
-    return c && { ...c, strip: savedStrip(root), words: wordsAt(root) };
+    const c = waiting.view().cut;
+    return c && { ...c, ...(waiting.count() ? { undo: waiting.count(), redo: 0 } : history.counts()), strip: savedStrip(root), words: wordsAt(root) };
   };
   const seconds = () => readCut(root)?.source?.seconds ?? 0;
-  const showLayers = () => !closed && emit('layers', readLayers(root, seconds()));
+  const showLayers = () => !closed && emit('layers', waiting.view().layers);
   const leaving = new AbortController();
   let drawing = null;
   const drawn = new Set(); // the clips it was tried for: one that cannot be drawn is not tried at every build
@@ -72,33 +74,58 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       .then(() => !closed && emit('cut', cutState()), () => {})
       .finally(() => (drawing = null));
   };
-  /** The film is one person's at a time: what is changed by hand while an agent writes would count as the agent's. */
+  const showHand = () => {
+    if (closed) return;
+    emit('cut', cutState());
+    showLayers();
+    showStyles();
+    emit('held', { count: waiting.count() });
+  };
+  /** Nothing may write a film while it is made or exported. */
   const free = () => {
     if (making()) throw new Error('The film is still being made. Change it when it is done.');
     if (exporter.busy()) throw new Error('A video is being exported. Change the film when it is done, or stop it first.');
-    if (edits.busy()) throw new Error('An edit is running. Change the film when it is done, or stop it first.');
   };
-  /** A change by hand, of the cut, the look or the layers: `change` says which file it is in, and whether the film plays differently for it. */
-  const byHand = (change) => async (b) => {
+  /**
+   * A change by hand, of the cut, the look or the layers: `change` says which file it is in, and whether the film plays differently for it.
+   * What is written while an agent writes would count as the agent's: a change of `file` is held until its edit has ended.
+   */
+  const byHand = (change, file = null) => async (b) => {
     let did;
     try {
       free();
+      if (edits.busy()) {
+        if (!file) throw new Error('An edit is running. Change the film when it is done, or stop it first.');
+        return { rev: waiting.add(file, b), what: path.basename(file, '.ts'), held: true };
+      }
       did = change(b);
     } finally {
-      // also when it is refused: the page then has an old one
-      emit('cut', cutState());
-      showLayers();
-      showStyles();
+      showHand(); // also when it is refused: the page then has an old one
     }
     // a split plays as before: loading the film again would only stop it
     if (did.plays) void build(); // the page does not wait for it: the next change can be on its way
     return { rev: history.rev(did.file), what: path.basename(did.file, '.ts') };
   };
 
+  /** Writes what was held for an edit that ended at `since`: a build for all of it, and the watcher has none to add. */
+  const land = async (since) => {
+    if (!waiting.count()) return null;
+    try {
+      const done = await waiting.land(since);
+      if (done?.plays) {
+        clearTimeout(timer);
+        void build();
+      }
+      return done && { kept: done.kept, notes: done.notes };
+    } finally {
+      showHand();
+    }
+  };
+
   // Styles: the film's look is in its look.ts, but how it is cut is the person's own setting, kept beside the film.
   const styles = createStyles(home);
   const habitsFile = path.join(root, '.launchxd', 'habits.json');
-  const lookNow = () => readLook(root)?.look ?? structuredClone(DEFAULT_LOOK);
+  const lookNow = () => waiting.view().look?.look ?? structuredClone(DEFAULT_LOOK);
   const habits = () => {
     try {
       return cleanLook({ cutting: JSON.parse(fs.readFileSync(habitsFile, 'utf8')) }).cutting;
@@ -117,7 +144,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   };
   const styleState = () => {
     if (!cuts.state()) return null;
-    const mine = { habits: habits(), look: lookNow(), rev: readLook(root) && history.rev('look.ts'), wired: Boolean(readLook(root)?.wired) };
+    const { look } = waiting.view();
+    const mine = { habits: habits(), look: lookNow(), rev: look && look.rev, wired: Boolean(look?.wired) };
     try {
       return { ...mine, ...styles.state(), problem: null };
     } catch (e) {
@@ -171,7 +199,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   const study = async ({ clip, link, signal, say }) => (await readReference({ root, home, run: runner(signal, root), clip, link, say, python })).study;
   const video = ({ url, signal, say }) => fetchVideo({ root, home, url, run: runner(signal, root), say, signal, tools: { python, ...downloading } });
   const compare = createCompare({ root, home, python });
-  const edits = createEdits({ compare, reference: made?.study ?? null, habits: ownHabits, recut: cuts.told, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const edits = createEdits({ compare, reference: made?.study ?? null, habits: ownHabits, recut: cuts.told, land, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -218,7 +246,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     exporter,
     last: () => last,
     file: builder.file,
-    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), layers: readLayers(root, seconds()), styles: styleState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
+    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), layers: waiting.view().layers, held: { count: waiting.count() }, styles: styleState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
     routes: {
       'export/start': (b) => {
         exporter.start(b, (name) => /^\w[\w-]{0,79}$/.test(name));
@@ -255,13 +283,13 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       // it takes a minute: how it goes is told as it goes
       'edits/compare': (b) => void edits.compare(b.id, b.stop === true)?.catch?.((e) => emit('notice', { message: e.message })),
       'edits/undo': (b) => takeBack(b.id),
-      'cut/save': byHand((b) => cuts.save(b)),
+      'cut/save': byHand((b) => cuts.save(b), 'cut.ts'),
       'cut/redo': byHand(() => cuts.redo()), // of the look too: it is one way back
       'look/set': byHand((b) => {
         if (!cuts.state()) throw new Error('This film has no video of yours to change the look of.');
         return { file: 'look.ts', plays: setLook(root, history, b) };
-      }),
-      'layers/change': byHand((b) => changeLayers(root, history, seconds(), b)),
+      }, 'look.ts'),
+      'layers/change': byHand((b) => changeLayers(root, history, seconds(), b), 'layers.ts'),
       'cut/words': () => readWords(root),
       'cut/habits': styled((b) => writeJson(habitsFile, cleanLook({ cutting: b.habits }).cutting)),
       // pauses or fillers were cut with these settings: that is a choice, and moving a slider is not
@@ -285,6 +313,11 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       'style/dismiss': styled((b) => styles.dismiss(b.id)),
       // one way back for both: the newest change goes, whether a person or an agent made it
       undo: async () => {
+        if (waiting.count()) {
+          const what = path.basename(waiting.undo(), '.ts');
+          showHand();
+          return { what, held: true };
+        }
         const e = edits.newest();
         if (cuts.last() > (e?.done ?? 0)) return byHand(() => cuts.undo())();
         if (!e) throw new Error('There is nothing to undo.');

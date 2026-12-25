@@ -6,7 +6,7 @@ import { plain } from './plain.mjs';
 import { CHECKS, number, source } from './styles.mjs';
 
 const MAIN = path.join('src', 'films', 'main');
-const MOST = 500;
+export const MOST = 500;
 const SHORTEST = 0.1; // seconds
 
 const words = (most) => (v) => (typeof v === 'string' && v.trim() && v.length <= most ? v : undefined);
@@ -32,7 +32,7 @@ const KINDS = {
 };
 
 /** The layer with every value in its proper form, or what is wrong with it, thrown in words. */
-function clean(layer, seconds) {
+export function cleanLayer(layer, seconds) {
   const kind = Object.hasOwn(KINDS, layer?.kind) && KINDS[layer.kind];
   if (!kind) throw new Error('A layer is a title, a zoom or a graphic.');
   const { needs, may } = kind;
@@ -50,7 +50,7 @@ function clean(layer, seconds) {
 }
 function cleanAll(list, seconds) {
   if (!Array.isArray(list) || list.length > MOST) throw new Error(`A film holds up to ${MOST} layers.`);
-  const all = list.map((l) => clean(l, seconds));
+  const all = list.map((l) => cleanLayer(l, seconds));
   if (new Set(all.map((l) => l.id)).size < all.length) throw new Error('Two layers cannot have the same id.');
   return all;
 }
@@ -79,7 +79,15 @@ export function readLayers(root, seconds) {
 
 /** A line for each layer, so an undo elsewhere can tell them apart. */
 const listOf = (layers) => (layers.length ? `[\n${layers.map((l) => `  ${source(l)},`).join('\n')}\n]` : '[]');
-const drawn = (layers) => JSON.stringify(layers.filter((l) => !l.hidden).map(({ name, ...l }) => l));
+
+/** The file with another list in it. What is written round the list stays. */
+export function layersText(text, layers) {
+  const { from, to } = valueAt(text, 'LAYERS');
+  return text.slice(0, from) + listOf(layers) + text.slice(to);
+}
+
+/** What of them can be seen. */
+export const drawn = (layers) => JSON.stringify(layers.filter((l) => !l.hidden).map(({ name, ...l }) => l));
 
 /** One change by id. In `set`, null takes a value away, so it follows the look again. */
 function apply(layers, c) {
@@ -92,14 +100,19 @@ function apply(layers, c) {
   return layers.with(i, Object.fromEntries(Object.entries(next).filter(([, v]) => v !== null)));
 }
 
-/** Changes layers by hand, all in one step or none. `base` is the version the person was looking at. */
-export function changeLayers(root, history, seconds, { base, changes }) {
-  const now = readLayers(root, seconds);
+/** The list with a person's changes made to it, all of them or none. `now` is what they are made to, `base` the version the person was looking at. */
+export function newLayers(now, seconds, { base, changes }) {
   if (!now) throw new Error('This film keeps no list of layers yet. Ask for its titles and zooms on the timeline first.');
   if (now.why) throw new Error(now.why);
   if (base !== now.rev) throw new Error('The layers were changed by something else just now. This is how they are; do it again if you still want it.');
   if (!Array.isArray(changes) || !changes.length || changes.length > MOST) throw new Error('Say what to change in the layers.');
-  const next = cleanAll(changes.reduce(apply, now.layers), seconds);
+  return cleanAll(changes.reduce(apply, now.layers), seconds);
+}
+
+/** Changes layers by hand, in one step. */
+export function changeLayers(root, history, seconds, change) {
+  const now = readLayers(root, seconds);
+  const next = newLayers(now, seconds, change);
   if (JSON.stringify(next) !== JSON.stringify(now.layers)) history.add('layers.ts', listOf(next));
   return { file: 'layers.ts', plays: drawn(next) !== drawn(now.layers) };
 }

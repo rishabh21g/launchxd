@@ -156,24 +156,14 @@ describe('the look, by hand', () => {
     put(FILM, "import { LOOK } from './look';\nexport const duration = 900;\n");
     await refused(/no video/);
   });
-  test('waits for an edit and for an export', async () => {
+  test('is refused during an export', async () => {
     const [was, { rev }] = [read(LOOK), (await state()).styles];
-    const refused = async (re) => {
-      assert.match((await post('look/set', { base: rev, values: { 'captions.size': 80 } })).error, re);
-      assert.equal(read(LOOK), was);
-    };
-    let go;
-    step = () => new Promise((r) => (go = () => r({})));
-    const id = await ask('Why?');
-    while (!go) await wait(5);
-    await refused(/An edit is running/);
-    go();
-    await until(id, 'answered');
     let finish;
     render = () => new Promise((r) => (finish = r));
     assert.equal((await post('export/start', { film: 'main', folder: temp(), name: 'x' })).status, 200);
     while (!finish) await wait(5);
-    await refused(/being exported/);
+    assert.match((await post('look/set', { base: rev, values: { 'captions.size': 80 } })).error, /being exported/);
+    assert.equal(read(LOOK), was);
     finish();
   });
   test('the same value again is no step and writes nothing', async () => {
