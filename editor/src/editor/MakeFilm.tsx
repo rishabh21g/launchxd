@@ -87,7 +87,7 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
     <>
       {!makes && (
         <Alert
-          className="mt-6"
+          className="mt-2 mb-6"
           title={`${server.agent} can edit videos and films, but it cannot make one from a brief yet`}
           action={
             maker && (
@@ -101,7 +101,7 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
       <section
         data-surface="glass"
         aria-label="New film"
-        className={`relative mt-6 rounded-2xl border ${over ? 'ring-2 ring-primary' : ''}`}
+        className={`relative mt-2 rounded-2xl border ${over ? 'ring-2 ring-primary' : ''}`}
       >
         <BorderBeam size={140} duration={10} colorFrom="var(--flare)" colorTo="var(--paper)" />
         <Textarea

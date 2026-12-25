@@ -1,11 +1,9 @@
 import { IconMovie } from '@tabler/icons-react';
 import { useState } from 'react';
 import { BlurFade } from '@/components/magicui/blur-fade';
-import { Button } from '@/components/wensity/button';
 import { Card, CardMedia } from '@/components/wensity/card';
 import type { StartFilm } from './types';
 
-const FIRST = 6;
 const ago = (t: number) => {
   const d = Math.floor((Date.now() - t) / 864e5);
   return d < 1 ? 'Today' : d === 1 ? 'Yesterday' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -39,25 +37,17 @@ function FilmCard({ film, disabled, onOpen }: { film: StartFilm; disabled: boole
   );
 }
 
-/** The films already here, as pictures. One plays while the pointer is on it. */
-export function FilmCards({ films, disabled, onOpen }: { films: StartFilm[]; disabled: boolean; onOpen: (path: string) => void }) {
-  const [all, setAll] = useState(false);
-  const more = films.length > FIRST;
-  return (
-    <section aria-labelledby="films" className="mt-16">
-      <div className="flex h-8 items-center justify-between">
-        <h2 id="films" className="font-heading text-xl font-medium tracking-[-0.02em]">Your <em>films</em></h2>
-        {more && <Button size="sm" variant="ghost" className="-mr-2.5" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${films.length}`}</Button>}
-      </div>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {(all ? films : films.slice(0, FIRST)).map((f, i) => (
-          <li key={f.path}>
-            <BlurFade delay={Math.min(i, FIRST) * 0.05} direction="up">
-              <FilmCard film={f} disabled={disabled} onOpen={() => onOpen(f.path)} />
-            </BlurFade>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+/** The films already here, as pictures, scrolling inside their own panel. One plays while the pointer is on it. */
+export const FilmCards = ({ films, disabled, onOpen }: { films: StartFilm[]; disabled: boolean; onOpen: (path: string) => void }) => (
+  <section data-surface="glass" aria-label="Your films" className="max-h-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border">
+    <ul className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      {films.map((f, i) => (
+        <li key={f.path}>
+          <BlurFade delay={Math.min(i, 6) * 0.05} offset={0}>
+            <FilmCard film={f} disabled={disabled} onOpen={() => onOpen(f.path)} />
+          </BlurFade>
+        </li>
+      ))}
+    </ul>
+  </section>
+);

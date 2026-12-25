@@ -97,7 +97,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
 
   return (
     <>
-      <section data-surface="glass" aria-label="Your video" className={`relative mt-6 rounded-2xl border ${over ? 'ring-2 ring-primary' : ''}`}>
+      <section data-surface="glass" aria-label="Your video" className={`relative mt-2 rounded-2xl border ${over ? 'ring-2 ring-primary' : ''}`}>
         <BorderBeam size={140} duration={10} colorFrom="var(--flare)" colorTo="var(--paper)" />
         <div className="p-5">
           {video ? (
