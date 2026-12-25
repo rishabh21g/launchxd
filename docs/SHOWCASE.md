@@ -137,6 +137,10 @@ Each of these came from a short brief or one reference link. They all play on th
 
 | Film | Length | Made with | Post |
 | --- | --- | --- | --- |
+| **Traxy** launch film: one buried comment becomes a booked meeting | 38 s | The editor, with Claude Code | [Watch on X](https://x.com/rishabh21g/status/2136117767912960255) |
+| **Homy** launch film: a lost PDF, found by describing it | 43 s | The editor, from a link and a two-line brief | [Watch on X](https://x.com/rishabh21g/status/2135747442385826157) |
+| **Deepline** re-edit of its own talking-head post (unofficial) | 30 s | The editor, with Claude Code | [Watch on X](https://x.com/rishabh21g/status/2136033642040398189) |
+| **Logo escape**, where the LaunchXd mark gets loose on an X profile | 15 s | One reference post | [Watch on X](https://x.com/rishabh21g/status/2135623552095432861) |
 | **Jellykit** launch trailer, where every file and tool is a piece of jelly | 30 s | Studio, five agents in parallel | [Watch on X](https://x.com/rishabh21g/status/2133903329713627438) |
 | **Context.dev** ramp-up film through all 52 of its endpoints | 20 s | Studio | [Watch on X](https://x.com/rishabh21g/status/2133878245045236195) |
 | **o11** launch film: one wallet, every tool | 33 s | Studio, six agents in parallel | [Watch on X](https://x.com/rishabh21g/status/2134905225932927101) |
