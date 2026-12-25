@@ -4,13 +4,13 @@ import React from 'react';
 import { Composition, getInputProps, Internals, registerRoot, Sequence, useCurrentFrame } from 'remotion';
 import { FILMS } from '../src/films';
 
-type Props = { film?: string; range?: [number, number]; /** runs of pictures to draw, first and last */ runs?: [number, number][]; samples?: number };
-const { film: id = 'main', range, runs, samples = 1 } = getInputProps() as Props;
+type Props = { film?: string; range?: [number, number]; /** runs of pictures to draw, first and last */ runs?: [number, number][]; samples?: number; /** the film's own frame rate, not 60 */ own?: boolean };
+const { film: id = 'main', range, runs, samples = 1, own } = getInputProps() as Props;
 const film = FILMS[id];
 if (!film) throw new Error(`no film named ${id} in src/films.ts`);
 
 /** Pictures per film frame: 30 fps gives 60, 24 gives 48, 60 stays. */
-const times = Math.max(1, Math.floor(60 / film.fps));
+const times = own ? 1 : Math.max(1, Math.floor(60 / film.fps));
 /** How much of a picture's time the shutter is open: half, as on a film camera. */
 const SHUTTER = 0.5;
 const [first, last] = range ?? [0, film.duration - 1];
@@ -25,10 +25,10 @@ const Master: React.FC = () => {
   const video = I.useVideo();
   const clock = React.useMemo(() => ({ ...timeline, frame: { ...timeline.frame, [video.id]: at } }), [timeline, video.id, at]);
   // one frame longer than the film, or Remotion stops the clock at the last whole frame; the Sequence gives the true length
-  const own = React.useMemo(() => ({ ...manager, currentCompositionMetadata: { ...manager.currentCompositionMetadata, fps: film.fps, durationInFrames: film.duration + 1, width: video.width, height: video.height } }), [manager, video.width, video.height]);
+  const rated = React.useMemo(() => ({ ...manager, currentCompositionMetadata: { ...manager.currentCompositionMetadata, fps: film.fps, durationInFrames: film.duration + 1, width: video.width, height: video.height } }), [manager, video.width, video.height]);
   const Film = film.component;
   return (
-    <I.CompositionManager.Provider value={own}>
+    <I.CompositionManager.Provider value={rated}>
       <I.VideoProvider>
         <I.TimelineContext.Provider value={clock}>
           <I.AbsoluteTimeContext.Provider value={clock}>

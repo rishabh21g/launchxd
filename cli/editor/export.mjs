@@ -36,13 +36,36 @@ export function readName(text) {
   return name;
 }
 
+/** What can be chosen for the file. The first of each is what is used until the person picks another. */
+const CHOICES = { size: ['film', '1440p', '4k'], fps: ['60', 'film'], quality: ['high', 'best', 'small'], blur: [true, false] };
+const SHORT = { '1440p': 1440, '4k': 2160 };
+/** Every choice, from any value: one that is not known is the first. */
+export const readChoices = (b) => Object.fromEntries(Object.entries(CHOICES).map(([key, all]) => [key, all.includes(b?.[key]) ? b[key] : all[0]]));
+/** The master's flags for them. `short` is the film's shorter side: a film is drawn larger, never smaller. */
+export function choiceFlags({ size, fps, quality, blur }, short) {
+  const scale = SHORT[size] && short > 0 ? Math.min(4, Math.max(1, SHORT[size] / short)) : 1;
+  return ['--quality', quality, ...(scale > 1 ? ['--scale', String(scale)] : []), ...(fps === 'film' ? ['--own-fps'] : []), ...(blur ? [] : ['--fast'])];
+}
+
+/** Takes what is said about the file out of a request: "in 4K", "at 30 fps", "in the best quality", "without motion blur". */
+function saidChoices(text) {
+  const found = {};
+  const take = (re, read) => (text = text.replace(re, (...m) => (Object.assign(found, read(m[1]?.toLowerCase())), '')));
+  take(/,? (?:in|at|and) (4k|2160p|1440p|2k)(?: resolution)?(?=[\s,.!?]|$)/i, (v) => ({ size: /^(4k|2160p)$/.test(v) ? '4k' : '1440p' }));
+  take(/,? (?:in|at|with|and) (30|60) ?fps(?=[\s,.!?]|$)/i, (v) => ({ fps: v === '60' ? '60' : 'film' }));
+  take(/,? (?:in|at|with|and) (?:the )?(best|highest|max(?:imum)?|high) quality(?=[\s,.!?]|$)/i, (v) => ({ quality: v === 'high' ? 'high' : 'best' }));
+  take(/,? (?:without|with no) (motion blur|blur)(?=[\s,.!?]|$)/i, () => ({ blur: false }));
+  return { text, found };
+}
+
 const PLACES = /^(?:my |the )?(desktop|downloads|documents|movies|videos)(?: folder)?$/i;
 /**
  * A message that only asks for the video: "export the video", "render to ~/Desktop as launch". Gives { folder, name },
- * each null when it was not said, or null for anything else ("render the logo bigger" is a change to the film).
+ * each null when it was not said, with any choices for the file that were, or null for anything else ("render the logo bigger" is a change to the film).
  */
-export function exportRequest(text) {
-  const m = /^(?:(?:please|now|ok|can you|could you)[, ]+)*(export|render|download|save)(?: me)?(?: it| (?:(?:the|this|my) )?(?:(?:final|finished|full|whole) )?(?:video|film|movie|mp4))?(?: (?:to|in|into|on) (?<where>.+?))?(?: (?:as|named|called) (?<name>.+?))?(?:,? please)?[.!?]*$/i.exec(String(text ?? '').trim());
+export function exportRequest(said) {
+  const { text, found } = saidChoices(String(said ?? '').trim());
+  const m = /^(?:(?:please|now|ok|can you|could you)[, ]+)*(export|render|download|save)(?: me)?(?: it| (?:(?:the|this|my) )?(?:(?:final|finished|full|whole) )?(?:video|film|movie|mp4))?(?: (?:to|in|into|on) (?<where>.+?))?(?: (?:as|named|called) (?<name>.+?))?(?:,? please)?[.!?]*$/i.exec(text.trim());
   if (!m) return null;
   const bare = (s) => s?.trim().replace(/^(["'“‘])(.*)["'”’]$/, '$2') ?? null;
   const where = bare(m.groups.where);
@@ -50,7 +73,7 @@ export function exportRequest(text) {
   const folder = place ? `~/${place[0].toUpperCase()}${place.slice(1).toLowerCase()}` : where;
   // "render in slow motion" says how, not where
   if (folder && !/^(?:~|[\\/]|[a-z]:[\\/])/i.test(folder)) return null;
-  return { folder, name: bare(m.groups.name) };
+  return { folder, name: bare(m.groups.name), ...found };
 }
 
 /** Copies `from` into `folder` under the first free name: a video already there is never replaced. */
@@ -73,23 +96,25 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
   let ctl = null;
   let going = null;
 
-  const folder = () => {
-    let last = null;
+  const kept = () => {
     try {
-      last = JSON.parse(fs.readFileSync(saved, 'utf8')).folder;
+      return JSON.parse(fs.readFileSync(saved, 'utf8'));
     } catch {
-      // nothing was exported yet
+      return {}; // nothing was exported yet
     }
+  };
+  const folder = () => {
+    const last = kept()?.folder;
     const usual = path.join(os.homedir(), platform === 'darwin' ? 'Movies' : 'Videos');
     return [last, usual].find((d) => typeof d === 'string' && isFolder(d)) ?? os.homedir();
   };
-  const state = () => ({ job, folder: folder(), browse: platform === 'darwin' });
+  const state = () => ({ job, folder: folder(), choices: readChoices(kept()), browse: platform === 'darwin' });
   const put = (next) => {
     job = next;
     hooks.emit('export', state());
   };
 
-  const render = async (film, to, name) => {
+  const render = async (film, to, name, flags) => {
     const { signal } = ctl;
     const run = tools.run ?? runner(signal, root);
     // not out/<film>.mp4, which may be a video the person or an agent made
@@ -97,7 +122,7 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
     const full = path.join(root, raw);
     try {
       await (tools.ffmpeg ?? needFfmpeg)(run);
-      const r = await run(process.execPath, [MASTER, '--film', film, '--out', raw]);
+      const r = await run(process.execPath, [MASTER, '--film', film, ...flags, '--out', raw]);
       if (signal.aborted) return put({ ...job, status: 'stopped' });
       if (!r.ok || !fs.existsSync(full)) throw new Error(r.out || 'The film could not be rendered.');
       put({ ...job, status: 'done', file: place(full, to, name) });
@@ -118,9 +143,10 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
       if (!films(film)) throw new Error('That film is not here.');
       const to = readFolder(b.folder);
       const name = readName(b.name);
-      writeJson(saved, { folder: to });
+      const choices = readChoices({ ...kept(), ...b });
+      writeJson(saved, { folder: to, ...choices });
       ctl = new AbortController();
-      going = Promise.resolve().then(() => render(film, to, name)).finally(() => {
+      going = Promise.resolve().then(() => render(film, to, name, choiceFlags(choices, Number(b.short)))).finally(() => {
         going = null;
         hooks.ended();
       });

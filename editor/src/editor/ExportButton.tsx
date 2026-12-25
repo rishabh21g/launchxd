@@ -4,8 +4,10 @@ import { toast } from 'sonner';
 import { Button } from '@/components/wensity/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/wensity/dialog';
 import { Input } from '@/components/wensity/input';
+import { Select } from '@/components/wensity/select';
+import { Switch } from '@/components/wensity/switch';
 import { post } from './api';
-import type { FilmServer } from './types';
+import type { Choices, Film, FilmServer } from './types';
 
 const since = (at: number) => {
   const s = Math.max(0, Math.floor((Date.now() - at) / 1000));
@@ -13,17 +15,33 @@ const since = (at: number) => {
 };
 
 /** What a message in the chat already said about the export. */
-export type Asked = { folder: string | null; name: string | null } | null;
+export type Asked = ({ folder: string | null; name: string | null } & Partial<Choices>) | null;
 export const videoName = (project: string, film: string) => (film === 'main' ? project : `${project}-${film}`);
 
-type Props = { asked: Asked; server: FilmServer; film: string | null; blocked: boolean; open: boolean; onOpen: (open: boolean) => void };
+type Props = { asked: Asked; server: FilmServer; film: Film | null; blocked: boolean; open: boolean; onOpen: (open: boolean) => void };
 
-/** Asks where the video goes, then renders it. It goes on when the window is closed. */
+const LARGER = [{ value: '1440p', label: '1440p', short: 1440 }, { value: '4k', label: '4K', short: 2160 }];
+const QUALITY = [
+  { value: 'high', label: 'High' },
+  { value: 'best', label: 'Best', description: 'largest file' },
+  { value: 'small', label: 'Smaller file' },
+];
+
+/** Asks what the video is like and where it goes, then renders it. It goes on when the window is closed. */
 export function ExportButton({ server, film, blocked, open, onOpen, asked }: Props) {
-  const { job, folder: usual, browse } = server.export;
+  const { job, folder: usual, choices: last, browse } = server.export;
   const running = job?.status === 'running';
   const [folder, setFolder] = useState(usual);
   const [name, setName] = useState('');
+  const [choices, setChoices] = useState(last);
+  const choose = (patch: object) => setChoices((c) => ({ ...c, ...patch }));
+  const short = film ? Math.min(film.width, film.height) : 1080;
+  const sizes = [{ value: 'film', label: `${short}p` }, ...LARGER.filter((s) => s.short > short)];
+  const rates = [...(film && film.fps * 2 <= 60 ? [{ value: '60', label: `${film.fps * Math.floor(60 / film.fps)} fps` }] : []), { value: 'film', label: `${film?.fps ?? 30} fps` }];
+  // one that this film does not have is as good as its own
+  const has = (all: { value: string }[], v: string) => (all.some((a) => a.value === v) ? v : 'film');
+  // a camera has blurred the person's own video already
+  const blurs = !(server.footage && film?.film === 'main');
   const [busy, setBusy] = useState(false);
   const [, tick] = useState(0);
 
@@ -39,8 +57,10 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
     if (!open || !film) return;
     openedAt.current = performance.now();
     setFolder(asked?.folder ?? usual);
-    setName(asked?.name ?? videoName(server.project, film));
-  }, [open, film]);
+    setName(asked?.name ?? videoName(server.project, film.film));
+    const { folder: _, name: __, ...said } = asked ?? {};
+    setChoices({ ...last, ...said });
+  }, [open, film?.film]);
 
   const was = useRef(running);
   useEffect(() => {
@@ -56,7 +76,7 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
     // the Enter that sent “export the video” from the chat is not an answer to where it should go
     if (busy || running || blocked || performance.now() - openedAt.current < 500) return;
     setBusy(true);
-    await post('export/start', { film, folder, name });
+    await post('export/start', { film: film?.film, short, folder, name, ...choices });
     setBusy(false);
   };
   const pick = async () => {
@@ -74,8 +94,8 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
       <Dialog open={open && Boolean(film)} onOpenChange={onOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{running ? 'Exporting your video' : 'Where should the video go?'}</DialogTitle>
-            <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : 'Smooth 60 fps with motion blur. A long film can take many minutes.'}</DialogDescription>
+            <DialogTitle>{running ? 'Exporting your video' : 'Export the video'}</DialogTitle>
+            <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : 'A long film can take many minutes, and 4K much longer.'}</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -94,6 +114,12 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
                   )}
                 </div>
                 <Input label="Name" leftIcon={<IconMovie />} rightIcon={<span className="text-xs">.mp4</span>} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
+                <div className="grid grid-cols-3 gap-2">
+                  <Select label="Size" options={sizes} value={has(sizes, choices.size)} onValueChange={(size) => choose({ size })} />
+                  <Select label="Frame rate" options={rates} value={has(rates, choices.fps)} onValueChange={(fps) => choose({ fps })} />
+                  <Select label="Quality" options={QUALITY} value={choices.quality} onValueChange={(quality) => choose({ quality })} />
+                </div>
+                {blurs && <Switch label="Motion blur" switchSize="sm" checked={choices.blur} onCheckedChange={(blur) => choose({ blur })} />}
               </DialogBody>
             )}
             <DialogFooter>

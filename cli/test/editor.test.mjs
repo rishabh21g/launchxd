@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, afterEach, describe, test } from 'node:test';
 import { chooseAgent, claudeAnswers, claudeArgs, claudeReader, loginCommand } from '../editor/agent.mjs';
-import { exportRequest, place, readFolder, readName } from '../editor/export.mjs';
+import { choiceFlags, exportRequest, place, readChoices, readFolder, readName } from '../editor/export.mjs';
 import { countLines } from '../editor/files.mjs';
 import { plain } from '../editor/plain.mjs';
 import { claudeCommand, runner } from '../editor/proc.mjs';
@@ -434,6 +434,31 @@ describe('exporting', () => {
     assert.deepEqual(exportRequest('export to my desktop'), { folder: '~/Desktop', name: null });
     assert.deepEqual(exportRequest('save it in "/tmp/My films" as "Big day"'), { folder: '/tmp/My films', name: 'Big day' });
     for (const t of ['render the logo bigger', 'export button should glow', 'make the video slower', 'render it in slow motion', 'save the last scene for the logo', 'render the film in black and white']) assert.equal(exportRequest(t), null, t);
+  });
+  test('is as large, smooth and close as was chosen, and the choice is kept', async () => {
+    await begin();
+    const usual = { size: 'film', fps: '60', quality: 'high', blur: true };
+    assert.deepEqual((await hello()).export.choices, usual);
+    const b = { film: 'main', folder: temp(), name: 'x', short: 1080 };
+    await post('export/start', { ...b, size: '4k', fps: 'film', quality: 'best', blur: false });
+    await ended();
+    assert.deepEqual(ran[0].slice(4, -2), ['--quality', 'best', '--scale', '2', '--own-fps', '--fast']);
+    assert.deepEqual((await hello()).export.choices, { size: '4k', fps: 'film', quality: 'best', blur: false });
+    // what is not said is as it was the last time, and nothing but a known choice reaches the command
+    await post('export/start', { ...b, fps: '60', quality: '--props=x' });
+    await ended();
+    assert.deepEqual(ran[1].slice(4, -2), ['--quality', 'high', '--scale', '2', '--fast']);
+    // a film is never made smaller, or scaled by a size that is not one
+    for (const short of [2160, 4000, 0, NaN, undefined]) assert.deepEqual(choiceFlags({ ...usual, size: '4k' }, short), ['--quality', 'high'], String(short));
+    assert.deepEqual(readChoices(null), usual);
+  });
+  test('the choices can be said in the chat', () => {
+    const none = { folder: null, name: null };
+    assert.deepEqual(exportRequest('Export in 4K'), { ...none, size: '4k' });
+    assert.deepEqual(exportRequest('export the video in 4k at 30 fps to ~/Desktop as launch'), { folder: '~/Desktop', name: 'launch', size: '4k', fps: 'film' });
+    assert.deepEqual(exportRequest('Render it at 60fps in the best quality, please'), { ...none, fps: '60', quality: 'best' });
+    assert.deepEqual(exportRequest('export the video without motion blur.'), { ...none, blur: false });
+    for (const t of ['make the title 4k', 'show the logo in 4k', 'render the logo without blur']) assert.equal(exportRequest(t), null, t);
   });
   test('names and folders', () => {
     const d = temp();

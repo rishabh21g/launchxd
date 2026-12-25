@@ -2,10 +2,12 @@
 // master.mjs: the finished video. `frames.mjs final` and the editor's Export both run this, so both give the same file.
 //
 //   node scripts/master.mjs [--film main] [--out out/main.mp4] [--range 0-199] [--muted] [--fast]
+//                          [--scale 2] [--own-fps] [--quality small|high|best]
 //
 // Smooth motion: 60 pictures a second from a 30 fps film, drawn and not guessed (see master.tsx), and a camera's shutter
 // blur on every picture where something moves: 8 moments of it averaged. --fast leaves the blur out. So does a film that
 // edits a person's own video (it has a cut.ts): a camera blurred that already.
+// --scale 2 draws a 1080p film in 4K: type and shapes stay sharp. --own-fps keeps the film's own frame rate.
 // Uses only Node and FFmpeg beside the film's own Remotion, so the editor can run its copy on a film with an older kit.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -19,7 +21,8 @@ const SAMPLES = 8;
  * edge gives when it travels 2 px. Slower than that, the blur is under a pixel and cannot be seen.
  */
 const MOVES = 3;
-const CRF = 14;
+/** How closely the file keeps to the picture (lower is closer, and larger), and the pictures it is made from. */
+const QUALITY = { small: { crf: 21, jpeg: 90 }, high: { crf: 14, jpeg: 95 }, best: { crf: 8, jpeg: 100 } };
 
 const fail = (text) => {
   throw new Error(text);
@@ -91,11 +94,11 @@ export async function changesIn(file) {
 }
 
 /** `plain` with the pictures in `runs` replaced by the averages of the moments in `moments`. */
-async function blend(plain, moments, runs, out) {
+async function blend(plain, moments, runs, out, crf) {
   const { width, height, r_frame_rate: rate } = streamOf(plain);
   const size = (width * height * 3) / 2;
   const colour = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
-  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${width}x${height}`, '-r', rate, ...colour, '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(CRF), '-pix_fmt', 'yuv420p', ...colour, out], { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
+  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${width}x${height}`, '-r', rate, ...colour, '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), '-pix_fmt', 'yuv420p', ...colour, out], { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
   const ended = new Promise((resolve, reject) => enc.on('error', reject).on('close', resolve));
   enc.stdin.on('error', () => {}); // its exit code says why
   const blurred = pictures(moments, `tmix=frames=${SAMPLES},select='eq(mod(n,${SAMPLES}),${SAMPLES - 1})'`, 'yuv420p', size);
@@ -194,7 +197,9 @@ export function smoothJoins(wav, seconds, ms = 4) {
 }
 
 /** Renders a film of the project in this folder to `out`. `range` is in the film's own frames, "0-199". */
-export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false }) {
+export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false, scale = 1, ownFps = false, quality = 'high' }) {
+  if (!(scale >= 1 && scale <= 4)) fail('--scale needs a number from 1 to 4');
+  const { crf, jpeg } = QUALITY[quality] ?? fail(`--quality is one of ${Object.keys(QUALITY).join(', ')}`);
   const m = range === undefined ? null : (/^(\d+)-(\d+)$/.exec(range) ?? fail('--range needs the first and last frame, such as 0-199'));
   const cut = cutFile(film);
   if (cut) fast = true; // the shutter pass would blur a real picture twice, and every picture of it moves
@@ -219,7 +224,7 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
   const file = (name) => path.join(work, name);
   const remotion = (a) => run(process.execPath, [cli, ...a]);
   const flags = remotionFlags();
-  const base = { film, ...(m ? { range: [Number(m[1]), Number(m[2])] } : {}) };
+  const base = { film, own: ownFps, ...(m ? { range: [Number(m[1]), Number(m[2])] } : {}) };
   const props = (name, extra) => {
     fs.writeFileSync(file(name), JSON.stringify({ ...base, ...extra }));
     return `--props=${file(name)}`;
@@ -227,15 +232,15 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
   try {
     const bundle = file('bundle');
     remotion(['bundle', entry, `--out-dir=${bundle}`, '--log=error']);
-    const picture = (to, crf, p) => remotion(['render', bundle, 'Master', to, '--muted', '--scale=1', '--codec=h264', `--crf=${crf}`, '--jpeg-quality=95', p, ...flags]);
+    const picture = (to, q, p) => remotion(['render', bundle, 'Master', to, '--muted', `--scale=${scale}`, '--codec=h264', `--crf=${q}`, `--jpeg-quality=${jpeg}`, p, ...flags]);
     let silent = file('plain.mp4');
     // what is encoded again starts from a cleaner copy
-    picture(silent, fast ? CRF : 8, props('plain.json'));
+    picture(silent, fast ? crf : Math.min(8, crf), props('plain.json'));
     const runs = fast ? [] : movingRuns(await changesIn(silent));
     if (runs.length) {
       const moments = file('moments.mp4');
       picture(moments, 8, props('moments.json', { runs, samples: SAMPLES }));
-      await blend(silent, moments, runs, file('blended.mp4'));
+      await blend(silent, moments, runs, file('blended.mp4'), crf);
       silent = file('blended.mp4');
     }
     if (muted) run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-c', 'copy', '-movflags', '+faststart', out]);
@@ -261,7 +266,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const args = process.argv.slice(2);
   const opt = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
   try {
-    await renderMaster({ film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast') });
+    await renderMaster({ film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast'), scale: Number(opt('scale') ?? 1), ownFps: args.includes('--own-fps'), quality: opt('quality') });
   } catch (e) {
     console.error(e.message);
     process.exit(1);

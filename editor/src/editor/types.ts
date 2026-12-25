@@ -60,7 +60,7 @@ export type Look = {
 export type Style = { id: string; name: string; look: Look; savedAt: string | null };
 /**
  * `wired` is whether the film reads its look from look.ts, `habits` how this film is cut. `rev` is the version of look.ts:
- * `look/set { base: rev, path: 'captions.size', value }` changes one value by hand and answers `{ rev }`.
+ * `look/set { base: rev, values: { 'captions.size': 64 } }` changes values by hand, as one step, and answers `{ rev }`.
  */
 export type Styles = { styles: Style[]; suggestions: { id: string; say: string }[]; look: Look; rev: string | null; habits: Look['cutting']; wired: boolean; problem: string | null };
 /** One of the bundle's agents. */
@@ -94,7 +94,9 @@ export type Make = {
   board: Board;
   steps: { id: string; label: string; state: 'done' | 'now' | 'next' }[];
 };
-export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped'; film: string; file: string | null; error: string | null; at: number } | null; folder: string; browse: boolean };
+/** What the exported file is like. `film` keeps the film's own size or frame rate. */
+export type Choices = { size: 'film' | '1440p' | '4k'; fps: '60' | 'film'; quality: 'high' | 'best' | 'small'; blur: boolean };
+export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped'; film: string; file: string | null; error: string | null; at: number } | null; folder: string; /** as they were for the last export */ choices: Choices; browse: boolean };
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
 type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };

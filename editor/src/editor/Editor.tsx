@@ -128,9 +128,9 @@ export function Editor({ server }: { server: FilmServer }) {
     }
     if (ok && ok.export) {
       // asked for the video in words: with a folder it starts at once, without one the window asks
-      const { folder, name } = ok.export as { folder: string | null; name: string | null };
-      const said = { folder, name: name ?? videoName(server.project, film.film) };
-      if (folder && !making && (await post('export/start', { film: film.film, ...said }))) return true;
+      const { folder, name, ...choices } = ok.export as NonNullable<Asked>;
+      const said = { ...choices, folder, name: name ?? videoName(server.project, film.film) };
+      if (folder && !making && (await post('export/start', { film: film.film, short: Math.min(film.width, film.height), ...said }))) return true;
       setAsked(said);
       setExporting(true);
       return true;
@@ -164,7 +164,7 @@ export function Editor({ server }: { server: FilmServer }) {
         </Button>
         <AgentPicker server={server} />
         <IconAction label="Keyboard shortcuts" keys={['?']} onClick={() => setHelp(true)}><IconKeyboard /></IconAction>
-        <ExportButton server={server} film={film?.film ?? null} blocked={Boolean(making) || !server.build.ok} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} asked={asked} />
+        <ExportButton server={server} film={film} blocked={Boolean(making) || !server.build.ok} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} asked={asked} />
         <IconAction label={open.side ? 'Hide the controls' : 'Show the controls'} keys={[']']} pressed={open.side} onClick={() => toggle(side)}><IconLayoutSidebarRight /></IconAction>
       </header>
       <Shortcuts open={help} onOpen={setHelp} />
