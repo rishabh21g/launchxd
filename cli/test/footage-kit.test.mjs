@@ -203,7 +203,8 @@ test("an older film takes the missing files as the guide says, and keeps what th
     assert.equal(hasLayers(root), false);
 
     const r = spawnSync('sh', ['-c', block('cp -n').replaceAll('<kit>', kit.replace(/\/$/, ''))], { cwd: root, encoding: 'utf8' });
-    assert.equal(r.stderr, '');
+    // newer GNU cp warns about -n itself, which is the one way that works on a Mac too
+    assert.equal(r.stderr.replace(/^cp: warning: behavior of -n is non-portable.*\n/gm, ''), '');
     fs.appendFileSync(index, `${missing.join('\n')}\n`);
     fs.copyFileSync(path.join(kit, 'starter/Video.tsx'), main(root, 'Film.tsx'));
     withExamples(root);
