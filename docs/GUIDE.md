@@ -8,7 +8,7 @@ The details behind the [README](../README.md): installing, rendering, briefs and
 npx launchxd
 ```
 
-This installs all five agents and opens the editor. If you would rather use your agent's own plugin system:
+This installs all six agents and opens the editor. If you would rather use your agent's own plugin system:
 
 ### Claude Code plugin
 
@@ -26,7 +26,7 @@ codex plugin marketplace add rishabh21g/launchxd
 codex plugin add launchxd@launchxd
 ```
 
-Both plugins include Studio, the Remotion kit and the assets skill. For new films, ask your agent to use **LaunchXd Studio**.
+Both plugins include Studio, the Remotion kit, and the sound and assets skills. For new films, ask your agent to use **LaunchXd Studio**.
 
 ## Set up rendering
 
@@ -86,6 +86,8 @@ Talk to your agent the way you would talk to a motion designer.
 > Use $launchxd-talking-head to turn footage/take.mp4 into a 45-second announcement of our seed round. Stay on my face for the personal lines and cut away for the numbers and the product.
 
 > Use $launchxd-inspire to make a launch film for our CLI in the style of https://x.com/… Keep its pacing, its colours and the way the words land on the beat.
+
+> Use $launchxd-sound on out/film.mp4: the music drowns my voice. Mix it again, check the levels and tell me what to listen for.
 
 **Tips**
 
@@ -191,6 +193,7 @@ It needs Python 3.10+, NumPy and FFmpeg. `grab.py` uses yt-dlp, from PATH or thr
 | ⚛️ **Remotion kit** | Remotion 4 · React 19 · TypeScript · Three.js | React-based films and motion library |
 | 🗣️ **Talking head** | whisper.cpp · FFmpeg · skia-python | word-timed transcripts, tight cuts, captions, cards and cutaways |
 | 🔗 **Inspire** | yt-dlp · FFmpeg · NumPy | downloads a linked post, measures its pace, palette, layout and sound, and checks a film against it |
+| 🔊 **Sound** | FFmpeg · NumPy | lists moments that could need a sound, mixes from a cue sheet, checks loudness, peaks, clicks and silence |
 | 📦 **Assets** | Python standard library | open-licence downloads with a licence record |
 | 🤖 **Agents** | Claude Code · Codex CLI · `npx skills` | plugin and skill installs |
 | ✅ **CI** | GitHub Actions | evals, type checks, manifests, no-media-in-git |
@@ -204,11 +207,12 @@ launchxd/
 │   ├── launchxd/             # the Remotion kit skill: SKILL.md, references/, kit/
 │   ├── launchxd-talking-head/ # talking-head films: SKILL.md, references/, scripts/, assets/prompter.html
 │   ├── launchxd-inspire/     # films in the style of a linked post: grab, dna, style and match scripts
+│   ├── launchxd-sound/       # sound for any film: SKILL.md, references/, spot, mix and check scripts
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
 ├── cli/                      # the `npx launchxd` command published to npm: installer and editor server
 ├── editor/                   # the editor's page (React), built into cli/editor/dist
 ├── docs/                     # GitHub Pages site (rishabh21g.github.io/launchxd)
-├── evals/                    # tests for Studio, talking head, inspire, the asset downloader and the plugins
+├── evals/                    # tests for Studio, talking head, inspire, sound, the asset downloader and the plugins
 ├── assets/brand/             # LaunchXd mark, lockups and avatar
 ├── .claude-plugin/           # Claude Code plugin + marketplace manifests
 ├── .agents/plugins/          # Codex marketplace manifest

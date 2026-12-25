@@ -481,19 +481,14 @@
     /* Agents */
     #agents { background: linear-gradient(180deg, var(--bg) 0%, var(--tint-strong) 35%, var(--tint) 75%, var(--bg) 100%); }
     .bento { display: grid; grid-template-columns: 1fr; gap: 12px; }
-    @media (min-width: 640px) { .bento { grid-template-columns: repeat(2, 1fr); } .bento .wide { grid-column: 1 / -1; } }
-    @media (min-width: 960px) {
-      .bento { grid-template-columns: repeat(6, 1fr); }
-      .bento .wide { grid-column: span 4; }
-      .bento .cell { grid-column: span 2; }
-      .bento .wide + .cell { grid-column: span 2; }
-    }
-    .cell, .wide { border: 1px dashed var(--line); background: var(--cell); padding: 26px 24px; border-radius: 2px; }
+    @media (min-width: 640px) { .bento { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 960px) { .bento { grid-template-columns: repeat(3, 1fr); } }
+    .cell { border: 1px dashed var(--line); background: var(--cell); padding: 26px 24px; border-radius: 2px; }
     .ico { display: inline-grid; place-items: center; width: 36px; height: 36px; color: var(--flare); border: 1px solid var(--line-soft); border-radius: 2px; background: var(--bg); }
     .ico svg { width: 18px; height: 18px; }
-    .cell h3, .wide h3 { margin: 18px 0 8px; font: 500 15px/1.3 var(--mono); letter-spacing: 0; }
-    .cell h3 code, .wide h3 code { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--subtle); }
-    .cell p, .wide p { margin: 0; color: var(--muted); font-size: 15px; }
+    .cell h3 { margin: 18px 0 8px; font: 500 15px/1.3 var(--mono); letter-spacing: 0; }
+    .cell h3 code { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--subtle); }
+    .cell p { margin: 0; color: var(--muted); font-size: 15px; }
 
     /* Talking head and Inspire */
     .row4 { display: grid; grid-template-columns: 1fr; gap: 28px 24px; }
@@ -921,11 +916,11 @@
       <div class="wrap">
         <div class="head">
           <span class="label">Agents</span>
-          <h2>Five agents, one craft</h2>
+          <h2>Six agents, one craft</h2>
           <p>Each has its own job. To call one from your own agent, type the name under its title.</p>
         </div>
         <div class="bento">
-          <div class="wide">
+          <div class="cell">
             <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span>
             <h3>Director <code>$launchxd</code></h3>
             <p>Directs and animates films in React with the Remotion kit. Its films open in the editor.</p>
@@ -944,6 +939,11 @@
             <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/><path d="M19 4.5c1 .9 1.6 2.1 1.6 3.5S20 10.6 19 11.5"/></svg></span>
             <h3>Talking head <code>$launchxd-talking-head</code></h3>
             <p>Cuts talking-head videos tight, with word-timed captions, cards and cutaways.</p>
+          </div>
+          <div class="cell">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/></svg></span>
+            <h3>Sound <code>$launchxd-sound</code></h3>
+            <p>Decides what gets a sound, keeps music under the voice and checks the levels of any video.</p>
           </div>
           <div class="cell">
             <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>
@@ -997,7 +997,7 @@
         <div class="head">
           <span class="label">Install</span>
           <h2>Open the editor, or use your own agent</h2>
-          <p>You need Node.js 22+ and Claude Code, or Codex if you only want to edit. One command installs all five agents and opens the editor. <a href="#faq">Not on a Mac?</a></p>
+          <p>You need Node.js 22+ and Claude Code, or Codex if you only want to edit. One command installs all six agents and opens the editor. <a href="#faq">Not on a Mac?</a></p>
         </div>
         <div class="tryit">
           <span class="brk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -1076,7 +1076,7 @@ npx launchxd</code></pre>
           </details>
           <details>
             <summary>Does LaunchXd run on its own?<span class="plus" aria-hidden="true">+</span></summary>
-            <p>Almost. <code>npx launchxd</code> installs five agents and opens an editor in your browser that runs on your machine, with Claude Code or Codex doing the work. You can also brief the agents from your own coding agent.</p>
+            <p>Almost. <code>npx launchxd</code> installs six agents and opens an editor in your browser that runs on your machine, with Claude Code or Codex doing the work. You can also brief the agents from your own coding agent.</p>
           </details>
           <details>
             <summary>What does it cost?<span class="plus" aria-hidden="true">+</span></summary>
@@ -1145,6 +1145,7 @@ npx launchxd</code></pre>
             <li><a href="https://github.com/rishabh21g/launchxd/tree/main/skills/launchxd-inspire">Inspire</a></li>
             <li><a href="https://github.com/rishabh21g/launchxd/tree/main/skills/launchxd-studio">Studio</a></li>
             <li><a href="https://github.com/rishabh21g/launchxd/tree/main/skills/launchxd-talking-head">Talking head</a></li>
+            <li><a href="https://github.com/rishabh21g/launchxd/tree/main/skills/launchxd-sound">Sound</a></li>
             <li><a href="https://github.com/rishabh21g/launchxd/tree/main/skills/launchxd-assets">Scout</a></li>
           </ul>
         </nav>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "LaunchXd Sound"
+  short_description: "Spot, choose, mix and check the sound of a film"
+  default_prompt: "Use $launchxd-sound to work out what this film should sound like, mix it and check the levels."

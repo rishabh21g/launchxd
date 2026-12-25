@@ -544,7 +544,7 @@ describe('library', () => {
     assert.deepEqual([h.pieces[0].film, h.pieces[0].from, h.pieces[0].source], ['library-ui', 3, 'src/kit/library/ui/Pointer.tsx']);
     assert.equal(h.pieces.length, 1);
     assert.equal(fs.existsSync(path.join(root, 'ran')), false);
-    assert.equal(h.skills.length, 5);
+    assert.equal(h.skills.length, 6);
     const send = (piece) => post('edits', { request: '', piece, film: 'main', frame: 0, fps: 30 });
     assert.equal((await send('Nope')).status, 400);
     steps = [write('x\n')];

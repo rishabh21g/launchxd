@@ -5,6 +5,8 @@ films, effects are **few, short, dry and quiet**: soft taps, ticks, paper and cl
 air. They answer a picture event on its exact frame and die within a fifth of a second; the music carries everything
 else, the ending included. This file pairs with the kit's `Sfx`, `Cues` and `Music` (`sound.tsx`). Frames at 30 fps.
 
+To spot a film, work out levels under a voice, or check a finished file, use the `launchxd-sound` skill if it is installed. The rules here still decide what a launch film may play.
+
 ```tsx
 import { Cues, Music, db, type Cue } from './kit';
 // one array beside the timeline, so picture and sound move together

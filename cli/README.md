@@ -6,7 +6,7 @@ Launch films made by agents, changed by you.
 npx launchxd
 ```
 
-That one command installs [LaunchXd](https://github.com/rishabh21g/launchxd)'s five agents if they are missing, then opens the editor in your browser.
+That one command installs [LaunchXd](https://github.com/rishabh21g/launchxd)'s six agents if they are missing, then opens the editor in your browser.
 
 **Edit your own video:** on the start screen, choose *Edit a video*, drop in an MP4, MOV, WebM or MKV, and say what should change: "cut the pauses", "add captions", "zoom in when I say the price". Your file is copied and never changed. Speech is written down on your computer, in English for now, which can need a one-time download.
 

@@ -37,7 +37,7 @@ export function listFilms(cwd) {
 
 /** What a kit new enough for this editor has: scripts that keep to the film's folder, a start for the person's own video, and its look. */
 const NEEDS = ['scripts/safe.mjs', 'starter/Video.tsx', 'src/kit/look.ts'];
-/** All five agents are here and new enough. Older ones count as missing, so they are installed again. */
+/** The agents the editor needs are here and new enough. Older ones count as missing, so they are installed again. */
 export const agentsReady = (cwd) => !missingAgents(cwd).length && NEEDS.every((f) => fs.existsSync(path.join(skillDir(cwd, 'launchxd'), 'kit', f)));
 
 /** Files dropped on the start screen wait in a temporary folder until there is a film to put them in. */

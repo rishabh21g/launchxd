@@ -94,7 +94,7 @@ function Skills({ skills, root }: { skills: Skill[]; root: string }) {
           </div>
           <p className="pt-1 text-xs text-muted-foreground">{s.about}</p>
           {!s.installed ? (
-            <Button size="sm" variant="secondary" className="mt-2.5" onClick={() => copy('npx launchxd', 'Copied. Run it in a terminal to install the agents.')}>
+            <Button size="sm" variant="secondary" className="mt-2.5" onClick={() => copy('npx launchxd install', 'Copied. Run it in a terminal to install the agents.')}>
               <IconTerminal2 /> Copy install command
             </Button>
           ) : (

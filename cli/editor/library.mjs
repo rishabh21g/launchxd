@@ -32,13 +32,17 @@ export function loadPieces(root) {
   return out;
 }
 
-/** The bundle as people meet it: one agent per job. Each is a skill the person's own coding agent runs. */
+/**
+ * The bundle as people meet it: one agent per job. Each is a skill the person's own coding agent runs. The editor works
+ * without an `optional` one, so a machine that lacks it is not sent through the installer at every start.
+ */
 const SKILLS = [
   { name: 'launchxd', title: 'Director', about: 'Directs and animates your film with the motion library and its rules.', builtIn: true },
   { name: 'launchxd-inspire', title: 'Inspire', about: 'Studies a post you like and carries over its pace and look.', ask: 'Use $launchxd-inspire on this link and restyle the film in this folder to follow its pace and look: <paste link>' },
   { name: 'launchxd-assets', title: 'Scout', about: 'Finds open-licence music, sounds, fonts, icons and photos.', ask: 'Use $launchxd-assets to find open-licence assets for the film in this folder: <what it needs>' },
   { name: 'launchxd-studio', title: 'Studio', about: 'Makes effects-heavy launch films in Python.', ask: 'Use $launchxd-studio to make a launch film for <product or link>.' },
   { name: 'launchxd-talking-head', title: 'Talking head', about: 'Cuts and animates a video of someone speaking.', ask: 'Use $launchxd-talking-head to make a video from <footage or script>.' },
+  { name: 'launchxd-sound', title: 'Sound', about: 'Places, mixes and checks the sound of a film.', ask: 'Use $launchxd-sound to work out what the film in this folder should sound like, mix it and check the levels.', optional: true },
 ];
 
 /** Where skills can be, nearest first: this folder, those above it, then the person's own. */
@@ -58,8 +62,8 @@ export const skillDir = (root, name) => {
   return dir ? fs.realpathSync(dir) : null;
 };
 
-/** The agents of the bundle that are not on this machine. */
-export const missingAgents = (root) => SKILLS.map((s) => s.name).filter((name) => !skillDir(root, name));
+/** The agents the editor needs that are not on this machine. */
+export const missingAgents = (root) => SKILLS.filter((s) => !s.optional).map((s) => s.name).filter((name) => !skillDir(root, name));
 
 export function loadSkills(root) {
   const spots = folders(root);

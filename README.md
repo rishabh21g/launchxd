@@ -37,7 +37,7 @@
 npx launchxd
 ```
 
-That is all. It installs the five agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change. Add pictures, a reference clip or a link to any change: the editor opens the page, so the film can use its real words and pictures. Ask for the video in a post to be edited, and it is downloaded and becomes the film's footage.
+That is all. It installs the six agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change. Add pictures, a reference clip or a link to any change: the editor opens the page, so the film can use its real words and pictures. Ask for the video in a post to be edited, and it is downloaded and becomes the film's footage.
 
 **The chat is Claude Code.** Ask questions, type `/` for your skills and commands, and pick the mode, model and effort. It can run commands and use the web, as in your terminal: [what it can do](cli/README.md#what-the-agent-can-do).
 
@@ -49,7 +49,7 @@ You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) (`brew 
 
 If the installer stops over the findings on [skills.sh](https://skills.sh/rishabh21g/launchxd), the editor links to them and lets you decide.
 
-Prefer to work in your own agent? The same command adds all five to Claude Code, Codex, Cursor and others. Then ask:
+Prefer to work in your own agent? The same command adds all six to Claude Code, Codex, Cursor and others. Then ask:
 
 > Use $launchxd-studio to make a 20-second launch film for our translator. Show how one invitation changes when you write to a friend instead of a client.
 
@@ -80,6 +80,7 @@ Press `?` in the editor for all of them. Films made by agents keep their scenes 
 | **[Inspire](skills/launchxd-inspire/SKILL.md)** | Studies a post from YouTube, X, LinkedIn or Instagram and carries over its pace and look, never its material. |
 | **[Studio](skills/launchxd-studio/SKILL.md)** | Makes effects-heavy launch films, explainers and kinetic type in Python. |
 | **[Talking head](skills/launchxd-talking-head/SKILL.md)** | Cuts and animates a video of someone speaking. |
+| **[Sound](skills/launchxd-sound/SKILL.md)** | Decides what gets a sound, keeps music under the voice, and checks the levels of any video. |
 | **[Scout](skills/launchxd-assets/SKILL.md)** | Finds open-licence music, sounds, fonts, icons and photos, with credits. |
 
 Every film comes with its source, so any line, colour or move can be changed later. Setup for each agent and sample briefs are in the [guide](docs/GUIDE.md).

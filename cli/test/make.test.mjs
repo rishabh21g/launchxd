@@ -7,6 +7,7 @@ import path from 'node:path';
 import { after, afterEach, beforeEach, describe, test } from 'node:test';
 import { needFfmpeg } from '../editor/ffmpeg.mjs';
 import { readBrief } from '../editor/make.mjs';
+import { loadSkills, missingAgents } from '../editor/library.mjs';
 import { ensureAgents, whereTo } from '../editor/main.mjs';
 import { startEditor } from '../editor/server.mjs';
 
@@ -357,6 +358,16 @@ describe('the start screen', () => {
     assert.equal(await ensureAgents(cwd, async () => put(path.join(gone, 'SKILL.md'), '')), true);
     fs.rmSync(gone, { recursive: true });
     assert.equal(await ensureAgents(cwd, async () => 1), false);
+  });
+  test('a machine without the sound agent is ready, and the agent is still offered', async () => {
+    const installed = () => loadSkills(cwd).find((s) => s.name === 'launchxd-sound').installed;
+    let asked = 0;
+    assert.deepEqual([missingAgents(cwd), installed()], [[], false]);
+    assert.equal(await ensureAgents(cwd, async () => asked++), true);
+    assert.equal((await hello()).skills, true);
+    assert.equal(asked, 0);
+    put(path.join(cwd, 'skills/launchxd-sound/SKILL.md'), '');
+    assert.equal(installed(), true);
   });
   test('agents refused over security findings are installed only by someone who was told', async () => {
     const gone = path.join(cwd, 'skills/launchxd-assets');
