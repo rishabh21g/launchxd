@@ -286,7 +286,7 @@ export function Timeline({ cutting, layering, stage, zoom, open, onOpen }: { cut
   const tool = { size: 'sm' as const, variant: 'ghost' as const, className: 'w-8 px-0', onMouseDown: (e: React.MouseEvent) => e.preventDefault() };
   const still = Boolean(locked) || !cutting.ready;
   return (
-    <section aria-label="Timeline" className="flex h-full min-h-0 flex-col border-t">
+    <section aria-label="Timeline" className="@container flex h-full min-h-0 flex-col border-t">
       <div className="flex h-10 shrink-0 items-center gap-0.5 px-2">
         {open && cutting.ready && (
           <>
@@ -297,7 +297,8 @@ export function Timeline({ cutting, layering, stage, zoom, open, onOpen }: { cut
             {picked && <Button {...tool} aria-label={picked.hidden ? 'Show the layer' : 'Hide the layer'} title={picked.hidden ? 'Show the layer (H)' : 'Hide the layer (H)'} disabled={still} onClick={() => layering.change({ do: 'set', id: picked.id, values: { hidden: picked.hidden ? null : true } })}>{picked.hidden ? <IconEye /> : <IconEyeOff />}</Button>}
           </>
         )}
-        <p className="truncate px-2 text-xs text-muted-foreground tabular-nums">
+        {/* how long it is goes when there is no room for it; why nothing can be cut stays */}
+        <p className={`truncate px-2 text-xs text-muted-foreground tabular-nums ${cutting.why || locked ? '' : 'hidden @xl:block'}`}>
           {cutting.why ?? locked ?? `${long(lasts)} of ${long(seconds)}, ${segments.length} ${segments.length === 1 ? 'clip' : 'clips'}`}
         </p>
         {open && cutOut.length > 0 && (
