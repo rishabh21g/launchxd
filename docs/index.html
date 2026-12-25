@@ -29,9 +29,9 @@
       color-scheme: dark;
       --bg: #0D1012;
       --text: #ECEFF3;
-      --muted: #969DA5;
-      --line: #2A2F34;
-      --raised: #171B1E;
+      --muted: #B0B5BB;
+      --line: rgb(255 255 255 / .17);
+      --raised: rgb(255 255 255 / .07);
       --flare: #FF5B2E;
       --live: #2BC46D;
       --sans: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -39,7 +39,8 @@
       --serif: "Source Serif 4", Georgia, serif;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--muted); font: 400 17px/1.75 var(--sans); -webkit-font-smoothing: antialiased; scrollbar-gutter: stable; }
+    html { background: var(--bg); }
+    body { margin: 0; color: var(--muted); font: 400 17px/1.75 var(--sans); -webkit-font-smoothing: antialiased; scrollbar-gutter: stable; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-thumb { border-radius: 9px; background: #3A4046; }
     a { color: var(--text); text-decoration-color: var(--muted); text-underline-offset: 4px; }
@@ -55,6 +56,18 @@
     .label, nav a, footer { letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
     .label { margin-bottom: 12px; }
     .name { color: var(--text); line-height: 1.4; }
+
+    /* the app's painting, out of focus and slowly drifting: Frederic Church, "Twilight in the Wilderness", 1860 (CC0) */
+    .art { position: fixed; z-index: -1; inset: 0; overflow: hidden; background: var(--bg); }
+    .art i { position: absolute; inset: -12%; background: url(media/wallpaper.webp) top / cover; filter: blur(28px) saturate(1.25); }
+    .art i + i { opacity: .35; mix-blend-mode: screen; filter: blur(44px); }
+    .art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(13 16 18 / .66), rgb(13 16 18 / .8) 45%, rgb(13 16 18 / .95)); }
+    @media (prefers-reduced-motion: no-preference) {
+      .art i { animation: drift 60s ease-in-out infinite alternate; }
+      .art i + i { animation: sweep 44s ease-in-out infinite alternate; }
+      @keyframes drift { from { transform: translate3d(-3%, -2%, 0); } to { transform: translate3d(4%, 3%, 0) scale(1.1); } }
+      @keyframes sweep { from { transform: translate3d(6%, -3%, 0) scale(1.15) rotate(-2deg); } to { transform: translate3d(-6%, 4%, 0) scale(1.15) rotate(3deg); } }
+    }
 
     /* tabs */
     header .wrap { display: flex; align-items: center; gap: 28px; padding-top: 24px; padding-bottom: 24px; }
@@ -195,6 +208,7 @@
 </head>
 <body>
   <script>document.documentElement.classList.add('js')</script>
+  <div class="art" aria-hidden="true"><i></i><i></i></div>
   <header>
     <div class="wrap">
       <a class="home" href="#overview" aria-label="LaunchXd"><svg viewBox="0 0 100 100" aria-hidden="true"><g id="lx-mark"><path class="mark-l" d="M6.25 10.25A4 4 0 0 1 10.25 6.25L35.5 6.25A2 2 0 0 1 37.5 8.25L37.5 16.75A2 2 0 0 1 35.5 18.75L20.25 18.75A1.5 1.5 0 0 0 18.75 20.25L18.75 35.5A2 2 0 0 1 16.75 37.5L8.25 37.5A2 2 0 0 1 6.25 35.5Z"/><path class="mark-l" d="M93.75 10.25A4 4 0 0 0 89.75 6.25L64.5 6.25A2 2 0 0 0 62.5 8.25L62.5 16.75A2 2 0 0 0 64.5 18.75L79.75 18.75A1.5 1.5 0 0 1 81.25 20.25L81.25 35.5A2 2 0 0 0 83.25 37.5L91.75 37.5A2 2 0 0 0 93.75 35.5Z"/><path class="mark-l" d="M6.25 89.75A4 4 0 0 0 10.25 93.75L35.5 93.75A2 2 0 0 0 37.5 91.75L37.5 83.25A2 2 0 0 0 35.5 81.25L20.25 81.25A1.5 1.5 0 0 1 18.75 79.75L18.75 64.5A2 2 0 0 0 16.75 62.5L8.25 62.5A2 2 0 0 0 6.25 64.5Z"/><path class="mark-l" d="M93.75 89.75A4 4 0 0 1 89.75 93.75L64.5 93.75A2 2 0 0 1 62.5 91.75L62.5 83.25A2 2 0 0 1 64.5 81.25L79.75 81.25A1.5 1.5 0 0 0 81.25 79.75L81.25 64.5A2 2 0 0 1 83.25 62.5L91.75 62.5A2 2 0 0 1 93.75 64.5Z"/><path class="mark-p" d="M36.14 37.34A4.5 4.5 0 0 1 42.83 33.4L65.63 46.07A4.5 4.5 0 0 1 65.63 53.93L42.83 66.6A4.5 4.5 0 0 1 36.14 62.66Z"/></g></svg></a>
