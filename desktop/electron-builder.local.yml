@@ -1,0 +1,7 @@
+# An app for the Mac that builds it.
+extends: ./electron-builder.yml
+mac:
+  target: [dir]
+  # "-" is a seal without a name on it, which an Apple silicon Mac needs to start any program at all. It needs no Apple account.
+  identity: '-'
+  hardenedRuntime: false

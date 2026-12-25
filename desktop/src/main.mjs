@@ -12,7 +12,7 @@ import { startServer } from './server.mjs';
 import { checkTools, listAccounts, withAccount } from './setup.mjs';
 import { createStore } from './store.mjs';
 
-const own = app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'stage');
+const own = app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'stage', process.arch);
 const at = (p) => path.join(own, p);
 // a scratch LaunchXd folder keeps the app's memory too, so that trying things out leaves the person's alone
 if (process.env.LAUNCHXD_HOME) app.setPath('userData', path.join(process.env.LAUNCHXD_HOME, 'mac-app'));

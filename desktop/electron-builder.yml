@@ -1,3 +1,4 @@
+# What every build has in common. electron-builder.local.yml is for this Mac, electron-builder.release.yml for other people's.
 appId: io.github.rishabh21g.launchxd
 productName: LaunchXd
 directories:
@@ -7,18 +8,14 @@ files:
   - src/**
   - ui/dist/**
 extraResources:
-  - from: stage
+  - from: stage/${arch}
     to: .
     filter: ['**/*']
 asar: true
 npmRebuild: false
 mac:
   category: public.app-category.video
-  target: [dir]
-  # No Apple account yet. "-" is an ad-hoc seal, which an Apple silicon Mac needs to start any program at all.
-  identity: '-'
-  hardenedRuntime: false
-  gatekeeperAssess: false
+  icon: resources/icon.png
   extendInfo:
     # a film is a folder: it can be dropped on the Dock icon, or opened with LaunchXd from Finder
     CFBundleDocumentTypes:

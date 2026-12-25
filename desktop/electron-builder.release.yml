@@ -1,0 +1,24 @@
+# An app for other people's Macs: signed, notarized and put in a draft release. RELEASE.md says what it needs first.
+# Every secret comes from the environment. Without a certificate the build stops: it never falls back to an unsigned app.
+extends: ./electron-builder.yml
+forceCodeSigning: true
+artifactName: LaunchXd-${version}-${arch}.${ext}
+mac:
+  target:
+    # the DMG is what people download, the zip is what the updater reads
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  notarize: true
+dmg:
+  title: LaunchXd ${version}
+  contents:
+    - { x: 150, y: 190 }
+    - { x: 390, y: 190, type: link, path: /Applications }
+publish:
+  provider: github
+  owner: rishabh21g
+  repo: launchxd
+  releaseType: draft

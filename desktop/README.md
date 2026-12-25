@@ -10,7 +10,7 @@ npm --prefix desktop start        # or run it without packing
 npm --prefix desktop test
 ```
 
-Not signed by Apple and not published yet: it opens on the Mac that built it.
+Not signed by Apple and not published yet: it opens on the Mac that built it. Releasing it is prepared in `RELEASE.md`.
 
 | | |
 |---|---|

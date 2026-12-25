@@ -15,8 +15,9 @@
   "scripts": {
     "ui": "../editor/node_modules/.bin/tsc -p ui && ../editor/node_modules/.bin/vite build ui --config ui/vite.config.mjs",
     "stage": "node scripts/prepare.mjs",
-    "pack": "npm run ui && npm run stage && electron-builder --mac dir --publish never",
+    "pack": "npm run ui && npm run stage && electron-builder --mac --publish never --config electron-builder.local.yml -c.extraMetadata.version=$(node -p \"require('../cli/package.json').version\")",
     "start": "npm run ui && npm run stage && electron .",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test \"test/*.test.mjs\"",
+    "release": "npm run ui && npm run stage arm64 && npm run stage x64 && electron-builder --mac --publish always --config electron-builder.release.yml -c.extraMetadata.version=$(node -p \"require('../cli/package.json').version\")"
   }
 }

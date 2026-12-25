@@ -1,4 +1,4 @@
-// Puts what the app carries into stage/: Node with npm, and the cli folder as npm would publish it.
+// Puts what the app carries into stage/<arch>/: Node with npm, and the cli folder as npm would publish it.
 //   node scripts/prepare.mjs [arm64|x64]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -7,7 +7,6 @@ import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CLI = path.join(ROOT, '..', 'cli');
-const STAGE = path.join(ROOT, 'stage');
 const CACHE = path.join(ROOT, '.cache');
 
 // From https://nodejs.org/dist/<version>/SHASUMS256.txt. A new version needs both sums.
@@ -37,6 +36,7 @@ async function nodeArchive(arch) {
 
 const arch = process.argv[2] ?? process.arch;
 if (!SUMS[arch]) throw new Error(`No Node for ${arch}.`);
+const STAGE = path.join(ROOT, 'stage', arch);
 const { name, file } = await nodeArchive(arch);
 
 for (const f of ['index.html', 'render/master.mjs']) {
