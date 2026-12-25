@@ -58,8 +58,11 @@ export type Look = {
   cutting: { pause: number; breath: number; fillers: string[] };
 };
 export type Style = { id: string; name: string; look: Look; savedAt: string | null };
-/** `wired` is whether the film reads its look from look.ts, `habits` how this film is cut. */
-export type Styles = { styles: Style[]; suggestions: { id: string; say: string }[]; look: Look; habits: Look['cutting']; wired: boolean; problem: string | null };
+/**
+ * `wired` is whether the film reads its look from look.ts, `habits` how this film is cut. `rev` is the version of look.ts:
+ * `look/set { base: rev, path: 'captions.size', value }` changes one value by hand and answers `{ rev }`.
+ */
+export type Styles = { styles: Style[]; suggestions: { id: string; say: string }[]; look: Look; rev: string | null; habits: Look['cutting']; wired: boolean; problem: string | null };
 /** One of the bundle's agents. */
 export type Skill = { name: string; title: string; about: string; builtIn?: boolean; ask?: string; installed: boolean };
 export type Scope = 'all' | 'film';
