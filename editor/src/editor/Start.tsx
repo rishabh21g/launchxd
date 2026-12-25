@@ -33,11 +33,11 @@ export function Start({ server }: { server: StartServer }) {
       <Art />
       <header className="relative flex h-14 items-center gap-2.5 px-5 text-sm">
         <img src="/mark.svg" alt="" className="size-5" />
-        <span className="font-heading text-base font-medium tracking-[-0.05em]">Launch<i className="font-accent text-lg leading-none font-normal">Xd</i></span>
+        <span className="font-heading text-base font-medium tracking-[-0.035em]">Launch<i className="font-accent text-[17px] leading-none font-normal">Xd</i></span>
         <AgentPicker server={server} />
       </header>
       <main className="relative mx-auto flex w-full max-w-[60rem] flex-col px-5 pt-[8vh] pb-20">
-        {server.make && <h1 className="text-center font-heading text-5xl leading-[1.08] font-medium tracking-[-0.06em] text-balance">{video ? <>Edit your <em>video</em></> : <>What are you <em>launching?</em></>}</h1>}
+        {server.make && <h1 className="text-center font-heading text-5xl leading-[1.08] font-medium tracking-[-0.035em] text-balance">{video ? <>Edit your <em>video</em></> : <>What are you <em>launching?</em></>}</h1>}
         {server.make ? (
           <div className="mx-auto mt-10 w-full max-w-md">
             <MakeCard make={server.make} onRestart={() => post('start/new')} />
@@ -104,7 +104,7 @@ export function Start({ server }: { server: StartServer }) {
             {/* both stay mounted, so looking at the other one loses nothing and stops no upload */}
             <Tabs variant="segmented" value={tab} onValueChange={setTab}>
               <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-                <h1 className="font-heading text-4xl leading-[1.05] font-normal tracking-[-0.06em] text-balance sm:text-5xl">{video ? <>Edit your <em>video</em></> : <>What are you <em>launching?</em></>}</h1>
+                <h1 className="font-heading text-4xl leading-[1.05] font-medium tracking-[-0.035em] text-balance sm:text-5xl">{video ? <>Edit your <em>video</em></> : <>What are you <em>launching?</em></>}</h1>
                 <TabsList aria-label="What to do">
                   <TabsTrigger value="film">
                     <IconMovie /> Make a film

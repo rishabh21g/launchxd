@@ -38,7 +38,7 @@ Violet is no longer part of the mark.
 
 ## Wordmark
 
-The name is "LaunchXd": "Launch" in Geist Mono Medium (500), tracked -0.05 em, and "Xd" in Instrument Serif
+The name is "LaunchXd": "Launch" in Schibsted Grotesk Medium (500), tracked -0.035 em, and "Xd" in Source Serif 4
 Italic, with capitals 1.06 times as high so both look the same size. Both fonts are under the SIL Open Font
 License, and the name is outlined to paths. In a lockup the name's cap height is half the mark's height, the caps
 are centred on the mark, and the name starts a quarter of the mark's width after the mark's box. The
@@ -46,9 +46,10 @@ lockup files carry 24 units of clear space on every side.
 
 ## Type
 
-- **Headings:** Geist Mono Regular, tracked about -0.06 em.
-- **The accent:** Instrument Serif Italic at 1.16 times the size, on one word of a heading, two at most.
-- **Reading text and controls:** Geist.
+- **Headings:** Schibsted Grotesk Medium, tracked about -0.035 em.
+- **The accent:** Source Serif 4 Italic at 1.04 times the size, on one word of a heading, two at most.
+- **Reading text and controls:** Schibsted Grotesk.
+- **Code, times and small labels:** Geist Mono.
 
 ## Use
 

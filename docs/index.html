@@ -21,7 +21,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='100' height='100'%3E%3Cpath d='M6.25 10.25A4 4 0 0 1 10.25 6.25L35.5 6.25A2 2 0 0 1 37.5 8.25L37.5 16.75A2 2 0 0 1 35.5 18.75L20.25 18.75A1.5 1.5 0 0 0 18.75 20.25L18.75 35.5A2 2 0 0 1 16.75 37.5L8.25 37.5A2 2 0 0 1 6.25 35.5Z' fill='%230D1012'/%3E%3Cpath d='M93.75 10.25A4 4 0 0 0 89.75 6.25L64.5 6.25A2 2 0 0 0 62.5 8.25L62.5 16.75A2 2 0 0 0 64.5 18.75L79.75 18.75A1.5 1.5 0 0 1 81.25 20.25L81.25 35.5A2 2 0 0 0 83.25 37.5L91.75 37.5A2 2 0 0 0 93.75 35.5Z' fill='%230D1012'/%3E%3Cpath d='M6.25 89.75A4 4 0 0 0 10.25 93.75L35.5 93.75A2 2 0 0 0 37.5 91.75L37.5 83.25A2 2 0 0 0 35.5 81.25L20.25 81.25A1.5 1.5 0 0 1 18.75 79.75L18.75 64.5A2 2 0 0 0 16.75 62.5L8.25 62.5A2 2 0 0 0 6.25 64.5Z' fill='%230D1012'/%3E%3Cpath d='M93.75 89.75A4 4 0 0 1 89.75 93.75L64.5 93.75A2 2 0 0 1 62.5 91.75L62.5 83.25A2 2 0 0 1 64.5 81.25L79.75 81.25A1.5 1.5 0 0 0 81.25 79.75L81.25 64.5A2 2 0 0 1 83.25 62.5L91.75 62.5A2 2 0 0 1 93.75 64.5Z' fill='%230D1012'/%3E%3Cpath d='M36.14 37.34A4.5 4.5 0 0 1 42.83 33.4L65.63 46.07A4.5 4.5 0 0 1 65.63 53.93L42.83 66.6A4.5 4.5 0 0 1 36.14 62.66Z' fill='%23FF5B2E'/%3E%3C/svg%3E%0A">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@1,8..60,400&display=swap" rel="stylesheet">
   <style>
     /* Brand and semantic tokens. Components use these only. */
     :root {
@@ -74,9 +74,9 @@
       --ed-raised: color-mix(in srgb, var(--ink) 84%, var(--paper));
       --ed-film: linear-gradient(180deg, var(--paper) 40%, color-mix(in srgb, var(--flare) 24%, var(--paper)) 100%);
 
-      --sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --sans: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
       --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      --serif: "Instrument Serif", Georgia, serif;
+      --serif: "Source Serif 4", Georgia, serif;
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
@@ -167,18 +167,18 @@
     .mark-p { fill: var(--flare); }
     .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
     .brand svg { width: 26px; height: 26px; flex: none; }
-    .brand span { font: 500 18px/1 var(--mono); letter-spacing: -0.05em; }
-    .brand i { font: italic 400 1.2em/1 var(--serif); letter-spacing: -0.01em; }
+    .brand span { font: 500 18px/1 var(--sans); letter-spacing: -0.035em; }
+    .brand i { font: italic 400 1.06em/1 var(--serif); letter-spacing: -0.01em; }
 
     /* Shared bits */
     .label {
       display: inline-flex; align-items: center; height: 26px; padding: 0 14px;
       font: 400 13px/1 var(--mono); background: var(--faint); color: var(--subtle); border-radius: 2px;
     }
-    h1, h2, h3 { margin: 0; font-family: var(--mono); }
+    h1, h2, h3 { margin: 0; font-family: var(--sans); }
     /* the one word a heading leans on. The serif is drawn smaller than the mono beside it */
-    :is(h1, h2) em { font: italic 400 1.16em/1 var(--serif); letter-spacing: -0.02em; }
-    h2 { font-size: 30px; font-weight: 400; letter-spacing: -0.055em; line-height: 1.2; color: var(--text); }
+    :is(h1, h2) em { font: italic 400 1.04em/1 var(--serif); letter-spacing: -0.02em; }
+    h2 { font-size: 30px; font-weight: 500; letter-spacing: -0.035em; line-height: 1.2; color: var(--text); }
     @media (max-width: 560px) { h2 { font-size: 24px; } }
     .hl {
       background: var(--hl-bg); color: var(--hl-text); padding: 0 .16em;
@@ -282,7 +282,7 @@
     .support .cup { color: var(--chai); }
 
     h1 {
-      margin: 28px auto 22px; font-weight: 400; letter-spacing: -0.065em; line-height: 1.2;
+      margin: 28px auto 22px; font-weight: 500; letter-spacing: -0.035em; line-height: 1.2;
       font-size: clamp(24px, 6.6vw, 66px);
     }
     .lede { margin: 0 auto 30px; max-width: 560px; color: var(--muted); font-size: clamp(17px, 2.2vw, 19px); }
@@ -318,7 +318,7 @@
       background: var(--stat-bg); color: var(--on-dark);
       -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
     }
-    .stat b { display: block; font: 400 32px/1.1 var(--mono); letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
+    .stat b { display: block; font: 400 32px/1.1 var(--sans); letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
     .stat span { display: block; margin-top: 6px; font: 400 12px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--on-dark-muted); }
 
     @media (max-width: 560px) {
@@ -353,7 +353,7 @@
     .ed > li { display: flex; flex-direction: column; min-width: 0; }
     .ed-cap { margin: 0 0 16px; }
     .ed-cap .n { font: 400 12px/1 var(--mono); color: var(--subtle); }
-    .ed-cap h3 { margin: 8px 0 4px; font-size: 19px; font-weight: 500; letter-spacing: -0.045em; line-height: 1.3; }
+    .ed-cap h3 { margin: 8px 0 4px; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.3; }
     .ed-cap p { margin: 0; color: var(--muted); font-size: 15px; }
     .ed-win {
       flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 4px;
@@ -367,16 +367,16 @@
     .ed-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .ed-end { margin-left: auto; }
     .ed-top { height: 28px; padding: 0 6px; }
-    .ed-top b { font: 500 13px/1 var(--mono); letter-spacing: -0.05em; }
-    .ed-top b i { font: italic 400 1.2em/1 var(--serif); letter-spacing: -0.01em; }
+    .ed-top b { font: 500 13px/1 var(--sans); letter-spacing: -0.035em; }
+    .ed-top b i { font: italic 400 1.06em/1 var(--serif); letter-spacing: -0.01em; }
     .ed-panel { min-width: 0; background: var(--ed-panel); border: 1px solid var(--foot-line); border-radius: 4px; overflow: hidden; }
     .ed-btn {
       display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 4px;
       background: var(--ed-raised); border: 1px solid var(--foot-line); font-weight: 500; white-space: nowrap;
     }
     .ed-btn.go { background: var(--flare); border-color: var(--flare); color: var(--ink); }
-    .ed-ask { margin: auto 0; padding: 22px 4px 18px; text-align: center; font-family: var(--mono); font-size: 21px; font-weight: 400; letter-spacing: -0.06em; line-height: 1.2; }
-    .ed-ask em { font: italic 400 1.16em/1 var(--serif); letter-spacing: -0.02em; }
+    .ed-ask { margin: auto 0; padding: 22px 4px 18px; text-align: center; font-family: var(--sans); font-size: 21px; font-weight: 500; letter-spacing: -0.035em; line-height: 1.2; }
+    .ed-ask em { font: italic 400 1.04em/1 var(--serif); letter-spacing: -0.02em; }
     .ed-brief { padding: 14px 14px 18px; font-size: 14px; }
     .ed-line { height: 40px; padding: 0 14px; border-top: 1px solid var(--foot-line); }
     .ed-line b { width: 68px; flex: none; font-weight: 500; }
@@ -490,7 +490,7 @@
     .step:hover { opacity: .75; }
     .step[aria-pressed="true"] { opacity: 1; }
     .step-n { display: block; font: 400 12px/1 var(--mono); color: var(--subtle); margin-bottom: 8px; }
-    .step-t { font-family: var(--mono); font-size: 19px; font-weight: 500; letter-spacing: -0.045em; line-height: 1.3; padding: 0 .14em; margin-left: -.14em; }
+    .step-t { font-family: var(--sans); font-size: 19px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.3; padding: 0 .14em; margin-left: -.14em; }
     .step[aria-pressed="true"] .step-t { background: var(--mark-bg); }
     .step-d { display: block; margin-top: 6px; color: var(--muted); font-size: 15px; }
     .step::before {
@@ -514,7 +514,7 @@
     .cell { border: 1px dashed var(--line); background: var(--cell); padding: 26px 24px; border-radius: 2px; }
     .ico { display: inline-grid; place-items: center; width: 36px; height: 36px; color: var(--flare); border: 1px solid var(--line-soft); border-radius: 2px; background: var(--bg); }
     .ico svg { width: 18px; height: 18px; }
-    .cell h3 { margin: 18px 0 8px; font: 500 15px/1.3 var(--mono); letter-spacing: 0; }
+    .cell h3 { margin: 18px 0 8px; font: 500 15px/1.3 var(--sans); letter-spacing: 0; }
     .cell h3 code { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--subtle); }
     .cell p { margin: 0; color: var(--muted); font-size: 15px; }
 
@@ -524,7 +524,7 @@
     @media (min-width: 960px) { .row4 { grid-template-columns: repeat(4, 1fr); } }
     .row4 > div { border-top: 1px dashed var(--line); padding-top: 20px; }
     .row4 .n { font: 400 12px/1 var(--mono); color: var(--flare); }
-    .row4 h3 { margin: 12px 0 6px; font-size: 15px; font-weight: 500; letter-spacing: -0.045em; }
+    .row4 h3 { margin: 12px 0 6px; font-size: 15px; font-weight: 500; letter-spacing: -0.02em; }
     .row4 p { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
     .prompt {
       margin: 40px auto 0; max-width: 760px; padding: 16px 18px; border: 1px dashed var(--line); border-radius: 2px;
@@ -592,7 +592,7 @@
     .legal { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--foot-line); font: 400 13px/1 var(--mono); color: var(--foot-muted); }
     .legal a { color: inherit; }
     .giant { display: block; width: calc(100% - 32px); max-width: 980px; height: auto; margin: 24px auto 0; }
-    .giant text { fill: none; stroke: var(--foot-mark); stroke-width: 1.4; stroke-dasharray: 5 6; font-family: var(--mono); font-weight: 500; }
+    .giant text { fill: none; stroke: var(--foot-mark); stroke-width: 1.4; stroke-dasharray: 5 6; font-family: var(--sans); font-weight: 500; }
   </style>
 </head>
 <body>
