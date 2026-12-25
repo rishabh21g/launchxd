@@ -35,13 +35,18 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
   const [name, setName] = useState('');
   const [choices, setChoices] = useState(last);
   const choose = (patch: object) => setChoices((c) => ({ ...c, ...patch }));
+  // a camera has blurred the person's own video already, and took only so many pictures of it: more of them move only what is on top
+  const blurs = !(server.footage && film?.film === 'main');
   const short = film ? Math.min(film.width, film.height) : 1080;
   const sizes = [{ value: 'film', label: `${short}p` }, ...LARGER.filter((s) => s.short > short)];
-  const rates = [...(film && film.fps * 2 <= 60 ? [{ value: '60', label: `${film.fps * Math.floor(60 / film.fps)} fps` }] : []), { value: 'film', label: `${film?.fps ?? 30} fps` }];
+  const own = film?.fps ?? 30;
+  // as the master does it: whole multiples of the film's own rate, so one that gives no more than its own is left out
+  const rates = [
+    ...[120, 60].map((aim) => ({ value: String(aim), fps: own * Math.floor(aim / own) })).filter((r) => r.fps > own).map(({ value, fps }) => ({ value, label: `${fps} fps`, description: value === '120' ? (blurs ? 'larger file' : 'for titles and zooms') : undefined })),
+    { value: 'film', label: `${own} fps` },
+  ];
   // one that this film does not have is as good as its own
   const has = (all: { value: string }[], v: string) => (all.some((a) => a.value === v) ? v : 'film');
-  // a camera has blurred the person's own video already
-  const blurs = !(server.footage && film?.film === 'main');
   const [busy, setBusy] = useState(false);
   const [, tick] = useState(0);
 
@@ -95,7 +100,7 @@ export function ExportButton({ server, film, blocked, open, onOpen, asked }: Pro
         <DialogContent variant="scrollable">
           <DialogHeader>
             <DialogTitle>{running ? 'Exporting your video' : 'Export the video'}</DialogTitle>
-            <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : 'A long film can take many minutes, and 4K much longer.'}</DialogDescription>
+            <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : 'A long film can take many minutes, and 4K or 120 fps much longer.'}</DialogDescription>
           </DialogHeader>
           <form
             className="flex min-h-0 flex-1 flex-col"

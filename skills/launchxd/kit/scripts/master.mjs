@@ -2,12 +2,14 @@
 // master.mjs: the finished video. `frames.mjs final` and the editor's Export both run this, so both give the same file.
 //
 //   node scripts/master.mjs [--film main] [--out out/main.mp4] [--range 0-199] [--muted] [--fast]
-//                          [--scale 2] [--own-fps] [--quality small|high|best]
+//                          [--scale 2] [--fps 120 | --own-fps] [--quality small|high|best]
 //
 // Smooth motion: 60 pictures a second from a 30 fps film, drawn and not guessed (see master.tsx), and a camera's shutter
 // blur on every picture where something moves: 8 moments of it averaged. --fast leaves the blur out. So does a film that
 // edits a person's own video (it has a cut.ts): a camera blurred that already.
 // --scale 2 draws a 1080p film in 4K: type and shapes stay sharp. --own-fps keeps the film's own frame rate.
+// --fps 120 aims higher than 60. The film's frames are divided evenly, so the rate is the largest whole multiple of its own
+// that is not over the aim: 24 and 30 give 120, 25 gives 100 (and 50 for 60). It is never under the film's own.
 // Uses only Node and FFmpeg beside the film's own Remotion, so the editor can run its copy on a film with an older kit.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,7 +20,8 @@ import { fileURLToPath } from 'node:url';
 const SAMPLES = 8;
 /**
  * Grey levels (0-255) one part of the picture (120 px wide) has to change by before it is worth blurring: what one strong
- * edge gives when it travels 2 px. Slower than that, the blur is under a pixel and cannot be seen.
+ * edge gives when it travels 2 px. Slower than that, the blur is under a pixel and cannot be seen. It holds at any frame
+ * rate: the shutter is open for half a picture's time, so the blur is half of what moves between two pictures at 120 too.
  */
 const MOVES = 3;
 /** How closely the file keeps to the picture (lower is closer, and larger), and the pictures it is made from. */
@@ -197,8 +200,9 @@ export function smoothJoins(wav, seconds, ms = 4) {
 }
 
 /** Renders a film of the project in this folder to `out`. `range` is in the film's own frames, "0-199". */
-export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false, scale = 1, ownFps = false, quality = 'high' }) {
+export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false, scale = 1, fps = 60, ownFps = false, quality = 'high' }) {
   if (!(scale >= 1 && scale <= 4)) fail('--scale needs a number from 1 to 4');
+  if (!(fps >= 1 && fps <= 120)) fail('--fps needs a number from 1 to 120');
   const { crf, jpeg } = QUALITY[quality] ?? fail(`--quality is one of ${Object.keys(QUALITY).join(', ')}`);
   const m = range === undefined ? null : (/^(\d+)-(\d+)$/.exec(range) ?? fail('--range needs the first and last frame, such as 0-199'));
   const cut = cutFile(film);
@@ -224,7 +228,7 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
   const file = (name) => path.join(work, name);
   const remotion = (a) => run(process.execPath, [cli, ...a]);
   const flags = remotionFlags();
-  const base = { film, own: ownFps, ...(m ? { range: [Number(m[1]), Number(m[2])] } : {}) };
+  const base = { film, own: ownFps, aim: fps, ...(m ? { range: [Number(m[1]), Number(m[2])] } : {}) };
   const props = (name, extra) => {
     fs.writeFileSync(file(name), JSON.stringify({ ...base, ...extra }));
     return `--props=${file(name)}`;
@@ -266,7 +270,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const args = process.argv.slice(2);
   const opt = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
   try {
-    await renderMaster({ film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast'), scale: Number(opt('scale') ?? 1), ownFps: args.includes('--own-fps'), quality: opt('quality') });
+    await renderMaster({ film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast'), scale: Number(opt('scale') ?? 1), fps: Number(opt('fps') ?? 60), ownFps: args.includes('--own-fps'), quality: opt('quality') });
   } catch (e) {
     console.error(e.message);
     process.exit(1);

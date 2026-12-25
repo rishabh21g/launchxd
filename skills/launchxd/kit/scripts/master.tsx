@@ -1,16 +1,16 @@
-// What master.mjs renders: the film at 60 pictures a second, though it is written for fewer. The film keeps its own clock
+// What master.mjs renders: the film at 60 pictures a second (or up to 120), though it is written for fewer. The film keeps its own clock
 // (its frame numbers, its fps) and is asked for the moments between its frames, so no timing in it changes.
 import React from 'react';
 import { Composition, getInputProps, Internals, registerRoot, Sequence, useCurrentFrame } from 'remotion';
 import { FILMS } from '../src/films';
 
-type Props = { film?: string; range?: [number, number]; /** runs of pictures to draw, first and last */ runs?: [number, number][]; samples?: number; /** the film's own frame rate, not 60 */ own?: boolean };
-const { film: id = 'main', range, runs, samples = 1, own } = getInputProps() as Props;
+type Props = { film?: string; range?: [number, number]; /** runs of pictures to draw, first and last */ runs?: [number, number][]; samples?: number; /** pictures a second to come as near to as the film can, from below */ aim?: number; /** the film's own frame rate instead */ own?: boolean };
+const { film: id = 'main', range, runs, samples = 1, aim = 60, own } = getInputProps() as Props;
 const film = FILMS[id];
 if (!film) throw new Error(`no film named ${id} in src/films.ts`);
 
-/** Pictures per film frame: 30 fps gives 60, 24 gives 48, 60 stays. */
-const times = own ? 1 : Math.max(1, Math.floor(60 / film.fps));
+/** Pictures per film frame: 30 fps gives 60, 24 gives 48, 60 stays. Aiming for 120: 30 and 24 give 120, 25 gives 100. */
+const times = own ? 1 : Math.max(1, Math.floor(aim / film.fps));
 /** How much of a picture's time the shutter is open: half, as on a film camera. */
 const SHUTTER = 0.5;
 const [first, last] = range ?? [0, film.duration - 1];

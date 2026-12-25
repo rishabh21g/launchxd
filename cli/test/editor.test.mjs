@@ -452,11 +452,20 @@ describe('exporting', () => {
     for (const short of [2160, 4000, 0, NaN, undefined]) assert.deepEqual(choiceFlags({ ...usual, size: '4k' }, short), ['--quality', 'high'], String(short));
     assert.deepEqual(readChoices(null), usual);
   });
+  test('at 120 fps only when it is asked for, and then kept', async () => {
+    assert.deepEqual(choiceFlags(readChoices({}), 1080), ['--quality', 'high']);
+    await begin();
+    await post('export/start', { film: 'main', folder: temp(), name: 'x', short: 1080, fps: '120' });
+    await ended();
+    assert.deepEqual(ran[0].slice(4, -2), ['--quality', 'high', '--fps', '120']);
+    assert.equal((await hello()).export.choices.fps, '120');
+  });
   test('the choices can be said in the chat', () => {
     const none = { folder: null, name: null };
     assert.deepEqual(exportRequest('Export in 4K'), { ...none, size: '4k' });
     assert.deepEqual(exportRequest('export the video in 4k at 30 fps to ~/Desktop as launch'), { folder: '~/Desktop', name: 'launch', size: '4k', fps: 'film' });
     assert.deepEqual(exportRequest('Render it at 60fps in the best quality, please'), { ...none, fps: '60', quality: 'best' });
+    assert.deepEqual(exportRequest('export the video at 120 fps'), { ...none, fps: '120' });
     assert.deepEqual(exportRequest('export the video without motion blur.'), { ...none, blur: false });
     for (const t of ['make the title 4k', 'show the logo in 4k', 'render the logo without blur']) assert.equal(exportRequest(t), null, t);
   });

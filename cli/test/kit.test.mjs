@@ -61,3 +61,9 @@ test('the master blurs every picture that moves, and only those', () => {
   assert.deepEqual(movingRuns([0, 0, 0, 9, 0, 0, 0, 5, 5, 0]), [[2, 3], [6, 8]]);
   assert.deepEqual(movingRuns([0, 0.5, 0.2]), []);
 });
+test('the master takes a frame rate it can aim for, and refuses any other', () => {
+  // there is no film here: a rate that is taken gets as far as looking for Remotion
+  const master = (...a) => spawnSync(process.execPath, [path.join(kit, 'master.mjs'), ...a], { cwd: dir, encoding: 'utf8' }).stderr;
+  for (const a of [[], ['--fps', '120'], ['--fps', '60']]) assert.match(master(...a), /Remotion is not installed/, a.join(' '));
+  for (const v of ['0', '-60', '240', 'fast', '--muted']) assert.match(master('--fps', v), /--fps needs a number from 1 to 120/, v);
+});

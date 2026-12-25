@@ -37,14 +37,14 @@ export function readName(text) {
 }
 
 /** What can be chosen for the file. The first of each is what is used until the person picks another. */
-const CHOICES = { size: ['film', '1440p', '4k'], fps: ['60', 'film'], quality: ['high', 'best', 'small'], blur: [true, false] };
+const CHOICES = { size: ['film', '1440p', '4k'], fps: ['60', '120', 'film'], quality: ['high', 'best', 'small'], blur: [true, false] };
 const SHORT = { '1440p': 1440, '4k': 2160 };
 /** Every choice, from any value: one that is not known is the first. */
 export const readChoices = (b) => Object.fromEntries(Object.entries(CHOICES).map(([key, all]) => [key, all.includes(b?.[key]) ? b[key] : all[0]]));
 /** The master's flags for them. `short` is the film's shorter side: a film is drawn larger, never smaller. */
 export function choiceFlags({ size, fps, quality, blur }, short) {
   const scale = SHORT[size] && short > 0 ? Math.min(4, Math.max(1, SHORT[size] / short)) : 1;
-  return ['--quality', quality, ...(scale > 1 ? ['--scale', String(scale)] : []), ...(fps === 'film' ? ['--own-fps'] : []), ...(blur ? [] : ['--fast'])];
+  return ['--quality', quality, ...(scale > 1 ? ['--scale', String(scale)] : []), ...(fps === 'film' ? ['--own-fps'] : fps === '120' ? ['--fps', '120'] : []), ...(blur ? [] : ['--fast'])];
 }
 
 /** Takes what is said about the file out of a request: "in 4K", "at 30 fps", "in the best quality", "without motion blur". */
@@ -52,7 +52,7 @@ function saidChoices(text) {
   const found = {};
   const take = (re, read) => (text = text.replace(re, (...m) => (Object.assign(found, read(m[1]?.toLowerCase())), '')));
   take(/,? (?:in|at|and) (4k|2160p|1440p|2k)(?: resolution)?(?=[\s,.!?]|$)/i, (v) => ({ size: /^(4k|2160p)$/.test(v) ? '4k' : '1440p' }));
-  take(/,? (?:in|at|with|and) (30|60) ?fps(?=[\s,.!?]|$)/i, (v) => ({ fps: v === '60' ? '60' : 'film' }));
+  take(/,? (?:in|at|with|and) (30|60|120) ?fps(?=[\s,.!?]|$)/i, (v) => ({ fps: v === '30' ? 'film' : v }));
   take(/,? (?:in|at|with|and) (?:the )?(best|highest|max(?:imum)?|high) quality(?=[\s,.!?]|$)/i, (v) => ({ quality: v === 'high' ? 'high' : 'best' }));
   take(/,? (?:without|with no) (motion blur|blur)(?=[\s,.!?]|$)/i, () => ({ blur: false }));
   return { text, found };

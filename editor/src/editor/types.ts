@@ -94,8 +94,8 @@ export type Make = {
   board: Board;
   steps: { id: string; label: string; state: 'done' | 'now' | 'next' }[];
 };
-/** What the exported file is like. `film` keeps the film's own size or frame rate. */
-export type Choices = { size: 'film' | '1440p' | '4k'; fps: '60' | 'film'; quality: 'high' | 'best' | 'small'; blur: boolean };
+/** What the exported file is like. `film` keeps the film's own size or frame rate; another rate is the nearest the film can give, from below. */
+export type Choices = { size: 'film' | '1440p' | '4k'; fps: '60' | '120' | 'film'; quality: 'high' | 'best' | 'small'; blur: boolean };
 export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped'; film: string; file: string | null; error: string | null; at: number } | null; folder: string; /** as they were for the last export */ choices: Choices; browse: boolean };
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
