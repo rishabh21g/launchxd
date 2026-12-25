@@ -1,5 +1,6 @@
-import { IconArrowUp, IconMovie, IconPaperclip, IconPhoto, IconX } from '@tabler/icons-react';
-import { useState } from 'react';
+import { IconArrowUp, IconMovie, IconPaperclip, IconPhoto } from '@tabler/icons-react';
+import { type ReactNode, useId, useState } from 'react';
+import { Badge } from '@/components/wensity/badge';
 import { Button } from '@/components/wensity/button';
 import { Textarea } from '@/components/wensity/text-area';
 import { Chip } from './Chip';
@@ -21,12 +22,17 @@ type Props = {
   onEscape?: () => void;
   /** what can be typed after a slash, skills included */
   commands?: Menu['commands'];
+  /** the words get a line of their own, with everything else in a row under them */
+  tall?: boolean;
+  /** choices shown in that row */
+  controls?: ReactNode;
 };
 
 const MOST = 40;
 
 /** The box a change is typed into. Enter sends; Shift+Enter makes a new line. A chosen piece can go without words. */
-export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSend, takesDrops = false, onEscape, commands = [] }: Props) {
+export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSend, takesDrops = false, onEscape, commands = [], tall = false, controls }: Props) {
+  const list = useId();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const files = useAttachments(6);
@@ -50,14 +56,11 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
     setSending(false);
   };
   return (
-    <div data-surface="field" className={`rounded-lg border p-1.5 ${over ? 'ring-2 ring-primary' : ''}`}>
+    <div data-surface="field" className={`@container rounded-lg border p-1.5 ${over ? 'ring-2 ring-primary' : 'has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring'}`}>
       {piece && (
-        <span className="mb-1 ml-1 inline-flex items-center gap-1 rounded-md bg-primary/15 py-0.5 pr-0.5 pl-2 text-xs font-medium text-primary">
+        <Badge variant="brand" size="sm" radius="sm" className="mb-1 ml-1" onRemove={onDropPiece} removeLabel={`Do not use ${piece}`}>
           {piece}
-          <button type="button" aria-label={`Do not use ${piece}`} className="rounded p-0.5 outline-none hover:bg-primary/20 focus-visible:ring-2 focus-visible:ring-ring" onClick={onDropPiece}>
-            <IconX className="size-3" />
-          </button>
-        </span>
+        </Badge>
       )}
       {(files.images.length > 0 || files.clip || files.adding) && (
         <div className="mb-1 flex flex-wrap gap-1.5 px-1">
@@ -65,14 +68,15 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
             <Chip key={i.id} icon={IconPhoto} name={i.name} onRemove={() => files.dropImage(i.id)} />
           ))}
           {files.clip && <Chip icon={IconMovie} name={files.clip.name} onRemove={files.dropClip} />}
-          {files.adding && <span className="py-1 text-xs text-muted-foreground">Adding</span>}
+          {files.adding && <span className="py-1 text-xs text-muted-foreground">Adding…</span>}
         </div>
       )}
       {found.length > 0 && (
-        <ul role="listbox" aria-label="Commands and skills" className="mb-1 max-h-60 overflow-y-auto border-b pb-1 text-sm">
+        <ul id={list} role="listbox" aria-label="Commands and skills" className="mb-1 max-h-60 overflow-y-auto border-b pb-1 text-sm">
           {found.map((c, i) => (
             <li
               key={c.name}
+              id={`${list}-${i}`}
               role="option"
               aria-selected={i === at}
               ref={i === at ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
@@ -89,10 +93,7 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
           ))}
         </ul>
       )}
-      <div className="flex items-end gap-1.5">
-        <FileButton size="icon" variant="ghost" title="Add pictures or a reference clip" aria-label="Add pictures or a reference clip" accept="image/*,video/*,.mkv" multiple onFiles={(f) => void files.add(f)}>
-          <IconPaperclip />
-        </FileButton>
+      <div className={`flex items-end gap-1 ${tall ? 'flex-wrap' : ''}`}>
         <Textarea
           id={id}
           autoFocus={autoFocus}
@@ -103,8 +104,12 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
           value={text}
           placeholder={placeholder}
           aria-label={placeholder}
-          textareaClassName="px-2 py-1.5 focus:ring-0 focus:ring-offset-0 border-0 hover:bg-transparent"
-          style={{ minHeight: 36 }}
+          autoComplete="off"
+          aria-controls={found.length ? list : undefined}
+          aria-activedescendant={found.length ? `${list}-${at}` : undefined}
+          containerClassName={tall ? undefined : 'min-w-0 flex-1'}
+          textareaClassName="px-2 py-1 focus:ring-0 focus:ring-offset-0 border-0 hover:bg-transparent"
+          style={{ minHeight: 32 }}
           onChange={(e) => {
             setText(e.target.value);
             setAt(0);
@@ -136,7 +141,11 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
             }
           }}
         />
-        <Button size="icon" aria-label="Send" disabled={!ready} onClick={send}>
+        <FileButton size="sm" variant="ghost" className="w-8 px-0" title="Add pictures or a reference clip" aria-label="Add pictures or a reference clip" accept="image/*,video/*,.mkv" multiple onFiles={(f) => void files.add(f)}>
+          <IconPaperclip />
+        </FileButton>
+        {tall && <div className="flex min-w-0 flex-1 items-center">{controls}</div>}
+        <Button size="sm" className="w-8 px-0" aria-label="Send" disabled={!ready} onClick={send}>
           <IconArrowUp />
         </Button>
       </div>

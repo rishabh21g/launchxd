@@ -1,9 +1,13 @@
+import { IconArrowDown } from '@tabler/icons-react';
+import { Button } from '@/components/wensity/button';
+import { About } from './About';
 import { ChatOptions } from './ChatOptions';
 import { Composer } from './Composer';
-import { Edits } from './Edits';
+import { Edits, NoEdits } from './Edits';
 import { MakeCard } from './MakeCard';
 import type { Edit, FilmServer, Make, Selection } from './types';
 import type { Files } from './useAttachments';
+import { useFollow } from './useFollow';
 import type { Stage } from './useStage';
 
 export type ChatProps = {
@@ -20,18 +24,48 @@ export type ChatProps = {
   onSeek: (e: Edit) => void;
 };
 
-/** The conversation about the film, and the box a change is typed into. */
+/** The conversation about the film, oldest first, and the box a change is typed into. */
 export function Chat({ server, making, follow, onFollow, stage, piece, onDropPiece, onSend, onSeek }: ChatProps) {
+  const { scroller, content, away, onScroll, toNewest } = useFollow();
+  const { edits, footage, full, options, menu } = server;
+  const send = async (request: string, selection: Selection | null, files?: Files) => {
+    const sent = await onSend(request, selection, files);
+    // who sends something wants to see it, also when they were reading further up
+    if (sent) toNewest();
+    return sent;
+  };
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {making && <MakeCard make={making} follow={follow} onFollow={onFollow} />}
-        {(server.edits.length > 0 || !making) && <Edits edits={server.edits} onSeek={onSeek} footage={server.footage} onAsk={(t) => onSend(t, null)} />}
-        {server.make?.status === 'done' && <MakeCard make={server.make} />}
+      <div className="relative min-h-0 flex-1">
+        <div ref={scroller} onScroll={onScroll} className="h-full overflow-x-hidden overflow-y-auto overscroll-contain">
+          <div ref={content} role="log" aria-label="Conversation" className="flex min-h-full flex-col justify-end gap-6 px-3.5 py-4">
+            {server.make?.status === 'done' && <MakeCard make={server.make} plain />}
+            {edits.length > 0 && <Edits edits={edits} onSeek={onSeek} />}
+            {!edits.length && !making && <NoEdits footage={footage} onAsk={(t) => send(t, null)} />}
+            {making && <MakeCard make={making} follow={follow} onFollow={onFollow} plain />}
+          </div>
+        </div>
+        {away && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+            <Button size="sm" variant="secondary" className="pointer-events-auto" onClick={toNewest}>
+              <IconArrowDown aria-hidden /> Newest
+            </Button>
+          </div>
+        )}
       </div>
-      <div className="shrink-0 border-t p-2.5">
-        <Composer id="change" piece={piece} onDropPiece={onDropPiece} placeholder={piece ? 'Click where it goes, or say it here' : server.footage ? 'Say a change, like “cut the pauses”' : server.full ? 'Ask, say a change, or type / for skills' : 'Say a change, or “export”'} takesDrops={!stage.selection} commands={server.menu?.commands} onSend={(t, files) => onSend(t, stage.selection, files)} />
-        {server.full && server.options && <ChatOptions options={server.options} menu={server.menu ?? null} />}
+      <div className="shrink-0 px-2.5 pt-1.5 pb-2.5">
+        <About stage={stage} />
+        <Composer
+          id="change"
+          tall
+          controls={full && options && <ChatOptions options={options} menu={menu ?? null} />}
+          piece={piece}
+          onDropPiece={onDropPiece}
+          placeholder={piece ? 'Click where it goes, or say it' : full ? 'Say a change, or / for skills' : 'Say a change, or “export”'}
+          takesDrops={!stage.selection}
+          commands={menu?.commands}
+          onSend={(t, files) => send(t, stage.selection, files)}
+        />
       </div>
     </div>
   );

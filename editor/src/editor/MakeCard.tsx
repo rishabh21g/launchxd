@@ -14,8 +14,8 @@ const TITLE: Record<Make['status'], string> = { running: 'Making your film', sto
 const VIDEO_TITLE: typeof TITLE = { ...TITLE, running: 'Getting your video ready', done: 'Your video is ready' };
 
 /** How the film is coming along, and what to do when it stops. */
-type Props = { make: Make; onRestart?: () => void; follow?: boolean; onFollow?: (on: boolean) => void };
-export function MakeCard({ make, onRestart, follow, onFollow }: Props) {
+type Props = { make: Make; onRestart?: () => void; follow?: boolean; onFollow?: (on: boolean) => void; /** a message in the chat rather than a card */ plain?: boolean };
+export function MakeCard({ make, onRestart, follow, onFollow, plain }: Props) {
   const [busy, setBusy] = useState(false);
   const act = async (path: string, body?: object) => {
     setBusy(true);
@@ -32,11 +32,11 @@ export function MakeCard({ make, onRestart, follow, onFollow }: Props) {
   const drawn = scenes.filter((s) => s.drawn).length;
   const resting = make.status === 'stopped' || make.status === 'failed';
   return (
-    <section data-surface="panel" className="relative m-3 rounded-lg border p-4 text-sm" aria-live="polite">
-      {make.status === 'running' && <BorderBeam size={70} duration={6} colorFrom="var(--flare)" colorTo="var(--paper)" />}
-      <h2 className="font-heading text-base font-medium tracking-[-0.02em]">{(make.kind === 'video' ? VIDEO_TITLE : TITLE)[make.status]}</h2>
+    <section data-surface={plain ? undefined : 'panel'} className={`relative text-sm ${plain ? '' : 'm-3 rounded-lg border p-4'}`} aria-live="polite">
+      {!plain && make.status === 'running' && <BorderBeam size={70} duration={6} colorFrom="var(--flare)" colorTo="var(--paper)" />}
+      <h2 className={`font-medium ${plain ? '' : 'font-heading text-base tracking-[-0.02em]'}`}>{(make.kind === 'video' ? VIDEO_TITLE : TITLE)[make.status]}</h2>
       {make.status === 'done' ? (
-        <p className="mt-1.5 whitespace-pre-wrap text-muted-foreground select-text"><Said text={make.summary} /></p>
+        <p className="mt-1.5 leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground select-text"><Said text={make.summary} /></p>
       ) : (
         <ol className="mt-3 flex flex-col gap-2.5">
           {make.steps.map((s) => {
@@ -63,7 +63,9 @@ export function MakeCard({ make, onRestart, follow, onFollow }: Props) {
       {make.error && !make.chrome && <p className="mt-3 max-h-40 overflow-auto text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{make.error}</p>}
       {make.status === 'running' && make.log.length > 1 && (
         <Collapsible className="mt-3">
-          <CollapsibleTrigger>What it has done</CollapsibleTrigger>
+          <CollapsibleTrigger className="w-fit">
+            <span className="text-xs font-normal text-muted-foreground">What it has done</span>
+          </CollapsibleTrigger>
           <CollapsibleContent>
           <ol className="space-y-1 border-l pl-3 text-xs text-muted-foreground">
             {make.log.map((l) => (
@@ -77,7 +79,7 @@ export function MakeCard({ make, onRestart, follow, onFollow }: Props) {
         </Collapsible>
       )}
       {make.status === 'running' && (
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => act('make/stop')}>
           <IconPlayerStopFilled /> Stop
         </Button>
