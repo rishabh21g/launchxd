@@ -13,6 +13,8 @@ html{cursor:crosshair;user-select:none;-webkit-user-select:none}
 window.remotion_staticBase='/public'
 // here and not in stage.js: a film that throws while it loads stops that file before any of it runs
 const q=new URLSearchParams(location.search)
+// the browser's note that a size changed twice in one frame, as when the window is resized: the film goes on
+addEventListener('error',e=>/^ResizeObserver loop/.test(e.message)&&e.stopImmediatePropagation())
 addEventListener('error',e=>parent.postMessage({from:'launchxd-stage',build:q.get('build'),type:'error',message:String(e.message||'The film could not be loaded.').slice(0,600)},q.get('page')??location.origin))
 </script>
 <script type="module" src="/stage/stage.js"></script>

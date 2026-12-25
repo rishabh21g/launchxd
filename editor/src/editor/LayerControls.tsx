@@ -199,7 +199,7 @@ export function LayerList({ layering, cutting, stage, fresh, onSay }: Shared & {
           const off = layer.hidden ? 'Hidden' : times ? null : 'Cut out';
           return (
             <li key={layer.id}>
-              <Button size="sm" variant="ghost" className="w-full justify-start" onClick={() => (pick(layer.id), show(layer))}>
+              <Button size="sm" variant="ghost" className="-mx-3.5 w-[calc(100%+1.75rem)] justify-start *:min-w-0 *:flex-1" onClick={() => (pick(layer.id), show(layer))}>
                 <Icon aria-label={label} />
                 <span className={`min-w-0 flex-1 truncate text-left ${off ? 'text-muted-foreground' : ''}`}>{layer.name}</span>
                 {off && <span className="flex text-muted-foreground" title={off}>{layer.hidden ? <IconEyeOff aria-label={off} /> : <IconCut aria-label={off} />}</span>}

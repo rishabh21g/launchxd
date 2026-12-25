@@ -200,7 +200,7 @@ export function Editor({ server }: { server: FilmServer }) {
               {video && (
                 <>
                   <ResizableHandle aria-label="Resize the timeline" onPointerDown={() => setResizing(true)} />
-                  <ResizablePanel id="timeline" panelRef={timeline} defaultSize="156px" minSize="144px" maxSize="60%" collapsible collapsedSize={`${LANE}px`} groupResizeBehavior="preserve-pixel-size" onResize={(s) => setLane(s.inPixels > LANE + 1)}>
+                  <ResizablePanel id="timeline" panelRef={timeline} defaultSize="200px" minSize="144px" maxSize="60%" collapsible collapsedSize={`${LANE}px`} groupResizeBehavior="preserve-pixel-size" onResize={(s) => setLane(s.inPixels > LANE + 1)}>
                     <Timeline cutting={cutting} layering={layering} stage={stage} zoom={zoom} open={lane} onOpen={() => toggle(timeline)} />
                   </ResizablePanel>
                 </>
