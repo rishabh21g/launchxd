@@ -276,9 +276,13 @@ describe('the choice in the editor', () => {
     ed = await startEditor({ root, agent, home, tools: { resolve: () => null, tsc: null, esbuild }, check: async () => [] });
     await call('/api/edits', { request: 'Calmer', film: 'main', frame: 0, fps: 30, selection: null });
     assert.match((await use('codex')).error, /An edit is running/);
+    const busy = async (cookie = ed.cookie) => (await fetch(`${ed.origin}/api/busy`, { headers: { cookie } })).json();
+    assert.match((await busy()).busy, /An edit is running/);
+    assert.equal((await busy('')).busy, undefined, 'only the page and the app may ask');
     assert.equal((await state()).agentId, 'claude');
     go();
     for (let i = 0; i < 100 && (await use('codex')).status !== 200; i++) await new Promise((r) => setTimeout(r, 10));
     assert.equal((await state()).agentId, 'codex');
+    assert.equal((await busy()).busy, null);
   });
 });

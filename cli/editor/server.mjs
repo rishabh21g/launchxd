@@ -115,6 +115,15 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     if (session?.exporter.busy()) throw new Error('A video is being exported. Wait for it, or stop it first.');
     if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
   };
+  /** What would be cut off if the server ended now, in words; null when nothing would. */
+  const underWay = () => {
+    try {
+      busy();
+      return null;
+    } catch (e) {
+      return e.message;
+    }
+  };
   const open = async (dir, first = null) => {
     const next = await openSession({ root: dir, tools: load(dir), agent, home, film: first, emit: (type, data) => session?.root === dir && emit(type, data), held, choose, exporting, opening: make.pages, downloading: make.video, python: make.python, take: (id, kind) => uploads.use(id, kind), ...(check ? { check } : {}) });
     await session?.close();
@@ -311,6 +320,8 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
         res.write(`event: hello\ndata: ${JSON.stringify(state())}\n\n`);
         return;
       }
+      // for the Mac app, which asks before it quits
+      if (p === '/api/busy') return res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ busy: underWay() }));
       if (p.startsWith('/work/')) {
         const rel = p.slice(6);
         const shown = session && mayShow(rel) ? inside(session.root, rel) : null;
