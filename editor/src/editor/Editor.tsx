@@ -66,7 +66,7 @@ export function Editor({ server }: { server: FilmServer }) {
   const video = film?.film === 'main' && server.cut !== null;
   const layering = useLayers(video ? server.layers : null, locked);
   const stage = useLayerLink(shownFilm, layering);
-  const cutting = useCut(video ? server.cut : null, stage, locked, editing ? (server.held?.count ?? 0) : null);
+  const cutting = useCut(video ? server.cut : null, stage, locked, editing ? (server.held?.count ?? 0) : null, server.edits.some((e) => e.status === 'ready'));
   // one thing is picked at a time, a clip or a layer, or nobody can tell what Delete takes
   useEffect(() => {
     if (layering.picked) cutting.clear();

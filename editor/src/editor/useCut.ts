@@ -17,8 +17,9 @@ const same = (a: readonly Segment[], b: readonly Segment[]) => JSON.stringify(a)
  * Cutting the person's own video by hand. A change shows at once and is saved behind it, one after another, so each is
  * a step of its own to take back. `locked` says why nothing can be cut now, such as an export. `held` is how many changes
  * wait for the edit that is running, or null when none is: only those can be taken back then.
+ * `undecided` is whether a finished edit waits for Keep or Undo: the same way back takes it too.
  */
-export function useCut(cut: Cut | null, stage: Stage, locked: string | null, held: number | null) {
+export function useCut(cut: Cut | null, stage: Stage, locked: string | null, held: number | null, undecided: boolean) {
   const fps = cut?.source?.fps ?? 30;
   const seconds = cut?.source?.seconds ?? 0;
   const refused = useRef(false);
@@ -116,7 +117,7 @@ export function useCut(cut: Cut | null, stage: Stage, locked: string | null, hel
     said,
     strip: cut?.strip ?? null,
     locked,
-    canUndo: Boolean(cut?.undo) && held !== 0,
+    canUndo: held === null ? Boolean(cut?.undo) || undecided : held > 0,
     canRedo: Boolean(cut?.redo) && !local && held === null,
     put,
     whole: cut?.whole ?? false,
