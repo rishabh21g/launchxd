@@ -58,6 +58,12 @@ function cleanAll(list, seconds) {
 /** Whether the film draws its layers from a list. */
 export const hasLayers = (root) => read(path.join(root, MAIN, 'layers.ts')) !== null && /^\s*import\b[^;]*?from\s*['"]\.\/layers(\.ts)?['"]/m.test(read(path.join(root, MAIN, 'Film.tsx')) ?? '');
 
+/** The kit beside the skill's guides, when it is new enough to have layers. */
+export function layersKit(guides) {
+  const kit = guides && path.join(path.dirname(guides), 'kit');
+  return kit && ['src/kit/layers.tsx', 'starter/layers.ts'].every((f) => read(path.join(kit, f)) !== null) ? kit : null;
+}
+
 /** The layers as they are now: { rev, layers, why }, where `why` keeps them from being changed. Null for a film that draws none from a list. */
 export function readLayers(root, seconds) {
   const text = read(path.join(root, MAIN, 'layers.ts'));

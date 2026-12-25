@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { hasLayers, readLayers } from '../editor/layers.mjs';
 import { joinSeconds, smoothJoins } from '../../skills/launchxd/kit/scripts/master.mjs';
 import { cleanLook, DEFAULT_LOOK, readLook, writeLook } from '../editor/styles.mjs';
 import { plain } from '../../skills/launchxd/kit/scripts/plain.mjs';
@@ -84,7 +85,7 @@ test('only a --video project gets the video starter, and its joins can be read f
   assert.deepEqual(fs.readdirSync(main(blank, '')), ['Film.tsx']);
   assert.equal(fs.readFileSync(main(blank, 'Film.tsx'), 'utf8'), fs.readFileSync(path.join(kit, 'starter/Film.tsx'), 'utf8'));
   const video = scaffold('video', '--video');
-  assert.deepEqual(fs.readdirSync(main(video, '')).sort(), ['Film.tsx', 'cut.ts', 'layers.ts', 'look.ts', 'words.json']);
+  assert.deepEqual(fs.readdirSync(main(video, '')).sort(), ['Film.tsx', 'cut.ts', 'graphics.tsx', 'layers.ts', 'look.ts', 'words.json']);
   assert.deepEqual(JSON.parse(fs.readFileSync(main(video, 'words.json'), 'utf8')), []);
   for (const root of [blank, video]) assert.equal(fs.existsSync(path.join(root, 'starter')), false);
   const film = fs.readFileSync(main(video, 'Film.tsx'), 'utf8');
@@ -162,4 +163,110 @@ export const More = () => <Zoom cut={CUT} from={1} to={2} {...LOOK.zoom}><Title 
 `);
   const r = spawnSync(process.execPath, [path.join(kit, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', root], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout);
+});
+
+// the guide's own examples are what the agent copies: they are used here as they are written there
+const guide = fs.readFileSync(path.join(kit, '../references/footage.md'), 'utf8');
+const block = (has) => [...guide.matchAll(/^```\w+\n([\s\S]*?)^```$/gm)].map((m) => m[1]).find((b) => b.includes(has));
+const noTsc = !fs.existsSync(path.join(kit, 'node_modules/typescript')) && 'the kit is not installed';
+const link = (root) => fs.symlinkSync(fs.realpathSync(path.join(kit, 'node_modules')), path.join(root, 'node_modules'), 'junction');
+const tsc = (root) => spawnSync(process.execPath, [path.join(kit, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', root], { encoding: 'utf8' });
+const edit = (file, ...pairs) => fs.writeFileSync(file, pairs.reduce((s, [a, b]) => (assert.ok(s.includes(a), `${path.basename(file)} has no ${a}`), s.replace(a, () => b)), fs.readFileSync(file, 'utf8')));
+const withExamples = (root) => {
+  edit(main(root, 'layers.ts'), ['export const LAYERS: Layer<keyof typeof GRAPHICS>[] = [];\n', block('const LAYERS')]);
+  fs.writeFileSync(main(root, 'graphics.tsx'), block('const GRAPHICS'));
+};
+
+test("the guide's layers type-check in a new film, and a graphic with no component does not", { skip: noTsc, timeout: 120000 }, () => {
+  const root = scaffold('layers', '--video');
+  link(root);
+  withExamples(root);
+  assert.deepEqual(readLayers(root, 62).layers.map((l) => l.kind), ['zoom', 'title', 'graphic']);
+  const good = tsc(root);
+  assert.equal(good.status, 0, good.stdout);
+  edit(main(root, 'layers.ts'), ["use: 'Bars'", "use: 'Barz'"]);
+  assert.match(tsc(root).stdout, /layers\.ts.*"Barz".*"Bars"/);
+});
+test("an older film takes the missing files as the guide says, and keeps what the person changed", { skip: noTsc || (process.platform === 'win32' && 'the commands are for a Unix shell'), timeout: 120000 }, () => {
+  for (const withLook of [false, true]) {
+    const root = scaffold(`older-${withLook}`, '--video');
+    link(root);
+    const index = path.join(root, 'src/kit/index.ts');
+    const drop = [main(root, 'layers.ts'), main(root, 'graphics.tsx'), path.join(root, 'src/kit/layers.tsx'), ...(withLook ? [] : [main(root, 'look.ts'), path.join(root, 'src/kit/look.ts')])];
+    drop.forEach((f) => fs.rmSync(f));
+    const lines = block("export * from './layers'").trim().split('\n');
+    const missing = withLook ? lines.slice(2) : lines;
+    fs.writeFileSync(index, fs.readFileSync(index, 'utf8').split('\n').filter((l) => !missing.includes(l)).join('\n'));
+    const mine = withLook ? path.join(root, 'src/kit/look.ts') : path.join(root, 'src/kit/footage.tsx');
+    fs.appendFileSync(mine, '// mine\n');
+    fs.copyFileSync(path.join(kit, 'starter/Film.tsx'), main(root, 'Film.tsx'));
+    assert.equal(hasLayers(root), false);
+
+    const r = spawnSync('sh', ['-c', block('cp -n').replaceAll('<kit>', kit.replace(/\/$/, ''))], { cwd: root, encoding: 'utf8' });
+    assert.equal(r.stderr, '');
+    fs.appendFileSync(index, `${missing.join('\n')}\n`);
+    fs.copyFileSync(path.join(kit, 'starter/Video.tsx'), main(root, 'Film.tsx'));
+    withExamples(root);
+    assert.ok(fs.readFileSync(mine, 'utf8').endsWith('// mine\n'));
+    assert.equal(readLayers(root, 62).layers.length, 3);
+    const t = tsc(root);
+    assert.equal(t.status, 0, t.stdout);
+  }
+});
+
+/** The film as markup at a frame, drawn by Remotion's own Player with no browser. */
+const drawer = async () => {
+  const require = createRequire(path.join(fs.realpathSync(path.join(kit, 'node_modules')), '../package.json'));
+  const out = path.join(dir, 'draw.cjs');
+  const code = `
+    import React from 'react';
+    import { AbsoluteFill, useCurrentFrame } from 'remotion';
+    import { Player } from '@remotion/player';
+    import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
+    import { Layers } from './src/kit/layers';
+    import { Title } from './src/kit/footage';
+    import { LOOK } from './starter/look';
+    const Clock = ({ frame, length, say }) => <i>{say} {useCurrentFrame()} {frame} {length}</i>;
+    const Own = ({ length }) => <Title cut={[{ from: 0, to: length / 30 }]} from={0} to={length / 30} text="own" style={{ letterSpacing: 9 }} />;
+    const film = (layers, cut, frame) => <Player component={() => <Layers layers={layers} cut={cut} look={LOOK} graphics={{ Clock, Own }}><b>video</b></Layers>} durationInFrames={3000} fps={30} compositionWidth={1920} compositionHeight={1080} initialFrame={frame} />;
+    export const draw = (...a) => renderToStaticMarkup(film(...a));
+    export const problem = (...a) => new Promise((said) => renderToPipeableStream(film(...a), { onError: (e) => said(e.message), onAllReady: () => said(null) }));
+  `;
+  const alias = { name: 'kit', setup: (b) => b.onResolve({ filter: /^\.\.\/\.\.\/kit$/ }, () => ({ path: path.join(kit, 'src/kit/look.ts') })) };
+  await require('esbuild').build({ stdin: { contents: code, loader: 'tsx', resolveDir: kit }, bundle: true, platform: 'node', format: 'cjs', jsx: 'automatic', outfile: out, loader: { '.css': 'empty' }, plugins: [alias], logLevel: 'silent' });
+  return require(out);
+};
+test('layers are drawn over joins, not when hidden or cut out, and zooms that meet leave no edge', { skip: !fs.existsSync(path.join(kit, 'node_modules/esbuild')) && 'the kit is not installed', timeout: 60000 }, async () => {
+  const { draw: film, problem } = await drawer();
+  const all = [{ from: 0, to: 60 }];
+  const title = { id: 't', name: 'T', kind: 'title', from: 2, to: 6, text: 'Hello' };
+  const zoom = (id, from, to, more) => ({ id, name: id, kind: 'zoom', from, to, scale: 2, into: 0, out: 0, ...more });
+  const scales = (html) => [...html.matchAll(/scale\(([\d.]+)\)/g)].map((m) => Number(m[1])).filter((n) => n !== 1);
+
+  assert.match(film([title], all, 100), /data-layer="t".*Hello/);
+  assert.doesNotMatch(film([{ ...title, hidden: true }], all, 100), /Hello|data-layer/);
+  assert.match(film([{ ...title, hidden: true }], all, 100), /video/);
+  // the middle is cut: it stays up through the join, at full strength
+  const joined = [{ from: 0, to: 3 }, { from: 5, to: 60 }];
+  for (const f of [89, 90, 91]) assert.match(film([title], joined, f), /opacity:1[;"].*Hello/);
+  assert.doesNotMatch(film([title], joined, 120), /Hello/);
+  const without = [{ from: 0, to: 1 }, { from: 7, to: 60 }];
+  const clock = { id: 'g', name: 'G', kind: 'graphic', from: 2, to: 6, use: 'Clock', values: { say: 'at' } };
+  for (const f of [0, 29, 30, 31, 100]) {
+    const html = film([title, clock, zoom('z', 2, 6)], without, f);
+    assert.doesNotMatch(html, /Hello|<i>/);
+    assert.deepEqual(scales(html), []);
+  }
+  // two at once multiply: never smaller than the frame, and gone when both are over
+  const two = [zoom('a', 1, 4), zoom('b', 3, 6, { x: 0.1 })];
+  assert.deepEqual([45, 105, 150, 180].map((f) => scales(film(two, all, f))), [[2], [2, 2], [2], []]);
+  // the part that is moved in front plays its layer again from its start
+  const moved = [{ from: 4, to: 6 }, { from: 0, to: 4 }];
+  assert.match(film([clock], moved, 10), /<i>at 10 10 60<\/i>/);
+  assert.match(film([clock], moved, 130), /<i>at 10 10 60<\/i>/);
+  // a layer that starts between two frames has a clock that does too
+  assert.match(film([{ ...clock, from: 2.01 }], all, 61), /<i>at 0\.7\d* 0\.7\d* 119\.7\d*<\/i>/);
+  assert.match(film([{ ...clock, use: 'Own' }], all, 100), /letter-spacing:9px.*own/);
+  assert.equal(await problem([clock], all, 0), null);
+  assert.match(await problem([{ ...clock, use: 'Gone' }], all, 0), /"G" is not in the film: graphics\.tsx has no Gone/);
 });

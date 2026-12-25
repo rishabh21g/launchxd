@@ -66,10 +66,14 @@ Find a move by what it does, then open its section. File order: plan, look, soun
 - [The files](footage.md#the-files)
 - [The time rule](footage.md#the-time-rule)
 - [Cutting](footage.md#cutting)
+- [The look](footage.md#the-look)
 - [Captions](footage.md#captions)
+- [Layers](footage.md#layers)
 - [Titles](footage.md#titles)
 - [Zooms](footage.md#zooms)
+- [Graphics](footage.md#graphics)
 - [Music under speech](footage.md#music-under-speech)
+- [Older films](footage.md#older-films)
 - [Before you finish](footage.md#before-you-finish)
 
 ## [worlds.md](worlds.md): Worlds: the graphic languages a film can live in

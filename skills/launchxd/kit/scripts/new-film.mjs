@@ -8,8 +8,9 @@
 // library-objects, library-grounds, library-designs) into <folder>, then installs the packages (skip with --no-install, e.g. when a node_modules folder
 // sits in a parent folder already).
 // --video: a film that edits a person's own video (references/footage.md): Film.tsx plays public/footage/clip.mp4 through
-// src/films/main/cut.ts, with words.json beside it. Both start as placeholders for whoever reads the video. look.ts holds
-// its colours, grade, captions, titles, zoom and music level.
+// src/films/main/cut.ts, with words.json beside it. Both start as placeholders for whoever reads the video. layers.ts lists
+// its titles, zooms and graphics, graphics.tsx draws the graphics, and look.ts holds its colours, grade, captions, titles,
+// zoom and music level. An older film takes these three from starter/ too (references/footage.md).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -79,40 +80,8 @@ if (video) {
     ].join('\n'),
   );
   fs.writeFileSync(path.join(main, 'words.json'), '[]\n');
-  fs.writeFileSync(
-    path.join(main, 'layers.ts'),
-    [
-      '// Titles, zooms and graphics over the video, a later one on top. Times are SOURCE seconds. The editor shows them on its',
-      '// timeline and writes this list too, so keep it plain: one layer a line, no names, no sums, and never change an id.',
-      '// What is left out follows look.ts:',
-      "//   { id: 'price', name: 'Price', kind: 'title', from: 4.2, to: 7, text: 'Now $9' },",
-      "//   { id: 'push', name: 'Push in', kind: 'zoom', from: 4.2, to: 7, x: 0.5, y: 0.4 },",
-      "import type { Layer } from '../../kit';",
-      '',
-      'export const LAYERS: Layer[] = [];',
-      '',
-    ].join('\n'),
-  );
-  // the editor writes this same file (cli/editor/styles.mjs); a test holds the two equal
-  fs.writeFileSync(
-    path.join(main, 'look.ts'),
-    [
-      '// How this film looks: colours, grade, captions, titles, zoom, music level and cutting habits. The editor reads and',
-      '// writes these values, so keep them plain: no names, no sums.',
-      "import type { Look } from '../../kit';",
-      '',
-      'export const LOOK: Look = {',
-      "  colors: { brand: '#ffffff', accent: '#ff5b2e' },",
-      '  grade: { brightness: 1, contrast: 1, saturation: 1, warmth: 0 },',
-      "  captions: { show: false, font: 'inter', size: 58, weight: 620, color: '#ffffff', highlight: null, y: null },",
-      "  titles: { font: 'inter', size: 112, weight: 560, color: '#ffffff', place: 'center' },",
-      '  zoom: { scale: 1.35, into: 0.7, out: 0.7 },',
-      '  music: { volume: 0.12 },',
-      "  cutting: { pause: 0.6, breath: 0.15, fillers: ['um', 'uh', 'er', 'erm', 'hmm'] },",
-      '};',
-      '',
-    ].join('\n'),
-  );
+  // the editor writes look.ts too (cli/editor/styles.mjs); a test holds the two equal
+  for (const f of ['layers.ts', 'graphics.tsx', 'look.ts']) fs.copyFileSync(path.join(kit, 'starter', f), path.join(main, f));
 }
 fs.rmSync(path.join(out, 'starter'), { recursive: true, force: true });
 fs.writeFileSync(
@@ -150,6 +119,6 @@ if (!args.includes('--no-install')) {
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 console.log('first: find in the library (node scripts/frames.mjs library [--category turn] [--purpose join]; --show <Name> gives its props, --strip <Name> its frames; render --film library-<type|turns|fx|camera|ui|hosts|objects|grounds|designs> to see a reel move)');
-if (video) console.log('next: public/footage/clip.mp4, its facts in src/films/main/cut.ts and its size and fps in src/films.ts; then edit cut.ts and Film.tsx (references/footage.md)');
+if (video) console.log('next: public/footage/clip.mp4, its facts in src/films/main/cut.ts and its size and fps in src/films.ts; then edit cut.ts, layers.ts and look.ts (references/footage.md)');
 else console.log('next: BRIEF.md, BEATS.md (one row per beat, tagged by composition), then src/films/main/Film.tsx and: node scripts/frames.mjs sheet');
 console.log(`watch and edit it live: npx launchxd "${out}"`);

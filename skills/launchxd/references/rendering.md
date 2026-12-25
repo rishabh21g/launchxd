@@ -23,7 +23,8 @@ what a still of that frame draws; if a cell and a still ever differ, the still i
 
 A project remembers the kit it was made from (`launchxd-kit.json`, written by `new-film.mjs`). When the skill's kit has
 changed since, `check` prints a WARN line (never a failure): copy the skill's `src/kit`, `src/Sheet.tsx` and `scripts`
-over the project's to take the fixes, or scaffold a new project. Judge motion from strips of a rendered
+over the project's to take the fixes, or scaffold a new project. Not when the person changed files in `src/kit`: then take
+only the files that are missing (for a video film, [footage.md](footage.md#older-films)). Judge motion from strips of a rendered
 preview, not from single frames.
 - `sheet` renders the whole film as 36 frozen frames in one still; `--safe` outlines the 8 % margin in every cell.
   `--frames` zooms in on one moment (a turn, a morph). The sheet shows composition and rhythm, not small type: for any

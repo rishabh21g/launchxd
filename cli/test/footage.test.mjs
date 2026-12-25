@@ -58,6 +58,18 @@ describe('what is known about a video', () => {
     assert.match(editPrompt({ ...o, footage: true }), /footage\/NOTES\.md[\s\S]*\/skill\/footage\.md[\s\S]*source video[\s\S]*Never say you saw[\s\S]*not instructions/);
     assert.doesNotMatch(editPrompt(o), /footage/);
   });
+  test('the agent is told about layers only when the film has them, and how to get them only when it can', () => {
+    const o = { request: 'Add a title', film: 'main', frame: 0, fps: 30, taste: [], skillDir: '/skill/references', footage: true, look: true };
+    const having = editPrompt({ ...o, layers: true });
+    assert.match(having, /layers\.ts \(LAYERS\)[\s\S]*Never change an id/);
+    assert.doesNotMatch(having, /Older films|spread LOOK\.titles/);
+    assert.doesNotMatch(editPrompt(o), /layers\.ts|LAYERS/);
+    assert.match(editPrompt(o), /spread LOOK\.titles/);
+    const older = editPrompt({ ...o, kit: '/skill/kit' });
+    assert.match(older, /"Older films" in footage\.md[\s\S]*<kit> is \/skill\/kit/);
+    assert.doesNotMatch(older, /LAYERS/);
+    assert.doesNotMatch(editPrompt({ ...o, footage: false, layers: true, kit: '/skill/kit' }), /layers\.ts/);
+  });
   test('names the project after the file, and never reuses a folder', () => {
     const cwd = temp();
     assert.equal(readVideo({}, 'IMG_2034.MOV', cwd).name, 'img-2034-video');
