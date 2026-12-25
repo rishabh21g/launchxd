@@ -70,7 +70,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
       setError((e as Error).message);
     }
   };
-  const over = useFileDrop(active, (files) => void add(files));
+  const over = useFileDrop(active, (files) => void add(files), () => box.current);
   const addClip = async ([file]: File[]) => {
     setAdding(true);
     const held = await upload(file, 'clip');
@@ -124,7 +124,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
             <FileButton variant="outline" className="h-44 w-full border-dashed whitespace-normal" accept="video/*,.mkv" onFiles={add}>
               <span className="flex flex-col items-center gap-2">
                 <IconVideoPlus className="size-8! text-primary" aria-hidden />
-                <span className="text-base">{over ? 'Let go to add it' : 'Drop your video here, or choose one'}</span>
+                <span className="text-base">{over ? 'Let go to add it' : 'Drop or paste your video, or choose one'}</span>
                 <span className="text-xs font-normal text-muted-foreground">MP4, MOV, WebM, M4V or MKV, up to 4 GB</span>
               </span>
             </FileButton>

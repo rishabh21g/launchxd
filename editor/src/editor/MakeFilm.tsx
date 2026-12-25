@@ -1,5 +1,5 @@
 import { IconArrowUp, IconClock, IconDeviceMobile, IconDeviceTv, IconLink, IconMovie, IconPhotoPlus, IconSquare, IconUpload, IconWorld, type Icon } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Alert } from '@/components/wensity/alert';
 import { Button } from '@/components/wensity/button';
@@ -33,6 +33,7 @@ const IDEAS = [
 
 /** A film from a brief, and whatever helps it. */
 export function MakeFilm({ server, active }: { server: StartServer; active: boolean }) {
+  const box = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState('');
   const [product, setProduct] = useState('');
   const [reference, setReference] = useState('');
@@ -67,7 +68,7 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
       else setImages((all) => [...all, held].slice(0, 12));
     }
   };
-  const over = useFileDrop(active, (files) => void add(files));
+  const over = useFileDrop(active, (files) => void add(files), () => box.current);
   const create = async () => {
     setAsked(true);
     if (why || busy || server.problem || !makes) return;
@@ -104,6 +105,7 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
       >
         <BorderBeam size={140} duration={10} colorFrom="var(--flare)" colorTo="var(--paper)" />
         <Textarea
+          ref={box}
           autoFocus
           variant="ghost"
           autoResize

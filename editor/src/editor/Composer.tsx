@@ -36,7 +36,7 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const files = useAttachments(6);
-  const over = useFileDrop(takesDrops, (f) => void files.add(f));
+  const over = useFileDrop(takesDrops, (f) => void files.add(f), () => (id ? (document.getElementById(id) as HTMLTextAreaElement | null) : null));
   const ready = Boolean(text.trim() || piece) && !sending && !files.adding;
   const typed = /^\/([\w:-]*)$/.exec(text)?.[1].toLowerCase();
   const [at, setAt] = useState(0);
@@ -117,7 +117,8 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
           }}
           onPaste={(e) => {
             const pasted = [...e.clipboardData.files];
-            if (!pasted.length) return; // words are pasted as usual
+            const words = e.clipboardData.getData('text/plain').trim();
+            if (!pasted.length || (words && !pasted.some((f) => f.name === words))) return; // words are pasted as usual
             e.preventDefault();
             void files.add(pasted);
           }}
@@ -144,7 +145,7 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
         <FileButton size="sm" variant="ghost" className="w-8 px-0" title="Add pictures or a reference clip" aria-label="Add pictures or a reference clip" accept="image/*,video/*,.mkv" multiple onFiles={(f) => void files.add(f)}>
           <IconPaperclip />
         </FileButton>
-        {tall && <div className="flex min-w-0 flex-1 items-center">{controls}</div>}
+        {tall && <div className="flex min-w-0 flex-1 items-center gap-1.5">{controls}</div>}
         <Button size="sm" className="w-8 px-0" aria-label="Send" disabled={!ready} onClick={send}>
           <IconArrowUp />
         </Button>
