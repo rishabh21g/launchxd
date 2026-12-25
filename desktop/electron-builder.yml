@@ -1,0 +1,28 @@
+appId: io.github.rishabh21g.launchxd
+productName: LaunchXd
+directories:
+  output: release
+  buildResources: resources
+files:
+  - src/**
+extraResources:
+  - from: stage
+    to: .
+    filter: ['**/*']
+asar: true
+npmRebuild: false
+mac:
+  category: public.app-category.video
+  target: [dir]
+  # No Apple account yet. "-" is an ad-hoc seal, which an Apple silicon Mac needs to start any program at all.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  # left off: it would ask for the keychain, and the only cookie is the editor's token for one run
+  enableCookieEncryption: false

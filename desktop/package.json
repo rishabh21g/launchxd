@@ -1,0 +1,20 @@
+{
+  "name": "launchxd-desktop",
+  "productName": "LaunchXd",
+  "version": "0.11.0",
+  "private": true,
+  "description": "LaunchXd as a Mac app: the same local editor, in its own window.",
+  "author": "rishabh21g (https://github.com/rishabh21g)",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/main.mjs",
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "scripts": {
+    "prepare:app": "node scripts/prepare.mjs",
+    "pack": "node scripts/prepare.mjs && electron-builder --mac dir --publish never",
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}
