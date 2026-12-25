@@ -6,6 +6,7 @@ import { move, trim } from './cut-ops';
 import { draw, type Drawn, type Ink, RULER, type Shift, type View } from './timeline-draw';
 import type { Strip } from './types';
 import type { Cutting } from './useCut';
+import type { Layering } from './useLayers';
 import type { Stage } from './useStage';
 
 const MOST = 400; // px a second
@@ -70,7 +71,7 @@ type Drag = { kind: 'scrub' | 'click' | 'from' | 'to' | 'move'; i: number; x: nu
 export type Zoom = { by: (k: number) => void; fit: () => void };
 
 /** The person's video as it plays: click to go there, pull an edge to trim, drag a clip to move it. */
-export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutting; stage: Stage; zoom: RefObject<Zoom | null>; open: boolean; onOpen: (open: boolean) => void }) {
+export function Timeline({ cutting, stage, zoom, open, onOpen }: { cutting: Cutting; layering: Layering; stage: Stage; zoom: RefObject<Zoom | null>; open: boolean; onOpen: (open: boolean) => void }) {
   const { segments, fps, seconds, total, part, range, marks, said, strip, locked } = cutting;
   const box = useRef<HTMLDivElement>(null);
   const lane = useRef<HTMLDivElement>(null);

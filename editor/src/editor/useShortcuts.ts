@@ -4,6 +4,7 @@ import { control, TABS } from './Shortcuts';
 import type { Zoom } from './Timeline';
 import type { FilmServer } from './types';
 import type { Cutting } from './useCut';
+import type { Layering } from './useLayers';
 import type { Stage } from './useStage';
 import type { Picking } from './useWords';
 
@@ -11,6 +12,7 @@ type Keys = {
   server: FilmServer;
   stage: Stage;
   cutting: Cutting;
+  layering: Layering;
   picking: Picking;
   zoom: RefObject<Zoom | null>;
   /** the open tab on the right, and whether the film is the person's own video */

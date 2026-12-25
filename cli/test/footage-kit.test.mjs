@@ -84,7 +84,7 @@ test('only a --video project gets the video starter, and its joins can be read f
   assert.deepEqual(fs.readdirSync(main(blank, '')), ['Film.tsx']);
   assert.equal(fs.readFileSync(main(blank, 'Film.tsx'), 'utf8'), fs.readFileSync(path.join(kit, 'starter/Film.tsx'), 'utf8'));
   const video = scaffold('video', '--video');
-  assert.deepEqual(fs.readdirSync(main(video, '')).sort(), ['Film.tsx', 'cut.ts', 'look.ts', 'words.json']);
+  assert.deepEqual(fs.readdirSync(main(video, '')).sort(), ['Film.tsx', 'cut.ts', 'layers.ts', 'look.ts', 'words.json']);
   assert.deepEqual(JSON.parse(fs.readFileSync(main(video, 'words.json'), 'utf8')), []);
   for (const root of [blank, video]) assert.equal(fs.existsSync(path.join(root, 'starter')), false);
   const film = fs.readFileSync(main(video, 'Film.tsx'), 'utf8');

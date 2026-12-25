@@ -2,11 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createBuilder } from './build.mjs';
-import { createCuts, readWords, wordsAt } from './cuts.mjs';
+import { createCuts, readCut, readWords, wordsAt } from './cuts.mjs';
 import { createExporter, exportRequest } from './export.mjs';
 import { createEdits, MAX_IMAGES, typeCheck } from './edits.mjs';
 import { CLIP, isVideo } from './footage.mjs';
 import { createHistory } from './history.mjs';
+import { changeLayers, readLayers } from './layers.mjs';
 import { loadPieces, loadSkills, referencesDir } from './library.mjs';
 import { fetchVideo } from './download.mjs';
 import { loadMake } from './make.mjs';
@@ -35,6 +36,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     if (!closed) {
       emit('build', buildState());
       showCut();
+      showLayers();
       showStyles();
     }
     return last;
@@ -52,6 +54,8 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     const c = cuts.state();
     return c && { ...c, strip: savedStrip(root), words: wordsAt(root) };
   };
+  const seconds = () => readCut(root)?.source?.seconds ?? 0;
+  const showLayers = () => !closed && emit('layers', readLayers(root, seconds()));
   const leaving = new AbortController();
   let drawing = null;
   const drawn = new Set(); // the clips it was tried for: one that cannot be drawn is not tried at every build
@@ -73,7 +77,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     if (exporter.busy()) throw new Error('A video is being exported. Change the film when it is done, or stop it first.');
     if (edits.busy()) throw new Error('An edit is running. Change the film when it is done, or stop it first.');
   };
-  /** A change by hand, of the cut or the look: `change` says which file it is in, and whether the film plays differently for it. */
+  /** A change by hand, of the cut, the look or the layers: `change` says which file it is in, and whether the film plays differently for it. */
   const byHand = (change) => async (b) => {
     let did;
     try {
@@ -82,11 +86,12 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     } finally {
       // also when it is refused: the page then has an old one
       emit('cut', cutState());
+      showLayers();
       showStyles();
     }
     // a split plays as before: loading the film again would only stop it
     if (did.plays) void build(); // the page does not wait for it: the next change can be on its way
-    return { rev: history.rev(did.file), what: did.file === 'cut.ts' ? 'cut' : 'look' };
+    return { rev: history.rev(did.file), what: path.basename(did.file, '.ts') };
   };
 
   // Styles: the film's look is in its look.ts, but how it is cut is the person's own setting, kept beside the film.
@@ -211,7 +216,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     exporter,
     last: () => last,
     file: builder.file,
-    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), styles: styleState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
+    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), layers: readLayers(root, seconds()), styles: styleState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
     routes: {
       'export/start': (b) => {
         exporter.start(b, (name) => /^\w[\w-]{0,79}$/.test(name));
@@ -252,6 +257,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
         if (!cuts.state()) throw new Error('This film has no video of yours to change the look of.');
         return { file: 'look.ts', plays: setLook(root, history, b) };
       }),
+      'layers/change': byHand((b) => changeLayers(root, history, seconds(), b)),
       'cut/words': () => readWords(root),
       'cut/habits': styled((b) => writeJson(habitsFile, cleanLook({ cutting: b.habits }).cutting)),
       // pauses or fillers were cut with these settings: that is a choice, and moving a slider is not

@@ -15,11 +15,12 @@ function where(sel) {
 }
 
 /** For a film made from the person's own video: where its facts are, and what may be said about it. `look`: it has a look.ts. */
-const footageLines = (skillDir, look = false) => [
+const footageLines = (skillDir, look = false, layers = false) => [
   '',
   "This film is made from the person's own video (public/footage/clip.mp4). src/films/main/cut.ts lists the parts of it that play; words.json beside it holds each word that is said.",
   `- Read footage/NOTES.md first: its length, its pauses, and what is said with times.${skillDir ? ` Then read ${skillDir}/footage.md: how to cut, caption, zoom and title a video.` : ''}`,
   ...(look ? ["- src/films/main/look.ts (LOOK) holds its colours, grade, caption and title looks, zoom strength and music level, in plain values. Change them there, not in Film.tsx, and spread LOOK.titles, LOOK.zoom or LOOK.music into such a thing when you add one. If Film.tsx does not import it yet, make it use LOOK."] : []),
+  ...(layers ? ["- src/films/main/layers.ts (LAYERS) holds every title, zoom and graphic, one plain object a line, in source seconds. Add, move and change them there, never in Film.tsx, so they show on the person's timeline. Give a new one a short id of its own and a name they would use, keep the ids that are there, and set size, colour, font, place or zoom strength only when this one should differ from LOOK. The fields of each kind are the types in src/kit/layers.tsx. For a graphic, write its component in src/films/main/graphics.tsx, export it in GRAPHICS there, and pass that to <Layers graphics={GRAPHICS}>."] : []),
   '- When the request is about the picture, or about where to put something over it, look at the contact sheets in footage/ (sheet-1.jpg and on).',
   '- Every time in those files, in cut.ts and in the footage components is a second of the source video, not of the film. The film can be shorter, so turn the playhead into a source second through the cut before using it.',
   '- You cannot watch or listen to the video. You know only its notes, its words and the frames on the sheets. Never say you saw or heard anything else; if the request needs it, say in your last sentence what you could not check.',
@@ -80,7 +81,7 @@ export function commandPrompt({ request, selection, images = [], clip = null, pi
   return more.length ? `${request}\n\n${more.join('\n')}` : request;
 }
 
-export function editPrompt({ images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false, look = false, style = false }) {
+export function editPrompt({ images = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false, look = false, layers = false, style = false }) {
   return [
     'You are editing a film written in React with Remotion. A person is watching it in the LaunchXd editor and wrote to you in its chat.',
     '',
@@ -93,7 +94,7 @@ export function editPrompt({ images = [], study = null, request, film, frame, fp
     `Film: ${film}. The playhead is at frame ${frame} (${(frame / fps).toFixed(2)} s at ${fps} fps).`,
     ...where(selection),
     ...(piece ? ['', `They chose a piece from the motion library for this: ${piece.name} (${piece.source}). It looks like this: ${piece.looks}. It is for: ${piece.use}.${piece.caution ? ` Mind: ${piece.caution}.` : ''}`, `Read its source for its props, and see it used in src/films/library/. Import it from '../../kit' and give it this film's own content, colours and type.`] : []),
-    ...(footage ? footageLines(skillDir, look) : []),
+    ...(footage ? footageLines(skillDir, look, layers) : []),
     ...(images.length ? pictures(images) : []),
     ...(study ? reference(study) : []),
     ...pageLines(links, opened, known, full),

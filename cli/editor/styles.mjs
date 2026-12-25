@@ -19,7 +19,7 @@ export const DEFAULT_LOOK = {
 };
 
 // Each check gives back a good value, or undefined for one that cannot be used.
-const number = (least, most) => (v) => (Number.isFinite(v) ? Math.round(Math.min(most, Math.max(least, v)) * 1000) / 1000 : undefined);
+export const number = (least, most) => (v) => (Number.isFinite(v) ? Math.round(Math.min(most, Math.max(least, v)) * 1000) / 1000 : undefined);
 const oneOf = (...names) => (v) => (names.includes(v) ? v : undefined);
 const orNull = (check) => (v) => (v === null ? null : check(v));
 const color = (v) => {
@@ -34,7 +34,7 @@ const fillers = (v) => {
 };
 const font = oneOf('inter', 'geist', 'mono', 'serif', 'hand');
 const weight = number(100, 900);
-const CHECKS = {
+export const CHECKS = {
   colors: { brand: color, accent: color },
   grade: { brightness: number(0.2, 2), contrast: number(0.2, 2), saturation: number(0, 3), warmth: number(-1, 1) },
   captions: { show: oneOf(true, false), font, size: number(16, 200), weight, color, highlight: orNull(color), y: orNull(number(0.05, 0.95)) },
@@ -89,9 +89,10 @@ export function readLook(root) {
   }
 }
 
-const source = (v) => {
+/** A plain value as it is written in a film's file. */
+export const source = (v) => {
   if (Array.isArray(v)) return `[${v.map(source).join(', ')}]`;
-  if (typeof v === 'string') return `'${v.replace(/[\\']/g, '\\$&')}'`;
+  if (typeof v === 'string') return `'${v.replace(/[\\']/g, '\\$&').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/[\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16)}`)}'`;
   return v && typeof v === 'object' ? `{ ${Object.entries(v).map(([k, x]) => `${k}: ${source(x)}`).join(', ')} }` : String(v);
 };
 

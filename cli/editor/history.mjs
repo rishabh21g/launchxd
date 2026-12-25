@@ -1,11 +1,11 @@
-// The way back for what a person changes by hand in the main film: its cut (cut.ts) and its look (look.ts). It is one
-// history for both, because a person has one undo.
+// The way back for what a person changes by hand in the main film: its cut (cut.ts), its look (look.ts) and what lies
+// over it (layers.ts). It is one history for all, because a person has one undo.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeJson } from './taste.mjs';
 
-const VALUES = { 'cut.ts': 'CUT', 'look.ts': 'LOOK' }; // the value that is changed in each file
+const VALUES = { 'cut.ts': 'CUT', 'look.ts': 'LOOK', 'layers.ts': 'LAYERS' }; // the value that is changed in each file
 const VERSION = 3;
 const KEEP = 100; // steps back
 export const revOf = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);

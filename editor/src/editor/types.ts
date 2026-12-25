@@ -47,6 +47,18 @@ export type Piece = { name: string; category: string; looks: string; use: string
 export type Strip = { rate: number; sound: boolean; every: number; cols: number; rows: number; cell: [number, number]; count: number; files: string[]; clip: string };
 /** What plays of the person's own video. `rev` is the version of the file it was read from; `why` says what keeps it from being cut by hand. */
 export type Cut = { rev: string; segments: { from: number; to: number; speed?: number }[]; source: { seconds: number; fps: number; width: number; height: number; sound: boolean } | null; /** the film ends where its cut does */ whole: boolean; why: string | null; undo: number; redo: number; strip: Strip | null; /** changes when what is said does */ words: number };
+type LayerBase = { id: string; name: string; /** source seconds */ from: number; to: number; hidden?: boolean };
+/** What lies over the person's own video (cli/editor/layers.mjs, kit/src/kit/layers.tsx). What is left out follows the look. */
+export type Layer = LayerBase &
+  (
+    | { kind: 'title'; text: string; sub?: string; place?: string; size?: number; color?: string; font?: string; weight?: number; shade?: number }
+    | { kind: 'zoom'; x?: number; y?: number; scale?: number; into?: number; out?: number }
+    | { kind: 'graphic'; use: string; values?: Record<string, string | number | boolean> }
+  );
+/** The list, the version of the file it was read from, and what keeps it from being changed by hand. Null for a film without one. */
+export type Layers = { rev: string; layers: Layer[]; why: string | null };
+/** `layers/change { base: rev, changes }`: all of them or none, as one step. In `set`, null leaves a value to the look again. */
+export type LayerChange = { do: 'add'; layer: Layer } | { do: 'set'; id: string; values: Record<string, unknown> } | { do: 'remove'; id: string };
 /** How the person's own video looks and is cut (cli/editor/styles.mjs). */
 export type Look = {
   colors: { brand: string; accent: string };
@@ -100,5 +112,5 @@ export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped';
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
 type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; problem: Problem | null };
-export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; /** only for a video cut on the timeline */ styles: Styles | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
+export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; layers: Layers | null; /** only for a video cut on the timeline */ styles: Styles | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
 export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: { path: string; name: string; at: number }[]; styles: { id: string; name: string }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };

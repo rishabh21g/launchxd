@@ -5,10 +5,13 @@ import { Button } from '@/components/wensity/button';
 import { SelectionIcon } from './icons';
 import { LookControls } from './LookControls';
 import type { Film, Selection, Styles } from './types';
+import type { Layering } from './useLayers';
 
 export type ControlsProps = {
   film: Film | null;
   selection: Selection | null;
+  /** titles, zooms and graphics over the person's own video */
+  layering: Layering;
   /** how the person's own video looks; null for a film made by agents */
   styles: Styles | null;
   /** why nothing can be changed by hand now */

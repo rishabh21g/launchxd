@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { changesSince, differing, keepFile, readOrNull, readSrc } from './files.mjs';
 import { isVideo } from './footage.mjs';
+import { hasLayers } from './layers.mjs';
 import { unpatch } from './merge.mjs';
 import { givenLink, linksIn, NeedsChrome } from './pages.mjs';
 import { commandPrompt, editPrompt, pagePrompt, repairPrompt, systemPrompt, videoPrompt } from './prompt.mjs';
@@ -219,7 +220,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       if (r.sessionId) keepSession(r.sessionId);
       return r;
     };
-    const prompt = command ?? editPrompt({ ...e, undone, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full) });
+    const prompt = command ?? editPrompt({ ...e, undone, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers: hasLayers(root), piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full) });
     if (!command) undone = [];
     let r = await run(prompt, sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet

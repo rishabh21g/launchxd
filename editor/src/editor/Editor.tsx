@@ -24,6 +24,7 @@ import type { Edit, FilmServer, Scene, Selection } from './types';
 import type { Files } from './useAttachments';
 import { useCut } from './useCut';
 import { useHabits } from './useHabits';
+import { useLayers } from './useLayers';
 import { useShortcuts } from './useShortcuts';
 import { useStage } from './useStage';
 import { useWords } from './useWords';
@@ -62,6 +63,7 @@ export function Editor({ server }: { server: FilmServer }) {
   const locked = make?.status === 'running' ? 'Changes by hand wait until your video is ready.' : busy ? 'Changes by hand wait for the edit that is running.' : server.export.job?.status === 'running' ? 'Changes by hand wait for the export.' : null;
   const video = film?.film === 'main' && server.cut !== null;
   const cutting = useCut(video ? server.cut : null, stage, locked);
+  const layering = useLayers(video ? server.layers : null, locked);
   const picking = useWords(cutting);
   const [lane, setLane] = useState(true);
   const timeline = usePanelRef();
@@ -104,7 +106,7 @@ export function Editor({ server }: { server: FilmServer }) {
     flushSync(() => chat.current?.expand());
     document.getElementById('change')?.focus();
   };
-  useShortcuts({ server, stage, cutting, picking, zoom, tab, video, onTab: openTab, onSay: say, onExport: () => setExporting(true), onHelp: () => setHelp(true), onPanel: (which) => toggle(which === 'chat' ? chat : side) });
+  useShortcuts({ server, stage, cutting, layering, picking, zoom, tab, video, onTab: openTab, onSay: say, onExport: () => setExporting(true), onHelp: () => setHelp(true), onPanel: (which) => toggle(which === 'chat' ? chat : side) });
   useEffect(() => {
     if (innerWidth < NARROW) side.current?.collapse();
   }, []);
@@ -185,7 +187,7 @@ export function Editor({ server }: { server: FilmServer }) {
                 <>
                   <ResizableHandle aria-label="Resize the timeline" onPointerDown={() => setResizing(true)} />
                   <ResizablePanel id="timeline" panelRef={timeline} defaultSize="156px" minSize="144px" maxSize="60%" collapsible collapsedSize={`${LANE}px`} groupResizeBehavior="preserve-pixel-size" onResize={(s) => setLane(s.inPixels > LANE + 1)}>
-                    <Timeline cutting={cutting} stage={stage} zoom={zoom} open={lane} onOpen={() => toggle(timeline)} />
+                    <Timeline cutting={cutting} layering={layering} stage={stage} zoom={zoom} open={lane} onOpen={() => toggle(timeline)} />
                   </ResizablePanel>
                 </>
               )}
@@ -209,7 +211,7 @@ export function Editor({ server }: { server: FilmServer }) {
                 </TabsList>
               </div>
               <TabsContent value="controls" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <Controls film={film} selection={stage.selection} styles={video ? server.styles : null} locked={locked} onAsk={(t) => send(t, null)} />
+                <Controls film={film} layering={layering} selection={stage.selection} styles={video ? server.styles : null} locked={locked} onAsk={(t) => send(t, null)} />
               </TabsContent>
               <TabsContent value="library" className="mt-0 min-h-0 flex-1">
                 <Library pieces={server.pieces} skills={server.skills} root={server.root} build={server.build.id} stage={server.stage} chosen={piece} onUse={(p) => setPiece(piece === p ? null : p)} />
