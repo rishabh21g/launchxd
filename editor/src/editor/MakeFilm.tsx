@@ -12,6 +12,7 @@ import { post, upload } from './api';
 import { Chip } from './Chip';
 import { FileButton } from './FileButton';
 import type { StartServer } from './types';
+import { shortPath } from './short-path';
 import { useFileDrop } from './useFileDrop';
 
 type Held = { id: string; name: string };
@@ -106,7 +107,7 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
         />
       )}
       <section
-        data-surface="overlay"
+        data-surface="glass"
         aria-label="New film"
         className={`relative mt-6 rounded-2xl border ${over ? 'ring-2 ring-primary' : ''}`}
       >
@@ -115,20 +116,20 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
           autoFocus
           variant="ghost"
           autoResize
-          minRows={3}
+          minRows={2}
           maxRows={10}
           maxLength={8000}
           value={prompt}
           aria-label="Brief"
           placeholder="Describe the film: what the product does, who it is for, the one thing people should remember"
-          textareaClassName="border-0 bg-transparent px-5 pt-5 text-base leading-7 hover:bg-transparent focus:ring-0 focus:ring-offset-0"
+          textareaClassName="border-0 bg-transparent px-5 pt-5 text-lg leading-7 hover:bg-transparent focus:ring-0 focus:ring-offset-0"
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void create();
           }}
         />
         {!prompt && (
-          <div className="flex gap-1.5 px-4 pb-3">
+          <div className="flex gap-1.5 px-5 pt-1 pb-5">
             {IDEAS.map((i) => (
               <Button key={i.label} size="sm" variant="outline" onClick={() => setPrompt(i.text)}>
                 {i.label}
@@ -137,18 +138,18 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
           </div>
         )}
         {(images.length > 0 || adding > 0) && (
-          <div className="flex flex-wrap gap-1.5 px-4 pb-3">
+          <div className="flex flex-wrap gap-1.5 px-5 pb-5">
             {images.map((i) => (
               <Chip key={i.id} icon={IconPhotoPlus} name={i.name} onRemove={() => setImages((all) => all.filter((x) => x.id !== i.id))} />
             ))}
             {adding > 0 && <span className="py-1 text-xs text-muted-foreground">Adding</span>}
           </div>
         )}
-        <div className="grid items-start gap-3 border-t p-4 sm:grid-cols-2">
+        <div className="grid items-start gap-3 px-5 pb-5 sm:grid-cols-2">
           <LinkField icon={IconWorld} label="Product" hint="yourproduct.com" value={product} onChange={setProduct} />
           <LinkField icon={IconLink} label="Reference" hint={clip ? 'Its link, if you have it' : 'YouTube, X, LinkedIn or Instagram'} value={reference} onChange={setReference} />
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t p-3">
+        <div className="flex flex-wrap items-center gap-2 border-t py-3 pr-3 pl-2.5">
           <FileButton size="sm" variant="ghost" accept="image/*" multiple onFiles={add}>
             <IconPhotoPlus /> Pictures
           </FileButton>
@@ -175,13 +176,13 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
         </div>
       </section>
       {asked && why && (
-        <p role="alert" className="mt-3 text-center text-sm text-destructive">
+        <p role="alert" className="mt-3 px-5 text-sm text-destructive">
           {why}
         </p>
       )}
       {makes && (
-        <p className="mx-auto mt-4 max-w-xl text-center text-xs leading-5 text-muted-foreground">
-          Creating a film uses your {server.agent} account. It writes in {server.name ? 'a new folder,' : 'a new folder in'} <span className="font-mono text-foreground/80 select-text">{server.name ? `${server.cwd}/${server.name}` : server.cwd}</span>, runs LaunchXd’s own scripts, and reads the links you give.
+        <p className="mt-3 truncate px-5 text-xs leading-5 text-muted-foreground" title={server.name ? `${server.cwd}/${server.name}` : server.cwd}>
+          Your {server.agent} account runs LaunchXd’s scripts, reads the links you give and writes in <span className="font-mono text-foreground/80 select-text">{shortPath(server)}</span>
         </p>
       )}
     </>

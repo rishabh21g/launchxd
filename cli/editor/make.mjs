@@ -47,7 +47,7 @@ export function readBrief(b, cwd) {
   if (prompt.length > 8000) throw new Error('Keep the brief under 8000 characters.');
   if (!SHAPES[b.shape ?? 'wide']) throw new Error('Pick a shape.');
   if (!LENGTHS.includes(b.length ?? 'auto')) throw new Error('Pick a length.');
-  const want = slug(String(b.name ?? '')) || (product ? slug(new URL(product).hostname.replace(/^www\./, '').split('.')[0]) : slug(prompt.split(/\s+/).slice(0, 4).join(' '))) || 'film';
+  const want = slug(String(b.name ?? '')) || (product ? slug(new URL(product).hostname.replace(/^www\./, '').split('.')[0]) : slug(prompt.replace(/https?:\/\/\S+/g, ' ').trim().split(/\s+/).slice(0, 4).join(' '))) || 'film';
   const base = b.name || want.endsWith('film') ? want : `${want}-film`;
   return { prompt, product, reference: webLink(b.reference), shape: b.shape ?? 'wide', length: b.length ?? 'auto', name: freeName(base, cwd) };
 }

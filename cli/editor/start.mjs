@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
+import { titleOf, videoOf } from './films.mjs';
 import { missingAgents, skillDir } from './library.mjs';
 import { isFilm } from './project.mjs';
 
@@ -32,7 +33,7 @@ export function listFilms(cwd) {
     }
   };
   look(cwd, 1);
-  return out.sort((a, b) => b.at - a.at).slice(0, 24);
+  return out.sort((a, b) => b.at - a.at).slice(0, 24).map((f) => ({ ...f, title: titleOf(f.path, f.name), video: Boolean(videoOf(f.path)) }));
 }
 
 /** What a kit new enough for this editor has: scripts that keep to the film's folder, a start for the person's own video, and its look. */

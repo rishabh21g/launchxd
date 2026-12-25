@@ -8,6 +8,7 @@ import { post, send } from './api';
 import { FileButton } from './FileButton';
 import { Progress } from './Progress';
 import type { StartServer } from './types';
+import { shortPath } from './short-path';
 import { useFileDrop } from './useFileDrop';
 
 const TYPES = /\.(mp4|mov|webm|m4v|mkv)$/i;
@@ -82,9 +83,9 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
 
   return (
     <>
-      <section data-surface="overlay" aria-label="Your video" className={`relative mt-6 rounded-2xl border ${over ? 'ring-2 ring-primary' : ''}`}>
+      <section data-surface="glass" aria-label="Your video" className={`relative mt-6 rounded-2xl border ${over ? 'ring-2 ring-primary' : ''}`}>
         <BorderBeam size={140} duration={10} colorFrom="var(--flare)" colorTo="var(--paper)" />
-        <div className="p-4">
+        <div className="p-5">
           {video ? (
             <div data-surface="field" className="flex items-center gap-3 rounded-lg border p-3 text-sm">
               <IconMovie className="size-5 shrink-0 text-primary" aria-hidden />
@@ -106,7 +107,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
               )}
             </div>
           ) : (
-            <FileButton variant="outline" className="h-56 w-full border-dashed whitespace-normal" accept="video/*,.mkv" onFiles={add}>
+            <FileButton variant="outline" className="h-44 w-full border-dashed whitespace-normal" accept="video/*,.mkv" onFiles={add}>
               <span className="flex flex-col items-center gap-2">
                 <IconVideoPlus className="size-8! text-primary" aria-hidden />
                 <span className="text-base">{over ? 'Let go to add it' : 'Drop your video here, or choose one'}</span>
@@ -131,14 +132,14 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
             value={prompt}
             aria-label="What should change first? You can leave this empty."
             placeholder="What should change first? You can leave this empty"
-            textareaClassName="border-0 bg-transparent px-5 pt-4 text-base leading-7 hover:bg-transparent focus:ring-0 focus:ring-offset-0"
+            textareaClassName="border-0 bg-transparent px-5 pt-4 text-lg leading-7 hover:bg-transparent focus:ring-0 focus:ring-offset-0"
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void open();
             }}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 p-3">
+        <div className="flex flex-wrap items-center gap-1.5 py-3 pr-3 pl-5">
           {IDEAS.filter((i) => !prompt.includes(i.text.trim())).map((i) => (
             <Button
               key={i.label}
@@ -171,13 +172,12 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
         </div>
       </section>
       {asked && why && !error && (
-        <p role="alert" className="mt-3 text-center text-sm text-destructive">
+        <p role="alert" className="mt-3 px-5 text-sm text-destructive">
           {why}
         </p>
       )}
-      <p className="mx-auto mt-4 max-w-xl text-center text-xs leading-5 text-muted-foreground">
-        {server.problem ? `You can open your video now. Changes wait until ${server.agent} is ready.` : `Changes use your ${server.agent} account.`} Your file stays as it is. The work goes in {server.name ? 'a new folder,' : 'a new folder in'}{' '}
-        <span className="font-mono text-foreground/80 select-text">{server.name ? `${server.cwd}/${server.name}` : server.cwd}</span>.
+      <p className="mt-3 truncate px-5 text-xs leading-5 text-muted-foreground" title={server.name ? `${server.cwd}/${server.name}` : server.cwd}>
+        {server.problem ? `Changes wait until ${server.agent} is ready.` : `Changes use your ${server.agent} account.`} Your file stays as it is. The work goes in <span className="font-mono text-foreground/80 select-text">{shortPath(server)}</span>
       </p>
     </>
   );

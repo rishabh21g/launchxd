@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mayShow } from './board.mjs';
+import { createPictures, videoOf } from './films.mjs';
 import { createMaker, loadMake, readBrief, readVideo } from './make.mjs';
 import { runner } from './proc.mjs';
 import { inside, loadTools } from './project.mjs';
@@ -65,6 +66,8 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   let blocked = false; // the skills CLI refused the agents over its security findings
   let problem = null;
   const closing = new AbortController();
+
+  const pictureOf = createPictures({ home, run: runner(closing.signal, cwd) });
 
   const emit = (type, data) => {
     for (const c of clients) c.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -322,6 +325,13 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       }
       // for the Mac app, which asks before it quits
       if (p === '/api/busy') return res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ busy: underWay() }));
+      // a film on the start screen: its picture, and the video that plays under the pointer
+      if (p === '/api/film/picture' || p === '/api/film/video') {
+        const film = listFilms(cwd).find((f) => f.path === url.searchParams.get('path'));
+        const file = film && (p.endsWith('video') ? videoOf(film.path) : await pictureOf(film.path));
+        if (!file) return deny(404, 'Not found.');
+        return sendFile(req, res, file);
+      }
       if (p.startsWith('/work/')) {
         const rel = p.slice(6);
         const shown = session && mayShow(rel) ? inside(session.root, rel) : null;

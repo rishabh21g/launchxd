@@ -1,4 +1,4 @@
-import { IconDownload, IconFolder, IconMovie, IconRefresh, IconScissors, IconSparkles } from '@tabler/icons-react';
+import { IconDownload, IconMovie, IconRefresh, IconScissors, IconSparkles } from '@tabler/icons-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Alert } from '@/components/wensity/alert';
@@ -6,15 +6,12 @@ import { Button } from '@/components/wensity/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/wensity/tabs';
 import { AgentPicker } from './AgentPicker';
 import { post } from './api';
+import { Art } from './Art';
 import { EditVideo } from './EditVideo';
+import { FilmCards } from './FilmCards';
 import { MakeCard } from './MakeCard';
 import { MakeFilm } from './MakeFilm';
 import type { StartServer } from './types';
-
-const ago = (t: number) => {
-  const d = Math.floor((Date.now() - t) / 864e5);
-  return d < 1 ? 'Today' : d === 1 ? 'Yesterday' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-};
 
 /** Where work begins: a film from a brief, a video of the person's own, or a film already here. */
 export function Start({ server }: { server: StartServer }) {
@@ -33,14 +30,14 @@ export function Start({ server }: { server: StartServer }) {
 
   return (
     <div className="relative h-dvh overflow-x-hidden overflow-y-auto bg-stage select-none">
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 h-2/3 bg-[radial-gradient(60%_80%_at_50%_120%,color-mix(in_srgb,var(--flare)_34%,transparent),transparent)]" />
+      <Art />
       <header className="relative flex h-14 items-center gap-2.5 px-5 text-sm">
         <img src="/mark.svg" alt="" className="size-5" />
-        <span className="font-heading text-base font-semibold tracking-[-0.03em]">LaunchXd</span>
+        <span className="font-heading text-base font-medium tracking-[-0.05em]">Launch<i className="font-accent text-lg leading-none font-normal">Xd</i></span>
         <AgentPicker server={server} />
       </header>
-      <main className="relative mx-auto flex w-full max-w-[54rem] flex-col px-5 pt-[9vh] pb-16">
-        <h1 className="text-center font-heading text-5xl leading-[1.08] font-medium tracking-[-0.04em] text-balance sm:text-6xl">{video ? 'Edit your video' : 'What are you launching?'}</h1>
+      <main className="relative mx-auto flex w-full max-w-[60rem] flex-col px-5 pt-[8vh] pb-20">
+        {server.make && <h1 className="text-center font-heading text-5xl leading-[1.08] font-medium tracking-[-0.06em] text-balance">{video ? <>Edit your <em>video</em></> : <>What are you <em>launching?</em></>}</h1>}
         {server.make ? (
           <div className="mx-auto mt-10 w-full max-w-md">
             <MakeCard make={server.make} onRestart={() => post('start/new')} />
@@ -48,7 +45,7 @@ export function Start({ server }: { server: StartServer }) {
         ) : (
           <>
             {server.name && (
-              <p className="mt-6 text-center text-sm text-muted-foreground">
+              <p className="mb-6 text-sm text-muted-foreground">
                 There is nothing called <span className="font-medium text-foreground">{server.name}</span> here yet. This makes it.
               </p>
             )}
@@ -56,7 +53,7 @@ export function Start({ server }: { server: StartServer }) {
               <Alert
                 role="alert"
                 variant="error"
-                className="mt-10"
+                className="mb-8"
                 title={server.problem.say}
                 description={server.problem.command ? <code className="font-mono select-text">{server.problem.command}</code> : undefined}
                 action={
@@ -76,7 +73,7 @@ export function Start({ server }: { server: StartServer }) {
             {!server.skills && server.blocked && (
               <Alert
                 variant="warning"
-                className="mt-10"
+                className="mb-8"
                 title="skills.sh lists security findings for LaunchXd’s agents"
                 description="Read them, then decide. The agents’ scripts run on this computer."
                 action={
@@ -93,7 +90,7 @@ export function Start({ server }: { server: StartServer }) {
             )}
             {!server.skills && !server.blocked && (
               <Alert
-                className="mt-10"
+                className="mb-8"
                 icon={<IconSparkles />}
                 title="Add LaunchXd’s agents to this folder"
                 description={video ? 'They read and edit your video.' : 'They direct, animate and score your film.'}
@@ -105,15 +102,18 @@ export function Start({ server }: { server: StartServer }) {
               />
             )}
             {/* both stay mounted, so looking at the other one loses nothing and stops no upload */}
-            <Tabs variant="segmented" value={tab} onValueChange={setTab} className="mt-10">
-              <TabsList aria-label="What to do" className="mx-auto">
-                <TabsTrigger value="film">
-                  <IconMovie /> Make a film
-                </TabsTrigger>
-                <TabsTrigger value="video">
-                  <IconScissors /> Edit a video
-                </TabsTrigger>
-              </TabsList>
+            <Tabs variant="segmented" value={tab} onValueChange={setTab}>
+              <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
+                <h1 className="font-heading text-4xl leading-[1.05] font-normal tracking-[-0.06em] text-balance sm:text-5xl">{video ? <>Edit your <em>video</em></> : <>What are you <em>launching?</em></>}</h1>
+                <TabsList aria-label="What to do">
+                  <TabsTrigger value="film">
+                    <IconMovie /> Make a film
+                  </TabsTrigger>
+                  <TabsTrigger value="video">
+                    <IconScissors /> Edit a video
+                  </TabsTrigger>
+                </TabsList>
+              </div>
               <TabsContent value="film" keepMounted tabIndex={-1} className="mt-0">
                 <MakeFilm server={server} active={tab === 'film'} />
               </TabsContent>
@@ -121,22 +121,7 @@ export function Start({ server }: { server: StartServer }) {
                 <EditVideo server={server} active={tab === 'video'} />
               </TabsContent>
             </Tabs>
-            {server.films.length > 0 && (
-              <section className="mt-14">
-                <h2 className="font-heading text-lg font-medium tracking-[-0.02em]">Your films</h2>
-                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {server.films.map((f) => (
-                    <li key={f.path}>
-                      <button type="button" data-surface="control" disabled={busy} onClick={() => open(f.path)} className="flex w-full items-center gap-3 rounded-lg border px-3.5 py-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        <IconFolder className="size-4 shrink-0 text-primary" aria-hidden />
-                        <span className="truncate font-medium">{f.name}</span>
-                        <span className="ml-auto shrink-0 text-xs text-muted-foreground">{ago(f.at)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            {server.films.length > 0 && <FilmCards films={server.films} disabled={busy} onOpen={open} />}
           </>
         )}
       </main>
