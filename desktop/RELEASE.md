@@ -8,6 +8,11 @@
 2. [ ] Commit `app.json`, push, and make the GitHub release with both `desktop/release/LaunchXd-<version>-*.zip`. Building again makes other zips: upload the ones `app.json` was written for.
 3. [ ] Publish `launchxd` to npm, then run `npx launchxd@latest app`.
 
+On a slow connection, GitHub can build and upload the zips instead of steps 1 and 2:
+
+1. [ ] Set the version and push it. Run `gh workflow run mac-zips.yml`: it makes a draft release with both zips.
+2. [ ] When it is done, `gh run download <run id> -n app.json -D cli/editor`, commit and push it. Then write the notes and publish the draft with that commit as its target. The zips are only right with the `app.json` of the same run.
+
 A version without a new app keeps the old `app.json`: the command goes on installing the app it names.
 
 # With an Apple account

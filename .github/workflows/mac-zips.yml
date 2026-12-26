@@ -1,0 +1,71 @@
+# Builds the Mac app's zips on GitHub and puts them in the draft release of this version. Started by hand: see desktop/RELEASE.md.
+name: Mac zips
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Put the zips in the draft release (off only tries the build)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency: mac-zips
+
+jobs:
+  zips:
+    name: Build and upload
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Read the version, and stop if it is out already
+        run: |
+          version="$(node -p "require('./cli/package.json').version")"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          # people have the checksums of a published release: its zips are never replaced
+          draft="$(gh release list --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"v$version\") | .isDraft")"
+          if [ "${{ inputs.upload }}" = true ] && [ "$draft" = false ]; then
+            echo "::error::v$version is published already. Set a new version first."
+            exit 1
+          fi
+          echo "DRAFT=$draft" >> "$GITHUB_ENV"
+
+      - name: Install
+        run: |
+          npm --prefix editor ci --no-audit --no-fund
+          npm --prefix desktop ci --no-audit --no-fund
+
+      - name: Test and build
+        run: |
+          npm --prefix desktop test
+          npm --prefix cli run build
+          npm --prefix desktop run zips
+
+      - name: Keep app.json, to be committed
+        uses: actions/upload-artifact@v7
+        with:
+          name: app.json
+          path: cli/editor/app.json
+
+      - name: Put the zips in the draft release
+        if: inputs.upload
+        run: |
+          [ -n "$DRAFT" ] || gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "LaunchXd $TAG" --notes ""
+          gh release upload "$TAG" desktop/release/LaunchXd-"${TAG#v}"-{arm64,x64}.zip --clobber
+          { echo "Commit this as cli/editor/app.json before publishing the release:"; echo '```json'; cat cli/editor/app.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
