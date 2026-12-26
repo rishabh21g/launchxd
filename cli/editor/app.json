@@ -1,12 +1,12 @@
 {
-  "version": "0.13.0",
+  "version": "0.13.1",
   "macos": "13.0",
   "arm64": {
-    "sha256": "83b16f964e4ed776013155b84d124f5a462c83c3a9948a37870e86575d28c080",
-    "size": 159784425
+    "sha256": "1c738334d6df84eb6062fbf714df3dcbe148051be3131297377ab0e89abee73e",
+    "size": 159784584
   },
   "x64": {
-    "sha256": "24af7d82ce95a9bdb21ccab3bad5a796e48cd4cbc64b460fe5530339b41e6f4b",
-    "size": 169208392
+    "sha256": "ac3ad43eef83252f5969e5db9c10d25992ee244f32e80092fea6adac0e400c93",
+    "size": 169208546
   }
 }
