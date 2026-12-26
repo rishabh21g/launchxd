@@ -129,7 +129,8 @@ addEventListener('keydown', (e) => {
   const undo = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z';
   if (e.altKey || ((e.metaKey || e.ctrlKey) && !undo)) return;
   if (undo || [' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'Home', 'End', '/'].includes(e.key)) e.preventDefault();
-  if (undo && e.repeat) return;
+  // held, only the keys that move or zoom go on, as in useShortcuts.ts
+  if (e.repeat && (undo || !/^(Arrow\w+|[,.<>+=-])$/.test(e.key))) return;
   send('key', { key: undo ? (e.shiftKey ? 'redo' : 'undo') : e.key, shift: e.shiftKey });
 });
 

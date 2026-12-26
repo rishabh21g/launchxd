@@ -75,8 +75,7 @@ export function LookField<P extends string>({ field: f, value, disabled, onSet, 
   const control = () => {
     switch (f.kind) {
       case 'switch':
-        // it is no real button, so the editor would take Space for play
-        return <Switch id={id} switchSize="sm" fullWidth={false} containerClassName="ml-auto" checked={shown === true} disabled={disabled} onCheckedChange={send} onKeyDown={(e) => [' ', 'Enter'].includes(e.key) && e.stopPropagation()} />;
+        return <Switch id={id} switchSize="sm" fullWidth={false} containerClassName="ml-auto" checked={shown === true} disabled={disabled} onCheckedChange={send} />;
       case 'choice':
         return <Select id={id} selectSize="sm" options={f.options} value={String(shown)} disabled={disabled} onValueChange={send} />;
       case 'size':

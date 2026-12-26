@@ -1,4 +1,5 @@
-// The menus. The editor's own keys are shown beside their items and stay the page's: it knows when a key is being typed.
+// The menus. The editor's own keys are not shown beside their items: a Mac takes any key a menu shows, also while it is being typed,
+// and `registerAccelerator: false` only works elsewhere. The page has those keys, and lists them under Keyboard Shortcuts.
 import path from 'node:path';
 
 const SITE = 'https://launchxd-landing.vercel.app/';
@@ -16,7 +17,7 @@ export function menuTemplate({ film, editor, recent, dev = false, go }) {
     if (typing) win.webContents[role]();
     else go.run(press(key, { metaKey: true, shiftKey }));
   };
-  const item = (label, key, enabled, shown = key.toUpperCase()) => ({ label, accelerator: shown, registerAccelerator: false, enabled, click: () => go.run(press(key)) });
+  const item = (label, key, enabled) => ({ label, enabled, click: () => go.run(press(key)) });
   const line = { type: 'separator' };
   return [
     {
@@ -55,7 +56,7 @@ export function menuTemplate({ film, editor, recent, dev = false, go }) {
         item('Keep Newest Change', 'k', film),
       ],
     },
-    { label: 'Film', submenu: [item('Play or Pause', ' ', film, 'Space'), item('Go to Start', 'Home', film, 'Home'), item('Go to End', 'End', film, 'End'), line, item('Sound On or Off', 'm', film)] },
+    { label: 'Film', submenu: [item('Play or Pause', ' ', film), item('Go to Start', 'Home', film), item('Go to End', 'End', film), line, item('Sound On or Off', 'm', film)] },
     {
       label: 'View',
       submenu: [

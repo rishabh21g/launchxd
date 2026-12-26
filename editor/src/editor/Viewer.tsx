@@ -110,6 +110,9 @@ export function Viewer({ stage, layering, build, making, piece, onDropPiece, onS
   const { hover, unhover, area } = stage;
   useEffect(unhover, [w, h, unhover]);
   const { picked } = layering;
+  const prompt = useRef<HTMLDivElement>(null);
+  // each click in the film takes the focus there. The box to type in may be open already, so it is not only focused when it appears
+  useEffect(() => prompt.current?.querySelector('textarea')?.focus(), [stage.click]);
   // a layer that was picked beside the film is only shown; what was clicked in it also gets the box to type in
   const beside = stage.selection?.kind === 'layer' ? stage.selection : null;
   const sel = beside ? null : stage.selection;
@@ -136,7 +139,7 @@ export function Viewer({ stage, layering, build, making, piece, onDropPiece, onS
           {sel && box && (
             <>
               <Brackets box={box} strong />
-              <div data-surface="overlay" className="absolute z-10 rounded-xl border p-2" style={{ width: PROMPT_W, ...placeFor(box, w, h) }}>
+              <div ref={prompt} data-surface="overlay" className="absolute z-10 rounded-xl border p-2" style={{ width: PROMPT_W, ...placeFor(box, w, h) }}>
                 <BorderBeam size={70} duration={7} colorFrom="var(--flare)" colorTo="var(--paper)" />
                 <div className="flex h-8 items-center gap-2 pb-1.5 pl-1.5 text-xs">
                   <SelectionIcon selection={sel} className="size-4 shrink-0 text-primary" />

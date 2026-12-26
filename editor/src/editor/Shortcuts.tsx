@@ -58,12 +58,17 @@ const LIST: { title: string; keys: [string, string[]][] }[] = [
   },
 ];
 
+/** Is a window open over the editor? Then no key is for the film, also when nothing in the window has the focus. */
+export const covered = () => document.querySelector('[data-surface=modal][data-open]') !== null;
+
 /** Does what is focused use this key itself? Typing always does; a button only needs the keys that press it. */
 export function control(at: HTMLElement, key: string) {
-  if (at.closest('[role=dialog],[role=alertdialog],[role=listbox],textarea,input:not([type=range]),[contenteditable=true]')) return true;
+  if (at.closest('[role=dialog],[role=alertdialog],[role=listbox],[role=menu],textarea,input:not([type=range],[type=checkbox]),[contenteditable=true]')) return true;
+  // a closed list picks its option by the letters typed on it
+  if (at.closest('[role=combobox]') && key.length === 1) return true;
   if (at.closest('[role=combobox],[role=slider],[role=separator],input[type=range]') && ['ArrowUp', 'ArrowDown'].includes(key)) return true;
   if (at.closest('[role=tab],[role=combobox],[role=slider],[role=separator],input[type=range]')) return [' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key);
-  return Boolean(at.closest('button,a')) && [' ', 'Enter'].includes(key);
+  return Boolean(at.closest('button,a,[role=switch],input[type=checkbox]')) && [' ', 'Enter'].includes(key);
 }
 
 export function Shortcuts({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {

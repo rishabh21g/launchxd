@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useEffectEvent } from 'react';
 import { post } from './api';
-import { control, TABS } from './Shortcuts';
+import { control, covered, TABS } from './Shortcuts';
 import type { Zoom } from './Timeline';
 import type { FilmServer } from './types';
 import type { Cutting } from './useCut';
@@ -25,6 +25,9 @@ type Keys = {
   onHelp: () => void;
   onPanel: (side: 'chat' | 'side') => void;
 };
+
+/** The keys that go on while they are held: the ones that move or zoom. Any other acts once for each press. */
+const HELD = /^(Arrow\w+|[,.<>+=-])$/;
 
 /** Every key of the editor, pressed on the page or on the film. Shortcuts.tsx lists them for the person. */
 export function useShortcuts({ server, stage, cutting, layering, picking, zoom, tab, video, onTab, onSay, onExport, onHelp, onPanel }: Keys) {
@@ -85,6 +88,7 @@ export function useShortcuts({ server, stage, cutting, layering, picking, zoom, 
   };
   const cuts = useEffectEvent(() => cutting.ready);
   const onKey = useEffectEvent((key: string, shift: boolean) => {
+    if (covered()) return;
     if (!/^[,.<>]$/.test(key)) zoom.current?.settle();
     if (key === ' ') stage.toggle();
     if (key === 'ArrowLeft') stage.seek(stage.frame - (shift ? 10 : 1));
@@ -114,10 +118,10 @@ export function useShortcuts({ server, stage, cutting, layering, picking, zoom, 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const undo = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z';
-      if (e.altKey || ((e.metaKey || e.ctrlKey) && !undo) || control(e.target as HTMLElement, e.key)) return;
+      if (e.altKey || ((e.metaKey || e.ctrlKey) && !undo) || covered() || control(e.target as HTMLElement, e.key)) return;
       if (e.key.startsWith('Arrow') && /Up|Down/.test(e.key) && !cuts()) return; // they scroll, where there is nothing to cut
       if (undo || [' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', '/'].includes(e.key)) e.preventDefault();
-      if (undo && e.repeat) return;
+      if (e.repeat && (undo || !HELD.test(e.key))) return;
       onKey(undo ? (e.shiftKey ? 'redo' : 'undo') : e.key, e.shiftKey);
     };
     addEventListener('keydown', down);

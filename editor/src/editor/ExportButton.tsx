@@ -85,6 +85,7 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, ask
     setBusy(false);
   };
   const pick = async () => {
+    if (busy) return; // the button is not disabled for it, or it would lose the focus
     setBusy(true);
     const r = await post('export/browse', { folder });
     if (r && typeof r.folder === 'string') setFolder(r.folder);
@@ -114,7 +115,7 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, ask
                 <div className="flex items-end gap-2">
                   <Input label="Folder" containerClassName="flex-1" leftIcon={<IconFolder />} autoComplete="off" spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} />
                   {browse && (
-                    <Button type="button" variant="secondary" disabled={busy} onClick={pick}>
+                    <Button type="button" variant="secondary" aria-disabled={busy} onClick={pick}>
                       <IconFolderOpen /> Browse
                     </Button>
                   )}

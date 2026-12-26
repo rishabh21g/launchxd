@@ -98,7 +98,8 @@ test('menu items for a film wait for one, and the editor’s keys stay the page�
   const by = (on, label) => items(on).find((i) => i.label === label);
   assert.equal(by(false, 'Export…').enabled, false);
   assert.equal(by(true, 'Export…').enabled, true);
-  assert.equal(by(true, 'Export…').registerAccelerator, false);
+  // a Mac takes a key that a menu shows from whoever is typing it
+  for (const i of items(true)) if (i.accelerator) assert.match(i.accelerator, /Cmd\+/, i.label);
   by(true, 'Export…').click();
   by(true, 'Open Recent').submenu[0].click();
   assert.deepEqual(ran, [press('e'), '/films/one']);
