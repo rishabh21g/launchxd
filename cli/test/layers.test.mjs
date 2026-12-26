@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, beforeEach, test } from 'node:test';
 import { startEditor } from '../editor/server.mjs';
+import { settled } from './settled.mjs';
 
 const made = [];
 const temp = () => (made.push(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'launchxd-')))), made.at(-1));
@@ -87,13 +88,11 @@ test('what cannot be used is refused in words, all of it, and nothing is written
   assert.equal(read(), LIST);
 });
 test('a new name does not load the film again, a move does', async () => {
-  const { id } = (await state()).build;
+  const id = await settled(state);
   await change({ do: 'set', id: 'a', values: { name: 'Greeting' } });
-  await new Promise((r) => setTimeout(r, 400));
-  assert.equal((await state()).build.id, id);
+  assert.equal(await settled(state), id);
   await change({ do: 'set', id: 'a', values: { from: 3 } });
-  await new Promise((r) => setTimeout(r, 400));
-  assert.equal((await state()).build.id, id + 1);
+  assert.equal(await settled(state, id + 1), id + 1);
 });
 test('an older film has none, and a list that is not plain says why', async () => {
   put(FILE, "export const LAYERS = make();\n");

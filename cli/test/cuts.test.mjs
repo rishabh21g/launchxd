@@ -7,6 +7,7 @@ import { after, afterEach, beforeEach, describe, test } from 'node:test';
 import { createCuts, readCut, readWords } from '../editor/cuts.mjs';
 import { startEditor } from '../editor/server.mjs';
 import { cleanLook, readLook, writeLook } from '../editor/styles.mjs';
+import { settled } from './settled.mjs';
 
 const made = [];
 const temp = () => {
@@ -179,13 +180,11 @@ describe('cutting in the editor', () => {
   });
 
   test('a split does not load the film again: it plays as before', async () => {
-    const { cut, build } = await state();
-    await post('cut/save', { base: cut.rev, segments: [{ from: 0, to: 7 }, { from: 7, to: 20 }] });
-    await new Promise((r) => setTimeout(r, 400)); // longer than the watcher waits
-    assert.equal((await state()).build.id, build.id);
+    const id = await settled(state);
+    await post('cut/save', { base: (await state()).cut.rev, segments: [{ from: 0, to: 7 }, { from: 7, to: 20 }] });
+    assert.equal(await settled(state), id);
     await save(7);
-    await new Promise((r) => setTimeout(r, 400));
-    assert.equal((await state()).build.id, build.id + 1, 'and a cut loads it once');
+    assert.equal(await settled(state, id + 1), id + 1, 'and a cut loads it once');
   });
 
   test('a cut waits while an agent writes, so its undo takes back only its own', async () => {
@@ -248,12 +247,8 @@ describe('cutting in the editor', () => {
   test('a change from outside that is put back is seen both times', async () => {
     await save(9);
     const mine = read(root);
-    const { build } = await state();
-    const builds = async (n) => {
-      for (let i = 0; i < 200 && (await state()).build.id < build.id + n; i++) await new Promise((r) => setTimeout(r, 10));
-      assert.equal((await state()).build.id, build.id + n);
-    };
-    await new Promise((r) => setTimeout(r, 400)); // the watcher has seen the cut
+    const id = await settled(state); // the watcher has seen the cut
+    const builds = async (n) => assert.equal(await settled(state, id + n), id + n);
     fs.writeFileSync(path.join(root, CUT), file('[{ from: 1, to: 9 }]'));
     await builds(1);
     fs.writeFileSync(path.join(root, CUT), mine);
