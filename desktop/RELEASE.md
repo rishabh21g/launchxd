@@ -1,5 +1,17 @@
 # Releasing LaunchXd for Mac
 
+## Without an Apple account
+
+`npx launchxd app` downloads a zip from the GitHub release and checks it against `cli/editor/app.json`, which is in the npm package. So the zips have to be on GitHub before npm has the version.
+
+1. [ ] Set the version, then `npm --prefix cli run build && npm --prefix desktop run zips`. It builds for both kinds of Mac and writes `cli/editor/app.json`.
+2. [ ] Commit `app.json`, push, and make the GitHub release with both `desktop/release/LaunchXd-<version>-*.zip`. Building again makes other zips: upload the ones `app.json` was written for.
+3. [ ] Publish `launchxd` to npm, then run `npx launchxd@latest app`.
+
+A version without a new app keeps the old `app.json`: the command goes on installing the app it names.
+
+# With an Apple account
+
 Prepared, and never run: there is no Apple account yet. `npm run pack` makes an app for the Mac that builds it, and needs none of this.
 
 ## What the owner decides or gets first

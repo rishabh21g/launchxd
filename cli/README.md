@@ -8,6 +8,8 @@ npx launchxd
 
 That one command installs [LaunchXd](https://github.com/rishabh21g/launchxd)'s six agents if they are missing, then opens the editor in your browser.
 
+**On a Mac, as an app:** `npx launchxd@latest app` puts the same editor in Applications, in its own window. Run it again to update. The download is about 160 MB and takes about 400 MB on the disk. It needs macOS 13 or newer, and works on Apple silicon and Intel. The app is not checked by Apple, which costs a yearly fee; the command checks that the download is exactly the one that was published. To remove it, drag it to the Trash.
+
 **Edit your own video:** on the start screen, choose *Edit a video*, drop in an MP4, MOV, WebM or MKV, and say what should change: "cut the pauses", "add captions", "zoom in when I say the price". Your file is copied and never changed. Speech is written down on your computer, in English for now, which can need a one-time download.
 
 **Claude Code or Codex:** pick the one that makes the edits at the top of the editor, or with `--agent claude` or `--agent codex`. Codex edits videos and films; making a film from a brief needs Claude Code.

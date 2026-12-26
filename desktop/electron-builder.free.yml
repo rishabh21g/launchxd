@@ -1,0 +1,10 @@
+# The zips `npx launchxd app` downloads. No Apple account: the seal has no name on it, and Apple has not checked the app.
+# macOS blocks such an app when a browser downloaded it, so link people to the command, never to the zips.
+extends: ./electron-builder.yml
+artifactName: LaunchXd-${version}-${arch}.${ext}
+mac:
+  target:
+    - target: zip
+      arch: [arm64, x64]
+  identity: '-'
+  hardenedRuntime: false

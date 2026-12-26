@@ -1,7 +1,7 @@
 {
   "name": "launchxd-desktop",
   "productName": "LaunchXd",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "private": true,
   "description": "LaunchXd as a Mac app: the same local editor, in its own window.",
   "author": "rishabh21g (https://github.com/rishabh21g)",
@@ -18,6 +18,7 @@
     "pack": "npm run ui && npm run stage && electron-builder --mac --publish never --config electron-builder.local.yml -c.extraMetadata.version=$(node -p \"require('../cli/package.json').version\")",
     "start": "npm run ui && npm run stage && electron .",
     "test": "node --test \"test/*.test.mjs\"",
+    "zips": "npm run ui && npm run stage arm64 && npm run stage x64 && electron-builder --mac --publish never --config electron-builder.free.yml -c.extraMetadata.version=$(node -p \"require('../cli/package.json').version\") && node scripts/sums.mjs",
     "release": "npm run ui && npm run stage arm64 && npm run stage x64 && electron-builder --mac --publish always --config electron-builder.release.yml -c.extraMetadata.version=$(node -p \"require('../cli/package.json').version\")"
   }
 }

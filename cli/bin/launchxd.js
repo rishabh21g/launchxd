@@ -2,6 +2,7 @@
 // One command: installs LaunchXd's agents where they are missing, then opens the editor.
 //   npx launchxd                      in any folder, or in a film's folder
 //   npx launchxd my-film              that film
+//   npx launchxd app                  the same editor as a Mac app
 // `install` is what the editor itself calls for the first half; `edit`, `-g` and `--skill` are older spellings.
 "use strict";
 
@@ -13,6 +14,7 @@ const args = process.argv.slice(2);
 
 if (args[0] === "-h" || args[0] === "--help") {
   console.log(`Usage: npx launchxd [film-folder] [options]
+       npx launchxd app [--no-open]
 
 Installs LaunchXd's six agents if they are missing, then opens the editor in your browser. In a film's folder it opens
 that film. Anywhere else it opens the start screen: say what the film is about and watch it being made.
@@ -22,11 +24,16 @@ that film. Anywhere else it opens the start screen: say what the film is about a
   --port <n>    use this port (default 4117, or a free one)
   --no-open     print the link without opening the browser
 
+On a Mac, "npx launchxd@latest app" puts the editor in Applications as an app of its own, or updates the one there.
+A film's folder that is itself called app opens with ./app.
+
 The agents work in Claude Code, Codex, Cursor and others too: after this, ask yours to use $launchxd-studio.
 
 See https://github.com/${REPO}`);
 } else if (args[0] === "install") {
   install(args.slice(1));
+} else if (args[0] === "app") {
+  import("../editor/app.mjs").then((m) => m.main(args.slice(1)));
 } else if (args[0] === "edit") {
   edit(args.slice(1));
 } else if (args.length && args[0].startsWith("-") && !EDITOR_FLAGS.test(args[0])) {

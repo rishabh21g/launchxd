@@ -10,7 +10,7 @@ npm --prefix desktop start        # or run it without packing
 npm --prefix desktop test
 ```
 
-Not signed by Apple and not published yet: it opens on the Mac that built it. Releasing it is prepared in `RELEASE.md`.
+People get it with `npx launchxd@latest app` (`cli/editor/app.mjs`). It is not signed by Apple, so a zip downloaded in a browser is blocked: link to the command. `RELEASE.md` says how to release it, and what a signed one needs.
 
 | | |
 |---|---|
