@@ -211,7 +211,7 @@ launchxd/
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
 ├── cli/                      # the `npx launchxd` command published to npm: installer and editor server
 ├── editor/                   # the editor's page (React), built into cli/editor/dist
-├── docs/                     # guides, and the earlier GitHub Pages site (rishabh21g.github.io/launchxd)
+├── docs/                     # guides, and the page that sends the old site (rishabh21g.github.io/launchxd) to the new one
 ├── evals/                    # tests for Studio, talking head, inspire, sound, the asset downloader and the plugins
 ├── assets/brand/             # LaunchXd mark, lockups and avatar
 ├── .claude-plugin/           # Claude Code plugin + marketplace manifests
