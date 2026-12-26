@@ -1,7 +1,7 @@
 {
   "name": "launchxd-desktop",
   "productName": "LaunchXd",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "private": true,
   "description": "LaunchXd as a Mac app: the same local editor, in its own window.",
   "author": "rishabh21g (https://github.com/rishabh21g)",
