@@ -1,6 +1,6 @@
 # Showcase
 
-How each film was made. They all play on the [website](https://rishabh21g.github.io/launchxd/#showcase). Back to the [README](../README.md).
+How each film was made. Most of them play on the [website](https://launchxd-landing.vercel.app/#films). Back to the [README](../README.md).
 
 ### LaunchXd: "Brief in. Film out." (made with LaunchXd)
 
@@ -133,7 +133,7 @@ The type is Tryzen's own: Plus Jakarta Sans for the headlines and UI, Fraunces i
 
 ### More films, as posted on X
 
-Each of these came from a short brief or one reference link. They all play on the [website](https://rishabh21g.github.io/launchxd/#showcase).
+Each of these came from a short brief or one reference link. Most of them play on the [website](https://launchxd-landing.vercel.app/#films).
 
 | Film | Length | Made with | Post |
 | --- | --- | --- | --- |

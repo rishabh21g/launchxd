@@ -69,4 +69,4 @@ What was read is kept in the film, in `pages/` and `public/pages/`. A page being
 
 The editor plays films with [Remotion](https://remotion.dev), which is installed in your film and has [its own licence](https://remotion.dev/license): free for individuals and companies of up to three people, paid for larger ones.
 
-See the [full README](https://github.com/rishabh21g/launchxd#readme) and the [website](https://rishabh21g.github.io/launchxd/). MIT licensed.
+See the [full README](https://github.com/rishabh21g/launchxd#readme) and the [website](https://launchxd-landing.vercel.app/). MIT licensed.

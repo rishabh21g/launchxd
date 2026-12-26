@@ -12,7 +12,7 @@ cask "launchxd" do
   url "https://github.com/rishabh21g/launchxd/releases/download/v#{version}/LaunchXd-#{version}-#{arch}.dmg"
   name "LaunchXd"
   desc "Launch films made by agents, changed by you"
-  homepage "https://rishabh21g.github.io/launchxd/"
+  homepage "https://launchxd-landing.vercel.app/"
 
   livecheck do
     url :url

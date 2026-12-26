@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://rishabh21g.github.io/launchxd/"><strong>Website</strong></a> ·
+  <a href="https://launchxd-landing.vercel.app/"><strong>Website</strong></a> ·
   <a href="docs/SHOWCASE.md">Showcase</a> ·
   <a href="docs/GUIDE.md">Guide</a> ·
   <a href="#contributing">Contributing</a>

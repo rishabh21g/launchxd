@@ -1,7 +1,7 @@
 // The menus. The editor's own keys are shown beside their items and stay the page's: it knows when a key is being typed.
 import path from 'node:path';
 
-const SITE = 'https://rishabh21g.github.io/launchxd/';
+const SITE = 'https://launchxd-landing.vercel.app/';
 
 /** Presses one of the editor's keys in its page, as if at the keyboard, whatever part of the page has the focus. */
 export const press = (key, more = {}) => `document.body.dispatchEvent(new KeyboardEvent('keydown', ${JSON.stringify({ key, bubbles: true, cancelable: true, ...more })}))`;
