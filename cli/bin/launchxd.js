@@ -16,7 +16,7 @@ if (args[0] === "-h" || args[0] === "--help") {
   console.log(`Usage: npx launchxd [film-folder] [options]
        npx launchxd app [--no-open]
 
-Installs LaunchXd's six agents if they are missing, then opens the editor in your browser. In a film's folder it opens
+Installs LaunchXd's eight agents if they are missing, then opens the editor in your browser. In a film's folder it opens
 that film. Anywhere else it opens the start screen: say what the film is about and watch it being made.
 
   --agent <a>   edit with claude or codex, and remember it (making a film needs claude)

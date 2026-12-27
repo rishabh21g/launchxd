@@ -1,6 +1,6 @@
 import {
   IconAlertTriangle, IconAppWindow, IconArrowBackUp, IconArrowsExchange, IconBackground, IconBoxMultiple, IconBrandChrome, IconBrush, IconCamera, IconChartBar, IconCheck, IconCircleCheckFilled, IconClock,
-  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMessage, IconMicrophone, IconMovie, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTilde, IconTypography, IconVolume,
+  IconCube, IconFileMusic, IconLayoutDashboard, IconLink, IconMessage, IconMicrophone, IconMovie, IconPalette, IconPhoto, IconPlayerStop, IconPointer, IconSparkles, IconSquareDashed, IconTilde, IconTypography, IconVolume,
   IconX, IconZoomIn, type Icon,
 } from '@tabler/icons-react';
 import type { BadgeVariant } from '@/components/wensity/badge';
@@ -25,6 +25,8 @@ export const SKILL_ICONS: Record<string, Icon> = {
   'launchxd-studio': IconMovie,
   'launchxd-talking-head': IconMicrophone,
   'launchxd-sound': IconVolume,
+  'launchxd-color': IconPalette,
+  'launchxd-thumbnail': IconPhoto,
 };
 /** The states an edit rests in. A running edit shimmers instead. */
 export const STATUS: Record<Exclude<EditStatus, 'working' | 'checking'>, { label: string; icon: Icon; tone: BadgeVariant }> = {

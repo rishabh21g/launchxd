@@ -103,9 +103,9 @@ export function exportRequest(said) {
 }
 
 /** Copies `from` into `folder` under the first free name: a video already there is never replaced. */
-export function place(from, folder, name) {
+export function place(from, folder, name, ext = '.mp4') {
   for (let i = 1; ; i++) {
-    const to = path.join(folder, `${name}${i > 1 ? `-${i}` : ''}.mp4`);
+    const to = path.join(folder, `${name}${i > 1 ? `-${i}` : ''}${ext}`);
     try {
       fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
       return to;

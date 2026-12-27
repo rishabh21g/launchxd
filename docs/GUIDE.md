@@ -8,7 +8,7 @@ The details behind the [README](../README.md): installing, rendering, briefs and
 npx launchxd
 ```
 
-This installs all six agents and opens the editor. If you would rather use your agent's own plugin system:
+This installs all eight agents and opens the editor. If you would rather use your agent's own plugin system:
 
 ### Claude Code plugin
 
@@ -88,6 +88,10 @@ Talk to your agent the way you would talk to a motion designer.
 > Use $launchxd-inspire to make a launch film for our CLI in the style of https://x.com/… Keep its pacing, its colours and the way the words land on the beat.
 
 > Use $launchxd-sound on out/film.mp4: the music drowns my voice. Mix it again, check the levels and tell me what to listen for.
+
+> Use $launchxd-color on public/footage/clip.mp4: it looks flat and a little blue. Grade it only if it needs it.
+
+> Use $launchxd-thumbnail to make three thumbnails for out/film.mp4.
 
 **Tips**
 
@@ -208,6 +212,8 @@ launchxd/
 │   ├── launchxd-talking-head/ # talking-head films: SKILL.md, references/, scripts/, assets/prompter.html
 │   ├── launchxd-inspire/     # films in the style of a linked post: grab, dna, style and match scripts
 │   ├── launchxd-sound/       # sound for any film: SKILL.md, references/, spot, mix and check scripts
+│   ├── launchxd-color/       # correct and grade: SKILL.md, references/, measure and grade scripts
+│   ├── launchxd-thumbnail/   # thumbnails: SKILL.md, references/, pick and check scripts
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
 ├── cli/                      # the `npx launchxd` command published to npm: installer and editor server
 ├── editor/                   # the editor's page (React), built into cli/editor/dist

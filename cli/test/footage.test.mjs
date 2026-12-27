@@ -172,7 +172,7 @@ describe('from the start screen', () => {
   let runs;
   let footage;
   let signedIn;
-  const ALL = ['', '-inspire', '-assets', '-studio', '-talking-head', '-sound'].map((a) => `launchxd${a}`);
+  const ALL = ['', '-inspire', '-assets', '-studio', '-talking-head', '-sound', '-color', '-thumbnail'].map((a) => `launchxd${a}`);
   const tools = { resolve: () => null, tsc: null, esbuild: { context: async () => ({ rebuild: async () => ({ outputFiles: [{ path: '/x/stage.js', contents: Buffer.from('ok') }] }), dispose: async () => {} }) } };
   const agent = {
     name: 'Fake',
@@ -270,7 +270,7 @@ describe('from the start screen', () => {
     await until((h) => h.make?.status === 'done');
     assert.equal(runs.length, 0);
   });
-  test('in the chat: the whole edit by its command, and each of the six agents by its name', async () => {
+  test('in the chat: the whole edit by its command, and each of the agents by its name', async () => {
     await send('start/video', { video: await add() });
     await until((h) => h.make?.status === 'done');
     const say = async (request) => {

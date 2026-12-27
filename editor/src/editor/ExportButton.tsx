@@ -1,4 +1,4 @@
-import { IconFolder, IconFolderOpen, IconLoader2, IconMovie, IconPlayerStopFilled, IconUpload } from '@tabler/icons-react';
+import { IconFolder, IconFolderOpen, IconLoader2, IconMovie, IconPhoto, IconPlayerStopFilled, IconUpload } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/wensity/button';
@@ -15,7 +15,7 @@ import type { Choices, Film, FilmServer } from './types';
 export type Asked = ({ folder: string | null; name: string | null } & Partial<Choices>) | null;
 export const videoName = (project: string, film: string) => (film === 'main' ? project : `${project}-${film}`);
 
-type Props = { asked: Asked; server: FilmServer; film: Film | null; blocked: boolean; /** an edit is running: the choices can be made, and it can start after it */ editing: boolean; open: boolean; onOpen: (open: boolean) => void };
+type Props = { asked: Asked; server: FilmServer; film: Film | null; blocked: boolean; /** an edit is running: the choices can be made, and it can start after it */ editing: boolean; open: boolean; onOpen: (open: boolean) => void; /** opens the thumbnails instead */ onThumbnails: () => void };
 
 const LARGER = [{ value: '1440p', label: '1440p', short: 1440 }, { value: '4k', label: '4K', short: 2160 }];
 const QUALITY = [
@@ -25,7 +25,7 @@ const QUALITY = [
 ];
 
 /** Asks what the video is like and where it goes, then renders it. It goes on when the window is closed. */
-export function ExportButton({ server, film, blocked, editing, open, onOpen, asked }: Props) {
+export function ExportButton({ server, film, blocked, editing, open, onOpen, onThumbnails, asked }: Props) {
   const { job, folder: usual, choices: last, speeds, browse } = server.export;
   const running = job?.status === 'running';
   const [folder, setFolder] = useState(usual);
@@ -75,7 +75,7 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, ask
   const was = useRef(running);
   useEffect(() => {
     if (was.current && job?.status === 'done') {
-      toast.success('Your video is ready.', { description: job.file, duration: 15_000, action: { label: 'Show file', onClick: () => void post('export/reveal') } });
+      toast.success('Your video is ready.', { description: job.file, duration: 15_000, action: { label: 'Show file', onClick: () => void post('export/reveal') }, cancel: { label: 'Thumbnail', onClick: onThumbnails } });
       onOpen(false);
     }
     if (was.current && job?.status === 'failed') toast.error('The video could not be exported.', { description: job.error?.slice(-300), duration: 15_000 });
@@ -145,6 +145,9 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, ask
               </DialogScrollBody>
             )}
             <DialogFooter>
+              <Button type="button" variant="ghost" onClick={onThumbnails}>
+                <IconPhoto /> Thumbnails
+              </Button>
               {running ? (
                 <Button type="button" variant="secondary" onClick={() => post('export/stop')}>
                   <IconPlayerStopFilled /> Stop

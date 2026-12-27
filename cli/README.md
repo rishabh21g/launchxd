@@ -6,7 +6,7 @@
 npx launchxd
 ```
 
-That one command installs [LaunchXd](https://github.com/rishabh21g/launchxd)'s six agents if they are missing, then opens the editor in your browser.
+That one command installs [LaunchXd](https://github.com/rishabh21g/launchxd)'s eight agents if they are missing, then opens the editor in your browser.
 
 **On a Mac, as an app:** `npx launchxd@latest app` puts the same editor in Applications, in its own window. Run it again to update. The download is about 160 MB and takes about 400 MB on the disk. It needs macOS 13 or newer, and works on Apple silicon and Intel. The app is not checked by Apple, which costs a yearly fee; the command checks that the download is exactly the one that was published. To remove it, drag it to the Trash.
 
@@ -42,7 +42,7 @@ The chat is on the left, the film and its timeline are in the middle, and what y
 - **The whole edit in one go:** add your video on the start screen, with a reference if you like, and press *Edit it for me*. Or type `/full-edit` in the chat, with what you want and a link to a post you like. The agents find the story, cut it, set the captions, titles and zooms, add music and sound, and check the result. One undo takes the film back. Codex does the cut and the look, not the sound.
 - **One conversation per film:** the agent remembers what you said, also after you close the editor. A long conversation is summed up early, so it keeps getting through. After you switch agent or account, the new one is told what you asked for before. `/clear` starts from nothing. When the connection drops, the chat says so and tries again.
 - **Your Chrome:** with Claude Code, the Chrome button under the chat box lets the agent use your own browser, signed in as you are, as `claude --chrome` does in a terminal. It needs the [Claude extension](https://claude.com/chrome) and is off until you turn it on. Making a film and *Edit it for me* never use it. For pages that need no sign-in, or to test one with Playwright, just ask: the agent has a terminal.
-- **Every agent by name:** type `/launchxd-sound`, `/launchxd-inspire`, `/launchxd-assets`, `/launchxd-talking-head`, `/launchxd-studio` or `/launchxd`, whichever Claude account you use. Ordinary requests find the right one by themselves.
+- **Every agent by name:** type `/launchxd-sound`, `/launchxd-color`, `/launchxd-thumbnail`, `/launchxd-inspire`, `/launchxd-assets`, `/launchxd-talking-head`, `/launchxd-studio` or `/launchxd`, whichever Claude account you use. Ordinary requests find the right one by themselves.
 - **Ask anything:** the chat is your agent, so questions get an answer. With Claude Code it can also run commands, search the web and download files, as in a terminal.
 - **Skills and commands:** with Claude Code, type `/` for every skill and command your terminal has in that folder. Pick the mode, model and effort under the box. It asks its questions, and for a yes when it needs one, in the chat. The conversation goes on after you close the editor; `/clear` starts a new one.
 - **Shortcuts:** Space plays, the arrow keys step through frames, `/` starts a change, `K` keeps the newest one and `Cmd/Ctrl+Z` undoes it. Press `?` for all of them.

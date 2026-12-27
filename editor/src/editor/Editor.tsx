@@ -19,6 +19,7 @@ import { Shortcuts } from './Shortcuts';
 import { Plan } from './Plan';
 import { TastePanel } from './TastePanel';
 import { Timeline, type Zoom } from './Timeline';
+import { Thumbnails } from './Thumbnails';
 import { Transcript } from './Transcript';
 import { Transport } from './Transport';
 import type { Edit, FilmServer, Scene, Selection } from './types';
@@ -48,6 +49,7 @@ export function Editor({ server }: { server: FilmServer }) {
   const [wanted, setTab] = useState('controls');
   const [exporting, setExporting] = useState(false);
   const [asked, setAsked] = useState<Asked>(null);
+  const [thumbs, setThumbs] = useState(false);
   const [help, setHelp] = useState(false);
   // an iframe swallows a pointer that crosses it, so the film lets go of it while the divider is held
   const [resizing, setResizing] = useState(false);
@@ -182,9 +184,10 @@ export function Editor({ server }: { server: FilmServer }) {
         </Button>
         <AgentPicker server={server} />
         <IconAction label="Keyboard shortcuts" keys={['?']} onClick={() => setHelp(true)}><IconKeyboard /></IconAction>
-        <ExportButton server={server} film={film} blocked={Boolean(making) || !server.build.ok} editing={editing} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} asked={asked} />
+        <ExportButton server={server} film={film} blocked={Boolean(making) || !server.build.ok} editing={editing} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} onThumbnails={() => (setExporting(false), setThumbs(true))} asked={asked} />
         <IconAction label={open.side ? 'Hide the controls' : 'Show the controls'} keys={[']']} pressed={open.side} onClick={() => toggle(side)}><IconLayoutSidebarRight /></IconAction>
       </header>
+      <Thumbnails server={server} film={film} busy={locked ?? (editing ? 'New ones can be made when the edit that is running is done.' : null)} open={thumbs} onOpen={setThumbs} onAsk={(t) => send(t, null)} />
       <Shortcuts open={help} onOpen={setHelp} />
       <ResizablePanelGroup orientation="horizontal" className={`min-h-0 flex-1 ${resizing ? '[&_iframe]:pointer-events-none' : ''}`} defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged}>
         <ResizablePanel id="chat" panelRef={chat} defaultSize="340px" minSize="280px" maxSize="40%" groupResizeBehavior="preserve-pixel-size" {...held('chat')}>
@@ -228,7 +231,7 @@ export function Editor({ server }: { server: FilmServer }) {
                 </TabsList>
               </div>
               <TabsContent value="controls" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                <Controls film={film} layering={layering} cutting={cutting} stage={stage} onSay={say} styles={video ? server.styles : null} locked={locked} editing={editing} onAsk={(t) => send(t, null)} />
+                <Controls film={film} layering={layering} cutting={cutting} stage={stage} onSay={say} styles={video ? server.styles : null} locked={locked} editing={editing} skills={server.skills} onAsk={(t) => send(t, null)} />
               </TabsContent>
               <TabsContent value="library" className="mt-0 min-h-0 flex-1">
                 <Library pieces={server.pieces} skills={server.skills} root={server.root} build={server.build.id} stage={server.stage} chosen={piece} onUse={(p) => setPiece(piece === p ? null : p)} />

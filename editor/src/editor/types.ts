@@ -106,6 +106,8 @@ export type Style = { id: string; name: string; look: Look; savedAt: string | nu
 export type Styles = { styles: Style[]; suggestions: { id: string; say: string }[]; look: Look; rev: string | null; habits: Look['cutting']; wired: boolean; problem: string | null };
 /** One of the bundle's agents. */
 export type Skill = { name: string; title: string; about: string; builtIn?: boolean; ask?: string; installed: boolean };
+/** One size of a thumbnail (cli/editor/thumbs.mjs). The sizes of one idea share an `id`. */
+export type Thumb = { id: string; shape: '16x9' | '9x16' | '1x1' | '4x5'; idea: string; file: string; at: number };
 export type Scope = 'all' | 'film';
 export type Rule = { id: string; text: string; scope: Scope };
 export type Suggestion = { id: string; text: string; because: string[] };

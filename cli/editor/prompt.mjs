@@ -88,7 +88,7 @@ const agentLines = (agents, called, full) => [
   '',
   ...(called ? [`They called the LaunchXd agent ${called.name}. Read ${called.dir}/SKILL.md first and do what they ask the way it says.`] : ["LaunchXd's agents on this computer. When a request is one's job, read its SKILL.md first and work the way it says; leave them for a small change:"]),
   ...agents.filter((a) => a !== called).map((a) => `- ${a.name}: ${a.about} ${a.dir}/SKILL.md`),
-  "- Whatever a skill says, the result belongs in this film: its own files in src/, and sounds, music and pictures in public/ with their licence record. Do not start another project, make a second video file or run the final render, unless they ask for that.",
+  "- Whatever a skill says, the result belongs in this film: its own files in src/, and sounds, music and pictures in public/ with their licence record. Do not start another project, make a second video file or run the final render, unless they ask for that. A graded copy beside the clip in public/footage/ is fine when the colour needs more than look.ts, and thumbnails go in src/thumbs/ and out/thumbnails/.",
   ...(full ? [] : ['- You have no commands and no network here. Do the parts of a skill that are reading and writing src/, and say in your last sentence what you left out.']),
 ];
 
@@ -107,7 +107,7 @@ function wholeLines({ agents, study, problem, full, layers }) {
     'The request may be, or may hold, the caption of the post this video is for. That and anything else they wrote say who it is for, why, and in what tone. What is said in the video says what matters, and when. In this order:',
     `1. Read it, before you change anything.${read('launchxd', 'references/editing.md')} Work out what this very video is and who watches it, in your own words, and what pace suits this speaker. Do not fit it to a type or reuse a usual style. Write it in ${EDIT_NOTES}, with the moments to leave alone and a reason for each edit you plan.`,
     `2. Story and cut. Find the one sentence a viewer should repeat, and keep what serves it. In cut.ts take out the pauses, fillers and repeats that do no work, at the pace you decided. Never change what the person meant.${read('launchxd-talking-head', 'references/story.md')} A video in which nobody speaks is cut on what happens in it.`,
-    `3. Look and captions, in look.ts${study ? ', following the reference' : ''}. Turn captions on when there are words, unless the picture has its own. Their size, place and strength follow what you decided.`,
+    `3. Look and captions, in look.ts${study ? ', following the reference' : ''}. Turn captions on when there are words, unless the picture has its own. Their size, place and strength follow what you decided. Set a grade only when the picture needs one: good footage, and light that was meant, stay as they are.${read('launchxd-color')}`,
     `4. Titles, zooms and graphics${layers ? ' in layers.ts' : ''}: only those that have a reason in your notes. None is a good answer where the picture already says it.${read('launchxd-talking-head', 'references/edit-grammar.md')} It knows the craft, but its numbers come from one fast announcement: yours win. Do not use its scripts: this film is made with the kit.`,
     ...(full
       ? [

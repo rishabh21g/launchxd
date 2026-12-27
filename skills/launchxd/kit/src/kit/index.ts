@@ -13,6 +13,8 @@ export { fontOf, gradeFilter } from './look';
 // named, because the library's screens have a Look of their own: a film's look.ts means this one
 export type { Look, LookFont } from './look';
 export * from './layers';
+export { SHAPES } from './thumb';
+export type { Shape, ThumbProps, Thumbs } from './thumb';
 export * from './icons';
 export * from './imagery';
 export * from './gl';

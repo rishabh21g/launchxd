@@ -37,7 +37,7 @@
 npx launchxd
 ```
 
-That is all. It installs the six agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change. Add pictures, a reference clip or a link to any change: the editor opens the page, so the film can use its real words and pictures. Ask for the video in a post to be edited, and it is downloaded and becomes the film's footage.
+That is all. It installs the eight agents, then opens the start screen in your browser. Describe the film, add your product's link and a post whose style you like, and watch it being made. Then click anything in it and say what should change. Add pictures, a reference clip or a link to any change: the editor opens the page, so the film can use its real words and pictures. Ask for the video in a post to be edited, and it is downloaded and becomes the film's footage.
 
 **On a Mac, as an app:** `npx launchxd@latest app` puts the same editor in Applications, in its own window. Run it again to update. The download is about 160 MB and takes about 400 MB on the disk. It needs macOS 13 or newer, and works on Apple silicon and Intel. The app is not checked by Apple, which costs a yearly fee; the command checks that the download is exactly the one that was published. To remove it, drag it to the Trash.
 
@@ -51,7 +51,7 @@ You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) (`brew 
 
 If the installer stops over the findings on [skills.sh](https://skills.sh/rishabh21g/launchxd), the editor links to them and lets you decide.
 
-Prefer to work in your own agent? The same command adds all six to Claude Code, Codex, Cursor and others. Then ask:
+Prefer to work in your own agent? The same command adds all eight to Claude Code, Codex, Cursor and others. Then ask:
 
 > Use $launchxd-studio to make a 20-second launch film for our translator. Show how one invitation changes when you write to a friend instead of a client.
 
@@ -83,6 +83,8 @@ Press `?` in the editor for all of them. Films made by agents keep their scenes 
 | **[Studio](skills/launchxd-studio/SKILL.md)** | Makes effects-heavy launch films, explainers and kinetic type in Python. |
 | **[Talking head](skills/launchxd-talking-head/SKILL.md)** | Cuts and animates a video of someone speaking. |
 | **[Sound](skills/launchxd-sound/SKILL.md)** | Decides what gets a sound, keeps music under the voice, and checks the levels of any video. |
+| **[Colour](skills/launchxd-color/SKILL.md)** | Corrects and grades footage that needs it, and leaves good footage alone. |
+| **[Thumbnail](skills/launchxd-thumbnail/SKILL.md)** | Makes three thumbnail ideas in the video's own shape, then the other sizes of the one you pick. |
 | **[Scout](skills/launchxd-assets/SKILL.md)** | Finds open-licence music, sounds, fonts, icons and photos, with credits. |
 
 Every film comes with its source, so any line, colour or move can be changed later. Setup for each agent and sample briefs are in the [guide](docs/GUIDE.md).

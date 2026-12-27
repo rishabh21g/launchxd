@@ -20,6 +20,7 @@ import { cleanLook, createStyles, DEFAULT_LOOK, learnChosen, readLook, setLook }
 import { readStrip, savedStrip } from './strip.mjs';
 import { readPlan } from './board.mjs';
 import { createTaste, writeJson } from './taste.mjs';
+import { createThumbs } from './thumbs.mjs';
 
 const SUGGEST_AFTER = 3;
 
@@ -195,6 +196,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       ended: () => !closed && edits.release(),
     },
   });
+  const thumbs = createThumbs(root);
   // a film that changes halfway through a render comes out as two films: edits wait for the export too
   const held = () => making() || exporter.busy();
   const made = loadMake(root);
@@ -257,6 +259,9 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       'export/stop': () => exporter.stop(),
       'export/browse': (b) => exporter.browse(b.folder),
       'export/reveal': () => exporter.reveal(),
+      'thumbs/list': () => thumbs.read(),
+      'thumbs/choose': (b) => thumbs.choose(b.id),
+      'thumbs/save': (b) => thumbs.save(b),
       edits: (b) => {
         // settings of the chat itself, typed as in a terminal
         const typed = agent.full && /^\/(clear|new|model|effort)(?:\s+(\S+))?\s*$/i.exec(String(b.request ?? '').trim());

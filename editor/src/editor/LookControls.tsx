@@ -1,10 +1,12 @@
-import { IconBadgeCc, IconColorSwatch, type Icon as IconType, IconMusic, IconRotate2, IconSunHigh } from '@tabler/icons-react';
-import { useRef } from 'react';
+import { IconBadgeCc, IconColorSwatch, type Icon as IconType, IconMusic, IconRotate2, IconSunHigh, IconWand } from '@tabler/icons-react';
+import { useId, useRef } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/wensity/collapsible';
+import { Select } from '@/components/wensity/select';
+import { GRADES, gradeOf } from './grades';
 import { IconAction } from './IconAction';
 import { LAYERS } from './icons';
 import { type Field, LookField } from './LookField';
-import type { Film, Styles } from './types';
+import type { Film, Look, Styles } from './types';
 import { DEFAULTS, type Path, useLook, valueAt } from './useLook';
 
 const numbers = (options: Intl.NumberFormatOptions) => {
@@ -72,10 +74,10 @@ export function Group({ title, icon: Icon, onReset, action, children }: { title:
           </h2>
           {/* beside the arrow and over the row, so nothing moves when it comes */}
           <span className="absolute right-10 flex">
-            {action}
             {onReset && (
               <IconAction label={`Reset ${title.toLowerCase()}`} onClick={() => (onReset(), trigger.current?.focus())}><IconRotate2 /></IconAction>
             )}
+            {action}
           </span>
         </div>
         <CollapsibleContent>
@@ -86,15 +88,39 @@ export function Group({ title, icon: Icon, onReset, action, children }: { title:
   );
 }
 
+/** A grade to start from, set as one change. */
+function GradePreset({ value, disabled, onPick }: { value: string | null; disabled: boolean; onPick: (grade: Look['grade']) => void }) {
+  const id = useId();
+  return (
+    <div className="grid h-10 grid-cols-[5rem_minmax(0,1fr)] items-center gap-3">
+      <label htmlFor={id} className="truncate text-xs text-muted-foreground">Preset</label>
+      <Select id={id} selectSize="sm" options={GRADES} placeholder="Your own" value={value ?? ''} disabled={disabled} onValueChange={(v) => onPick(GRADES.find((g) => g.value === v)!.grade)} />
+    </div>
+  );
+}
+
 /** The film's look, one row for each value. How it is cut is set in the Transcript. */
-export function LookControls({ styles, film, locked }: { styles: Styles; film: Film; locked: string | null }) {
+export function LookControls({ styles, film, locked, onAutoGrade }: { styles: Styles; film: Film; locked: string | null; /** asks the agent to look at the picture; null while it cannot */ onAutoGrade: (() => void) | null }) {
   const { valueOf, set } = useLook(styles, locked);
   return groups(film.height > film.width, String(valueOf('colors.accent'))).map(({ title, icon, fields }) => {
     const shown = title === 'Captions' && !valueOf('captions.show') ? fields.slice(0, 1) : fields;
     // the switch is its own way back: a reset of the font must not take the captions away
     const changed = shown.filter((f) => f.kind !== 'switch' && valueOf(f.path) !== valueAt(DEFAULTS, f.path));
     return (
-      <Group key={title} title={title} icon={icon} onReset={changed.length && !locked ? () => set(Object.fromEntries(changed.map((f) => [f.path, valueAt(DEFAULTS, f.path)]))) : null}>
+      <Group
+        key={title}
+        title={title}
+        icon={icon}
+        action={title === 'Grade' && <IconAction label="Auto grade" disabled={!onAutoGrade} onClick={() => onAutoGrade?.()}><IconWand /></IconAction>}
+        onReset={changed.length && !locked ? () => set(Object.fromEntries(changed.map((f) => [f.path, valueAt(DEFAULTS, f.path)]))) : null}
+      >
+        {title === 'Grade' && (
+          <GradePreset
+            value={gradeOf(Object.fromEntries(fields.map((f) => [f.path.slice('grade.'.length), valueOf(f.path)])) as Look['grade'])}
+            disabled={Boolean(locked)}
+            onPick={(grade) => set(Object.fromEntries(Object.entries(grade).map(([k, v]) => [`grade.${k}`, v])))}
+          />
+        )}
         {shown.map((f) => (
           <LookField key={f.path} field={f} value={valueOf(f.path)} disabled={Boolean(locked)} onSet={(path, value) => set({ [path]: value })} />
         ))}
