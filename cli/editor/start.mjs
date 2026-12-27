@@ -37,8 +37,8 @@ export function listFilms(cwd) {
   return out.sort((a, b) => b.at - a.at).slice(0, 24).map((f) => ({ ...f, title: titleOf(f.path, f.name), video: Boolean(videoOf(f.path)) }));
 }
 
-/** What a kit new enough for this editor has: scripts that keep to the film's folder, a start for the person's own video, its look and its layers. */
-const NEEDS = ['scripts/safe.mjs', 'starter/Video.tsx', 'src/kit/look.ts', 'src/kit/layers.tsx', 'starter/layers.ts'];
+/** What a kit new enough for this editor has: scripts that keep to the film's folder, a start for the person's own video, its look and its layers, and 3D models. */
+const NEEDS = ['scripts/safe.mjs', 'starter/Video.tsx', 'src/kit/look.ts', 'src/kit/layers.tsx', 'starter/layers.ts', 'src/kit/model.tsx', 'src/kit/score.ts'];
 /** The agents the editor needs are here and new enough. Older ones count as missing, so they are installed again. */
 export const agentsReady = (cwd) => !missingAgents(cwd).length && NEEDS.every((f) => fs.existsSync(path.join(skillDir(cwd, 'launchxd'), 'kit', f)));
 
