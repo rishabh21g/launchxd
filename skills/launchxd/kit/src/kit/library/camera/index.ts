@@ -14,3 +14,4 @@ export { TiltScroll, scrollAt } from './TiltScroll';
 export { RowTrack } from './RowTrack';
 export { PlanetPull } from './PlanetPull';
 export { FractalPull } from './FractalPull';
+export { FlyThrough, flyAt, type FlyStop } from './FlyThrough';

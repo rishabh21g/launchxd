@@ -104,6 +104,19 @@ the picture when one shows. Every picture shows what its words claim: a dish aft
 named, a room shown as "after" has the change in it; a picture that contradicts its caption is replaced, not captioned
 around.
 
+## 4b. 3D models
+
+The person's own file is the real product and always comes first: ask for a GLB, or take the one they added in the editor
+(`public/models/`). Next, a simple shape built in code. An open model is for a thing that is not the product (a desk lamp, a
+crate, a plant), and never stands in for a real one.
+```sh
+node scripts/assets.mjs model "desk lamp"          # Poly Haven, all CC0; look at the page of each
+node scripts/assets.mjs model get desk_lamp_arm_01 # glTF, its .bin and textures, in public/models/<id>/, with the licence recorded
+```
+CC0 covers the file, not a brand that can be seen on it: look close, and leave out a model that carries a real maker's name
+or mark. `--res 1k` is the default and is enough unless the lens comes very close. Show it with `useModel`
+([kit.md](kit.md#6d-models-in-3d-modeltsx)). Whether the film wants 3D at all: [editing.md](editing.md#6-think-in-motion).
+
 ## 5. Sound effects
 
 `scripts/sfx-catalogue.json` lists recorded effects whose licence allows commercial films without credit (the Mixkit Sound

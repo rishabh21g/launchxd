@@ -6,7 +6,7 @@ import React from 'react';
 import { AbsoluteFill, useCurrentFrame } from 'remotion';
 import { fonts } from '../../kit/fonts';
 import { AppIcon, Icon, softShadow } from '../../kit';
-import { ARCH_SVG, BlobMerge, DotWave, MarkCondense, OrbitRing, SlotSwap, SpiralFan, CardDrift, BlockPrint, CellStack, ConstructType, CubeSplit, CurlRing, DealtStack, DiagonalStream, DotRing, LockupType, MarkDolly, PillBurst, PixelIris, PixelMark, PixelatePortrait, PlateSqueeze, SquareTunnel, TilePop, TumbleLockup, WireTetra } from '../../kit/library';
+import { DeviceScreen, ExplodedView, LightReveal, ModelTurn, PinnedLabels, speakerModel, ARCH_SVG, BlobMerge, DotWave, MarkCondense, OrbitRing, SlotSwap, SpiralFan, CardDrift, BlockPrint, CellStack, ConstructType, CubeSplit, CurlRing, DealtStack, DiagonalStream, DotRing, LockupType, MarkDolly, PillBurst, PixelIris, PixelMark, PixelatePortrait, PlateSqueeze, SquareTunnel, TilePop, TumbleLockup, WireTetra } from '../../kit/library';
 import { Reel, reelDuration, type DemoProps, type Segment } from './reel';
 import { IMG, Pic } from './scenes';
 
@@ -181,6 +181,86 @@ const CardDriftDemo = on('#FFFFFF', false, (
   </>
 ));
 
+// the 3D pieces show a stand-in built in code; a film gives them its own file, with useModel
+const SPEAKER = speakerModel();
+const STAGE_LIGHT = 'linear-gradient(180deg, #F2F4F8 0%, #DDE2EA 100%)';
+
+const ModelTurnDemo: React.FC<DemoProps> = ({ n, name }) => (
+  <AbsoluteFill style={{ background: STAGE_LIGHT }}>
+    <ModelTurn model={SPEAKER} at={0} />
+    <Label n={n} name={name} />
+  </AbsoluteFill>
+);
+
+/** An invented app: a list whose rows arrive while the phone turns. */
+const PhoneApp: React.FC = () => {
+  const f = useCurrentFrame();
+  return (
+    <div style={{ width: '100%', height: '100%', background: '#F7F8FB', padding: '64px 24px', boxSizing: 'border-box', fontFamily: fonts.inter, color: NAVY }}>
+      <div style={{ fontSize: 34, fontWeight: 650, letterSpacing: '-0.02em' }}>Today</div>
+      {['Water the ferns', 'Call the workshop', 'Send the drawings', 'Pick up the keys'].map((t, i) => {
+        const p = Math.min(1, Math.max(0, (f - 6 - i * 7) / 12));
+        const q = 1 - (1 - p) ** 3;
+        return (
+          <div key={t} style={{ marginTop: 16, padding: '20px 18px', borderRadius: 18, background: '#FFFFFF', fontSize: 21, fontWeight: 500, display: 'flex', gap: 14, alignItems: 'center', opacity: q, transform: `translateY(${(1 - q) * 26}px)` }}>
+            <span style={{ width: 22, height: 22, borderRadius: 11, border: '2px solid #2F6BFF', background: i === 0 ? '#2F6BFF' : 'transparent' }} />
+            {t}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+const DeviceScreenDemo: React.FC<DemoProps> = ({ n, name }) => (
+  <AbsoluteFill style={{ background: STAGE_LIGHT }}>
+    <DeviceScreen at={0}>
+      <PhoneApp />
+    </DeviceScreen>
+    <Label n={n} name={name} />
+  </AbsoluteFill>
+);
+
+const ExplodedViewDemo: React.FC<DemoProps> = ({ n, name }) => (
+  <AbsoluteFill style={{ background: STAGE_LIGHT }}>
+    <ExplodedView
+      model={SPEAKER}
+      at={6}
+      view={{ size: 1.7 }}
+      parts={[
+        { name: 'grille', by: [0, 0, 1.5] },
+        { name: 'ring', by: [0, 0, 1.1] },
+        { name: 'cone', by: [0, 0, 0.75] },
+        { name: 'magnet', by: [0, 0, 0.35] },
+        { name: 'shell', by: [0, 0, -0.7] },
+      ]}
+    />
+    <Label n={n} name={name} />
+  </AbsoluteFill>
+);
+
+const PinnedLabelsDemo: React.FC<DemoProps> = ({ n, name }) => (
+  <AbsoluteFill style={{ background: STAGE_LIGHT }}>
+    <PinnedLabels
+      model={SPEAKER}
+      at={10}
+      color={NAVY}
+      labels={[
+        { text: 'Slatted grille', on: { x: 0.45, y: 0.43 }, x: 0.24, y: 0.3 },
+        { text: 'Touch ring', on: [0.73, 0.28, 0.42], x: 0.76, y: 0.34 },
+        { text: 'One solid shell', on: { x: 0.6, y: 0.66 }, x: 0.74, y: 0.76 },
+      ]}
+    />
+    <Label n={n} name={name} />
+  </AbsoluteFill>
+);
+
+const LightRevealDemo: React.FC<DemoProps> = ({ n, name }) => (
+  <>
+    <LightReveal model={SPEAKER} at={4} />
+    <Label n={n} name={name} dark />
+  </>
+);
+
 // the pieces in the order the reel plays them
 export const SEGMENTS: Segment[] = [
   { name: 'TilePop', from: 0, dur: 60, render: TilePopDemo },
@@ -209,6 +289,11 @@ export const SEGMENTS: Segment[] = [
   { name: 'SpiralFan', from: 1124, dur: 44, render: SpiralFanDemo },
   { name: 'SlotSwap', from: 1168, dur: 54, render: SlotSwapDemo },
   { name: 'CardDrift', from: 1222, dur: 60, render: CardDriftDemo },
+  { name: 'ModelTurn', from: 1282, dur: 90, render: ModelTurnDemo },
+  { name: 'DeviceScreen', from: 1372, dur: 90, render: DeviceScreenDemo },
+  { name: 'ExplodedView', from: 1462, dur: 130, render: ExplodedViewDemo },
+  { name: 'PinnedLabels', from: 1592, dur: 90, render: PinnedLabelsDemo },
+  { name: 'LightReveal', from: 1682, dur: 90, render: LightRevealDemo },
 ];
 
 export const reelObjectsDuration = reelDuration(SEGMENTS);

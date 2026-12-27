@@ -136,4 +136,16 @@ export const CAMERA: LibraryEntry[] = [
     caution: 'one colour on a light ground; cut away once the field is fine; it pulls back smoothly and never steps out in clear rings',
     reel: { film: 'library-camera', from: 804, to: 873 },
   },
+  {
+    name: 'FlyThrough',
+    category: 'camera',
+    purpose: ['build', 'join'],
+    subject: ['scene', 'device'],
+    mood: ['bold', 'technical'],
+    frames: 90,
+    summary: 'the lens travels a smooth path through a 3D scene, past near things and to the one that matters, looking along its way',
+    use: 'a space, or a way through several things to one, when moving between them is the point',
+    caution: 'three to five stops, each outside every wall, with something close to pass; made for this kit, never compared with a film',
+    reel: { film: 'library-camera', from: 874, to: 973 },
+  },
 ];

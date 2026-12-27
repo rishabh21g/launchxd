@@ -92,7 +92,7 @@ ALIASES = {
     "apache": "apache-2.0", "apache2": "apache-2.0",
     "ufl": "ufl-1.0", "owner-supplied": "brand-guidelines",
 }
-SEARCH_KINDS = {"image": "images", "audio": "audio", "texture": "textures", "hdri": "hdris"}
+SEARCH_KINDS = {"image": "images", "audio": "audio", "texture": "textures", "hdri": "hdris", "model": "models"}
 TEXTURE_MAPS = ("Diffuse", "nor_gl", "Rough", "AO", "Displacement")
 
 
@@ -404,6 +404,8 @@ def cmd_search(args, rec):
 def get_polyhaven(rec, r, args):
     files = get_json(f"{POLYHAVEN}/files/{r['id']}")
     picks = []
+    if r["kind"] == "model":
+        return get_polyhaven_model(rec, r, args, files)
     if r["kind"] == "hdri":
         fmt = args.format or "hdr"
         picks.append(files.get("hdri", {}).get(args.res, {}).get(fmt))
@@ -421,6 +423,23 @@ def get_polyhaven(rec, r, args):
     for p in picks:
         fetch(rec, p["url"], kind=r["kind"], folder=folder, name=p["url"].rsplit("/", 1)[-1], licence="cc0",
               page=r["page"], title=r["title"], author=r["author"], max_mb=args.max_mb, force=args.force)
+
+
+def get_polyhaven_model(rec, r, args, files):
+    """A glTF file with its .bin and textures, at the places inside its folder that the glTF names."""
+    sizes = files.get("gltf", {})
+    main = sizes.get(args.res, {}).get("gltf")
+    if not main:
+        raise Stop(f"{r['id']}: no {args.res} glTF files. Sizes: {', '.join(sorted(sizes))}")
+    parts = [(f"{r['id']}.gltf", main["url"])] + [(to, f["url"]) for to, f in main.get("include", {}).items()]
+    # every path is checked before the first download, so a bad one leaves nothing behind
+    for to, _ in parts:
+        if not re.fullmatch(r"[\w-][\w.-]*(/[\w-][\w.-]*)*", to):
+            raise Stop(f"refused: {r['id']} names a file outside its folder: {to[:80]}")
+    for to, url in parts:
+        folder, _, name = f"models/{r['id']}/{to}".rpartition("/")
+        fetch(rec, url, kind="model", folder=folder, name=name, licence="cc0", page=r["page"],
+              title=r["title"], author=r["author"], max_mb=args.max_mb, force=args.force)
 
 
 def cmd_get(args, rec):

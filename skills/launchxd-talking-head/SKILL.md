@@ -7,7 +7,7 @@ compatibility: Python 3.10+, FFmpeg 6+. Transcription uses whisper.cpp (whisper-
 
 # LaunchXd Talking Head
 
-A talking-head video works when two things happen together. **The person earns trust and the pictures make every claim concrete.** The face carries who, why, belief and thanks. The graphics carry numbers, lists, mechanisms and the product. The voice never stops, and the picture changes with each new thought.
+A talking-head video works when two things happen together. **The person earns trust and the pictures make every claim concrete.** The face carries who, why, belief and thanks. The graphics carry numbers, lists, mechanisms and the product. The picture changes with each new thought, at a pace that suits this speaker and this viewer.
 
 Deliver a playable film with its editable project: `edit.json`, `cut.json`, the scripts' commands and the sources. Below, `<T>` means this skill's `scripts` folder. Run everything from the film folder.
 
@@ -40,7 +40,7 @@ Transcription also needs a speech engine. If `whisper-cli` is not on PATH, add `
 
 ## 1. Find the story
 
-Read [story.md](references/story.md) before cutting anything. Write the **one sentence** the viewer should repeat, then pick the arc: an announcement, a launch, an explainer, an origin story or an update. Mark the hook. The news or the tension must land by about 4 s. A name and title may come first only when the speaker is the reason to watch.
+Read [story.md](references/story.md) before cutting anything. If LaunchXd's `references/editing.md` is installed, follow it and write `EDIT.md`: what this video is, for whom, its own pace and what to leave alone. The spoken words say what matters and when. The post's caption or the request says who it is for and why. Then write the **one sentence** the viewer should repeat, then pick the arc: an announcement, a launch, an explainer, an origin story or an update. Mark the hook. The news or the tension must land by about 4 s. A name and title may come first only when the speaker is the reason to watch.
 
 For footage, run `transcribe.py` and read the sentences as a paper edit. Keep the lines that serve the one sentence. Drop warm-ups, repeats and asides even when they're good. A 45 s film usually holds 8–12 sentences.
 
@@ -56,7 +56,7 @@ python <T>/cut.py work/words.json --out work/cut.json --render work/rough.mp4
 python <T>/cut.py work/words.json --out work/cut.json --drop 4 --keep 7 --only 2-12
 ```
 
-`cut.py` drops fillers, retakes (it keeps the later take), false starts and stutters. Each boundary is set by where the voice actually starts and stops, and aligned to the frame grid. Read the printed paper edit and watch `rough.mp4` once. A fluent edit runs **190–230 words a minute with almost no breath between sentences**. The reference founder film runs at 222. If the speaker needs air, raise `--pause` for that run. Don't slow the whole film down.
+`cut.py` drops fillers, retakes (it keeps the later take), false starts and stutters. Each boundary is set by where the voice actually starts and stops, and aligned to the frame grid. Read the printed paper edit and watch `rough.mp4` once. Set `--pause` from the pace you decided. The reference founder film runs at 222 words a minute with almost no breath between sentences. That suits an announcement; a lesson, a story or a calm speaker needs more air, and `--pause` gives it.
 
 ## 3. Plan beats, then pictures
 
@@ -66,7 +66,7 @@ Write `BEATS.md`. Give each sentence one row: its time from `cut.json`, its job 
 - **On camera with a card** for a name, a number, logos or a short phrase in the open space beside the head.
 - **Cutaway** for anything abstract: a list, a mechanism, the product, a before and after. The voice continues over it.
 
-Something new must arrive at least every 2–3 s: a cut, a punch-in, a word, a card or a cutaway. About half the running time stays on the face. Make each list of three into three pictures that arrive on their words.
+Something new arrives when the viewer is ready for it. In the reference that is every 2–3 s, with about half the running time on the face. Let `EDIT.md` set both for this film. Make each list of three into three pictures that arrive on their words.
 
 Find assets as [assets.md](references/assets.md) describes. That means the user's own screens and marks, LaunchXd Assets for open fonts, logos, photos and sound, and web search or Pinterest for references only (`python <T>/refs.py get <link>` saves them to a private mood board), unless the rights are clear.
 
@@ -93,7 +93,7 @@ The voice is the master. `compose.py` keeps it clean with a high-pass and gentle
 Run Studio's `review.py` on the export if it's installed. Then:
 
 - **Mute it at phone width.** Can you still follow the story from the face, the words and the cutaways? Are the captions readable and never on the face?
-- **Play it at speed.** Note any 3 s stretch where nothing new arrives. Note any word that appears before it's said. Cards must land on the spoken word, never after it.
+- **Play it at speed.** Note any stretch that drags for this viewer, and any that rushes them. Note any word that appears before it's said. Cards must land on the spoken word, never after it.
 - **Listen once.** Check for a clipped word, a breath cut mid-way, a level jump between takes, and music fighting the voice.
 - **Check the facts.** Names, numbers, logos and claims must match what was said and what's verified. Label synthetic voices and reconstructed screens.
 

@@ -33,6 +33,7 @@ piece lives in `src/kit/library/camera/` (one file a piece, named after it), wit
 | [RowTrack](#rowtrack) | idle, build | 100 f | the camera tracks sideways along a row of slots, cards or years at a constant height, slowing steadily, each one taking its turn at the centre | a row of things that belong together (a tray, a timeline, a shelf) shown as one long object instead of cuts |
 | [PlanetPull](#planetpull) | join, exit | 18 f | a dark grid floor pulls back into the top of a gridded planet: the corners open onto a strong sky and the lit rim sinks to a low horizon | from a close, abstract floor to a big world; a horizon for a card or a line to rise over |
 | [FractalPull](#fractalpull) | build, exit | 46 f | a small grid of cells scanned row by row replicates outward, a plus first, then a field, while the camera pulls back to a fine flickering field | one process becoming many: scale, parallel work, a fleet |
+| [FlyThrough](#flythrough) | build, join | 90 f | the lens travels a smooth path through a 3D scene, past near things and to the one that matters, looking along its way | a space, or a way through several things to one, when moving between them is the point |
 
 <!-- /library:pieces -->
 
@@ -166,6 +167,14 @@ the camera pulls back without stopping, until the frame is a fine field flickeri
   the pull to 1/5 over 46 f on an in-out; each unit's row steps every 3 f with its own phase.
 - Caution: one colour on a light ground; cut away once the field is fine, never hold it.
 
+### FlyThrough
+The lens travels a smooth path through a 3D scene, past near things and to the one that matters.
+```tsx
+<FlyThrough model={hall} at={T.fly} dur={90} stops={[{ eye: [0.5, 0.9, 5], look: [0, 0, 1] }, { eye: [0, 0, -2], look: [0, 0, -4] }]} />
+```
+- Numbers: 90 f on an in-out, a 40 degree lens, the scene 10 units long. Set by eye, not measured.
+- Caution: three to five stops, each outside every wall, with something close to pass. End where the next shot begins.
+
 ## In the reel
 
 Every piece's frames in the reel (`--film library-camera`), and the one command that shows just that piece: its frames
@@ -186,5 +195,6 @@ in one still (run it in a film project; `render --film library-camera --range a-
 | RowTrack | `library-camera` | 634-743 | `node scripts/frames.mjs library --strip RowTrack` |
 | PlanetPull | `library-camera` | 744-803 | `node scripts/frames.mjs library --strip PlanetPull` |
 | FractalPull | `library-camera` | 804-873 | `node scripts/frames.mjs library --strip FractalPull` |
+| FlyThrough | `library-camera` | 874-973 | `node scripts/frames.mjs library --strip FlyThrough` |
 
 <!-- /library:reel -->

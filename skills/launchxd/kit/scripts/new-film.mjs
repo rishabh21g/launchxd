@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // new-film.mjs: start a film project from the kit.
 //
-//   node <skill>/kit/scripts/new-film.mjs <folder> [--name "Product"] [--video] [--no-install]
+//   node <skill>/kit/scripts/new-film.mjs <folder> [--name "Product"] [--video] [--gsap] [--no-install]
 //
 // Copies the kit (src/kit, scripts, configs), a blank film (src/films/main) and the motion library's reels
 // (src/films/library: --film library-type, library-turns, library-fx, library-camera, library-ui, library-hosts,
@@ -10,7 +10,8 @@
 // --video: a film that edits a person's own video (references/footage.md): Film.tsx plays public/footage/clip.mp4 through
 // src/films/main/cut.ts, with words.json beside it. Both start as placeholders for whoever reads the video. layers.ts lists
 // its titles, zooms and graphics, graphics.tsx draws the graphics, and look.ts holds its colours, grade, captions, titles,
-// zoom and music level. An older film takes these three from starter/ too (references/footage.md).
+// zoom and music level. --gsap adds GSAP and Remotion's hook for it to this film only (references/gsap.md: read it first).
+// An older film takes these three from starter/ too (references/footage.md).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +22,7 @@ const kit = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const dest = args.find((a) => !a.startsWith('--'));
 if (!dest) {
-  console.log('usage: node new-film.mjs <folder> [--name "Product"] [--video] [--no-install]');
+  console.log('usage: node new-film.mjs <folder> [--name "Product"] [--video] [--gsap] [--no-install]');
   process.exit(64);
 }
 const out = path.resolve(dest);
@@ -109,6 +110,8 @@ const name = (() => {
 })();
 const pkg = JSON.parse(fs.readFileSync(path.join(out, 'package.json'), 'utf8'));
 pkg.name = name.toLowerCase().replace(/[^a-z0-9-]+/g, '-') + '-film';
+// never by default: its licence does not clearly allow it in a tool with a visual editor (references/gsap.md)
+if (args.includes('--gsap')) Object.assign(pkg.dependencies, { gsap: '3.15.1', '@remotion/gsap': pkg.dependencies.remotion });
 fs.writeFileSync(path.join(out, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
 // the kit's version, so `frames.mjs check` can say when the skill's kit has moved on since this copy
 const kv = stampKit(kit, out);

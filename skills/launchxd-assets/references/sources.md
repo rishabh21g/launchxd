@@ -49,7 +49,7 @@ Compare the file with the brand's current site icon before you use it. Collectio
 
 | Source | Licence | How |
 | --- | --- | --- |
-| [Poly Haven](https://polyhaven.com) | CC0 | Script: `search "..." --kind texture` or `--kind hdri`, then `get <n> --res 2k`. A texture downloads its colour, normal (GL), roughness, AO and displacement maps. |
+| [Poly Haven](https://polyhaven.com) | CC0 | Script: `search "..." --kind texture` or `--kind hdri`, then `get <n> --res 2k`. A texture downloads its colour, normal (GL), roughness, AO and displacement maps. A 3D model: `--kind model`, then `get <n> --res 1k` (glTF, its .bin and its textures). |
 | [ambientCG](https://ambientcg.com) | CC0 | By hand. The downloads are zip archives: unzip each into its own folder. |
 | [Kenney](https://kenney.nl/assets) | CC0 | By hand. Has UI, game art, 3D and sound packs as zip archives. |
 

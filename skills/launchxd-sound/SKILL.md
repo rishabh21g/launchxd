@@ -34,7 +34,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install numpy
 
 ## 1. Name the kind of film
 
-Everything after this depends on it. Pick one: `launch`, `talking-head`, `tutorial`, `vlog` or `cinematic`.
+This picks safe levels for the scripts, nothing more: `launch`, `talking-head`, `tutorial`, `vlog` or `cinematic`, whichever has the closest balance of voice, music and place. What the film should feel like, and whether it wants music at all, comes from its `EDIT.md` or brief.
 
 | | Leads | Music under a voice | Effects | Must not happen |
 | --- | --- | --- | --- | --- |

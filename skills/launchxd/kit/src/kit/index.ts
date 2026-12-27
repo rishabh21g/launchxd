@@ -1,5 +1,6 @@
 // The launchxd kit. Import from here: `import { Words, Camera, ease } from './kit';`
 export * from './motion';
+export * from './score';
 export * from './type';
 export * from './camera';
 export * from './world';
@@ -15,5 +16,7 @@ export * from './layers';
 export * from './icons';
 export * from './imagery';
 export * from './gl';
+export * from './model';
+export * from './quad';
 export * from './library';
 export { fonts } from './fonts';

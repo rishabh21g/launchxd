@@ -1,4 +1,4 @@
-import { IconAdjustmentsHorizontal, IconBooks, IconFileText, IconHeart, IconKeyboard, IconLayoutSidebar, IconLayoutSidebarRight, IconPlus } from '@tabler/icons-react';
+import { IconAdjustmentsHorizontal, IconBooks, IconFileText, IconHeart, IconKeyboard, IconListDetails, IconLayoutSidebar, IconLayoutSidebarRight, IconPlus } from '@tabler/icons-react';
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { type PanelImperativeHandle, useDefaultLayout, usePanelRef } from 'react-resizable-panels';
@@ -16,6 +16,7 @@ import { IconAction } from './IconAction';
 import { Library } from './Library';
 import { Scenes } from './Scenes';
 import { Shortcuts } from './Shortcuts';
+import { Plan } from './Plan';
 import { TastePanel } from './TastePanel';
 import { Timeline, type Zoom } from './Timeline';
 import { Transcript } from './Transcript';
@@ -80,7 +81,7 @@ export function Editor({ server }: { server: FilmServer }) {
   const rows = useDefaultLayout({ id: 'launchxd-rows', panelIds: video ? ['picture', 'timeline'] : ['picture'], storage: localStorage });
   const cutHabits = useHabits(server.styles?.habits);
   // only the person's own video has a transcript
-  const tab = wanted === 'transcript' && !video ? 'controls' : wanted;
+  const tab = (wanted === 'transcript' && !video) || (wanted === 'plan' && !server.plan) ? 'controls' : wanted;
   const [follow, setFollow] = useState(true);
   const [now, setNow] = useState(Date.now);
   const running = make?.status === 'running';
@@ -223,6 +224,7 @@ export function Editor({ server }: { server: FilmServer }) {
                   <TabsTrigger value="library" title="Library (2)"><IconBooks /> {name('library', 'Library')}</TabsTrigger>
                   <TabsTrigger value="taste" title="Taste (3)"><IconHeart /> {name('taste', 'Taste')} {count(server.taste.suggestions.length + (video ? (server.styles?.suggestions.length ?? 0) : 0))}</TabsTrigger>
                   {video && <TabsTrigger value="transcript" title="Transcript (4)"><IconFileText /> {name('transcript', 'Transcript')}</TabsTrigger>}
+                  {server.plan && <TabsTrigger value="plan" title="Plan (5)"><IconListDetails /> {name('plan', 'Plan')}</TabsTrigger>}
                 </TabsList>
               </div>
               <TabsContent value="controls" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -234,6 +236,11 @@ export function Editor({ server }: { server: FilmServer }) {
               <TabsContent value="taste" className="mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <TastePanel taste={server.taste} edits={server.edits} styles={video ? server.styles : null} />
               </TabsContent>
+              {server.plan && (
+                <TabsContent value="plan" className="mt-0 min-h-0 flex-1">
+                  <Plan text={server.plan} onSay={say} />
+                </TabsContent>
+              )}
               {video && (
                 <TabsContent value="transcript" className="mt-0 min-h-0 flex-1">
                   <Transcript cutting={cutting} picking={picking} stage={stage} habits={cutHabits.habits} onHabits={cutHabits.change} onUsed={cutHabits.used} />

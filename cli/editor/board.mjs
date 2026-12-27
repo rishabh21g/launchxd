@@ -2,6 +2,7 @@
 // checking, and each scene as it is drawn. Everything here is read from files the agents leave anyway.
 import fs from 'node:fs';
 import path from 'node:path';
+import { EDIT_NOTES } from './prompt.mjs';
 
 const PICTURE = /\.(png|jpe?g|webp|gif|avif)$/i;
 const SCENES = 'src/films/main/scenes.json';
@@ -52,10 +53,14 @@ export function readScenes(root) {
     });
 }
 
+const textOf = (root, file, most) => read(path.join(root, file)).replace(/^---[\s\S]*?---\n/, '').trim().slice(0, most);
+/** What the agent wrote down about the film: what it is, for whom, and why its edits are as they are. Null when there is none. */
+export const readPlan = (root) => textOf(root, EDIT_NOTES, 20_000) || null;
+
 export function readBoard(root, study = null) {
   const picture = (file, label) => (at(path.join(root, file)) ? [{ file, label, at: at(path.join(root, file)) }] : []);
   const note = (file, label) => {
-    const text = read(path.join(root, file)).replace(/^---[\s\S]*?---\n/, '').trim().slice(0, 4000);
+    const text = textOf(root, file, 4000);
     return text ? [{ label, text }] : [];
   };
   return {
@@ -65,7 +70,7 @@ export function readBoard(root, study = null) {
       ...(study ? [...picture(`${study}/sheet.jpg`, 'The reference, shot by shot'), ...picture(`${study}/palette.png`, 'Its colours')] : []),
       ...inFolder(root, 'public/brand', PICTURE).slice(0, 4).map((p) => ({ ...p, label: 'From your product' })),
     ],
-    notes: [...note('BEATS.md', 'Beats'), ...note('BRIEF.md', 'Brief')],
+    notes: [...note('BEATS.md', 'Beats'), ...note(EDIT_NOTES, 'How it is edited'), ...note('BRIEF.md', 'Brief')],
     music: inFolder(root, 'public/music', /\.(mp3|wav|m4a|ogg)$/i)[0] ?? null,
     scenes: readScenes(root),
   };

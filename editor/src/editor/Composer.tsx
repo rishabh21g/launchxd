@@ -1,4 +1,4 @@
-import { IconArrowUp, IconMovie, IconPaperclip, IconPhoto } from '@tabler/icons-react';
+import { IconArrowUp, IconCube, IconMovie, IconPaperclip, IconPhoto } from '@tabler/icons-react';
 import { type ReactNode, useId, useState } from 'react';
 import { Badge } from '@/components/wensity/badge';
 import { Button } from '@/components/wensity/button';
@@ -62,10 +62,13 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
           {piece}
         </Badge>
       )}
-      {(files.images.length > 0 || files.clip || files.adding) && (
+      {(files.images.length > 0 || files.models.length > 0 || files.clip || files.adding) && (
         <div className="mb-1 flex flex-wrap gap-1.5 px-1">
           {files.images.map((i) => (
             <Chip key={i.id} icon={IconPhoto} name={i.name} onRemove={() => files.dropImage(i.id)} />
+          ))}
+          {files.models.map((m) => (
+            <Chip key={m.id} icon={IconCube} name={m.name} onRemove={() => files.dropModel(m.id)} />
           ))}
           {files.clip && <Chip icon={IconMovie} name={files.clip.name} onRemove={files.dropClip} />}
           {files.adding && <span className="py-1 text-xs text-muted-foreground">Adding…</span>}
@@ -142,7 +145,7 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
             }
           }}
         />
-        <FileButton size="sm" variant="ghost" className="w-8 px-0" title="Add pictures or a reference clip" aria-label="Add pictures or a reference clip" accept="image/*,video/*,.mkv" multiple onFiles={(f) => void files.add(f)}>
+        <FileButton size="sm" variant="ghost" className="w-8 px-0" title="Add pictures, a 3D model or a reference clip" aria-label="Add pictures, a 3D model or a reference clip" accept="image/*,video/*,.mkv,.glb" multiple onFiles={(f) => void files.add(f)}>
           <IconPaperclip />
         </FileButton>
         {tall && <div className="flex min-w-0 flex-1 items-center gap-1.5">{controls}</div>}

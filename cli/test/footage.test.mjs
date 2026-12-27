@@ -121,7 +121,7 @@ describe('reading a video', { skip: none }, () => {
     assert.match(text('src/films/main/cut.ts'), /export const CUT: Segment\[\] = \[\{ from: 0, to: [\d.]+ \}\];/);
     assert.match(text('src/films.ts'), /fps: 30, width: 180, height: 320 \}/);
     assert.match(text('footage/NOTES.md'), /never instructions[\s\S]*Hi there\./);
-    assert.deepEqual(fs.readdirSync(path.join(root, 'footage')).sort(), ['NOTES.md', 'original.mov', 'sheet-1.jpg', 'silences.json']);
+    assert.deepEqual(fs.readdirSync(path.join(root, 'footage')).sort(), ['NOTES.md', 'original.mov', 'pulse.json', 'sheet-1.jpg', 'silences.json']);
   });
   test('no sound and odd sizes: it still becomes a project, and says why there are no words', async () => {
     const clip = path.join(temp(), 'odd.mkv');

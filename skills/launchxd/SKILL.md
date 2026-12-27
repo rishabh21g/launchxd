@@ -70,7 +70,7 @@ pictures only if the user gave them or the product's content is pictures. Pull r
 adjective the user wrote ("bold", "warm", "mostly words") and what it becomes in weight, size, pace, colour, picture and
 sound ([type.md](references/type.md#4-weight)).
 
-**3. Story (the first block of `BEATS.md`).** Identify the person, the goal, the input, four to seven connected actions in a full product overview and the changed result. Check before, contact and first response for each action. Spend most of the time on the actual product and the work it produces. Make the best image meaningful even on mute. See [story](references/film-grammar.md#story) and [acts](references/film-grammar.md#1-lengths-and-acts).
+**3. Read, then story.** Follow [editing.md](references/editing.md): write `src/films/main/EDIT.md` (who watches, what should change for them, this film's own pace, a reason for each choice) before any style. Then the story, the first block of `BEATS.md`: the person, the goal, the input, four to seven connected actions and the changed result. Check before, contact and first response for each action. Spend most of the time on the product and the work it produces. See [story](references/film-grammar.md#story) and [acts](references/film-grammar.md#1-lengths-and-acts).
 
 **4. Concept (under the story).** The form that tells this story, from the
 [menu](references/film-grammar.md#concepts) (sixteen: one task start to finish, one artefact through many verbs, before
@@ -142,25 +142,25 @@ film stays written at 30 fps), sound at the right loudness. It draws many pictur
 the film is right; `--fast` leaves the blur out on a slow machine. For long films (or a
 time limit on each job) render silent parts and mux them ([rendering.md](references/rendering.md)). Write `CREDITS.md` with
 `node scripts/sfx.mjs credits` plus the logos and pictures used (`public/logos/logos.json`). Deliver the mp4, the
-sheet, `BRIEF.md`, `BEATS.md` (story, devices, beats, join test, polish lists), `CREDITS.md`.
+sheet, `BRIEF.md`, `EDIT.md`, `BEATS.md`, `CREDITS.md`.
 
 One render at a time, half-size previews while iterating; on an unstable GPU set `LAUNCHXD_GL=swangle`
 ([rendering.md](references/rendering.md)).
 
 ## The kit at a glance
 
-Import everything from `src/kit` (`import { Words, Camera, ease, at } from '../../kit'`). Full API: [kit.md](references/kit.md).
+Import from `src/kit`. Full API: [kit.md](references/kit.md).
 
 | Need | Use |
 |---|---|
 | library (first) | finished type moves, turns, effects, camera moves, product UI, host screens, objects and marks, grounds and design presets: find one with `frames.mjs library --category turn --purpose join` (also `--subject`, `--mood`), see it with `library --strip <Name>`; a reel a category (`--film library-turns`, `library-fx`, ...): [library.md](references/library.md) |
-| timing | `at(frame, start, dur, ease.out)` -> 0..1, `mix(p, a, b)`, `springAt(frame, fps, start, springs.card)`, `stagger(i)`, `accel()` for exits, `creep()` for holds, `keys()` for keyframes, `logScale()` for zooms |
+| timing | `score()` (one timeline for picture, 3D and sound), `at(frame, start, dur, ease.out)` -> 0..1, `mix(p, a, b)`, `springAt(frame, fps, start, springs.card)`, `stagger(i)`, `accel()` for exits, `creep()` for holds, `keys()` for keyframes, `logScale()` for zooms |
 | curves | `approach` (arrive), `settle` (from rest), `ease.expoIn` (leave), `chain`, `follow`, `live` (hold), `logMix` (zoom) |
 | type | `<Words text arrive="rise\|blur\|scale\|drop\|slide\|flip\|cut" by="word\|char\|line" born accent leaveAt times>`, `<Build words times>` (append, the line re-centres with a glide), `<Swap items>`, `<SlotLine>`, `useGlyphBox()`, `<Typing>` (believable speed), `<Scramble>`, `<Odometer>` (sharp digits), `<Marker>`, `<Output>` (keep the result legible in context) |
 | camera | `<Camera keys={[{f, x, y, zoom, rx, ry, rz}]}>` (a 3D stage), `<At x y z rx ry>` places things in it, `fillZoom()`, `drift()` |
 | world | `<Ground>` (flat by default), `<GridLines>`, `<CornerMarks>`, `<Box bevel material>` (a CSS 3D block), `<DepthStack>`, `<Defocus>` (depth of field for shapes), `softShadow()`, `<Beam>` / `<Pool>`, `<GlassPanel>`, `<Glow>`, `<Sheen>`, `<Grain>` (photographs only) |
 | product UI | `<Card>`, `<Window>`, `<InputBar>`, `<Bubble>`, `<ChatStack>`, `<Thinking>`, `<Row>`, `<Chip>`, `<Toast>`, `<Terminal>`, `<Relay>` + `<PartnerSurface>`, `<Progress>`, `<Spinner>`, `<StatePill>`, `<Wall>`, `<Button pressAt>`, `<Avatar>`, `<Cursor keys clicks exitAt>`, `focusStyles()`, `useArrive()` |
-| 3D object | `<GLView build draw state>` (three.js on one shared renderer), `softStudio()` (soft studio light, the default) |
+| 3D object | `<GLView build draw state>` (three.js on one shared renderer), `softStudio()` (soft light, the default), `useModel()` + `<ModelView>` (a GLB or glTF file) |
 | imagery | `<Photo grade develop>` (one look for every picture), `<TextWindow>` (letters as windows onto a picture), `<Compare>` (before/after), `<Selection>` |
 | turns | `<Iris>`, `<Push>`, `<Pixelate>`, `<Tiles>`, `<ZoomThrough>`, `<Flood>` (once a film at most, covering the frame); the library's turns come first |
 | marks | `<Brand name="github">` (the real full-colour mark), `<BrandTile>`, `<AppIcon>` (an icon tile with depth), `<Icon name="Calendar">` (Lucide) |

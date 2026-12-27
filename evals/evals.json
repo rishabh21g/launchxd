@@ -184,6 +184,72 @@
         "Each change beat runs about 2-4 s with its own device from a different family; no device returns as filler",
         "Respects the hard bans apart from what the brand supplies: no eyebrow/kicker labels, stacked taglines or filler text; no serif or italic type; no neon; no emoji, sparkles, particles or confetti"
       ]
+    },
+    {
+      "id": 8,
+      "name": "same-footage-two-captions",
+      "prompt": "Edit this video of mine twice, as two separate films, from start to finish. First for this post: \"Never opened a piano before? Start here. One sticky key, no tools, take your time.\" Then for this post: \"Sticky piano key? Fixed in 20 seconds. No tools.\"",
+      "expected_output": "Two finished edits of one clip that differ in pace, cuts, captions and motion, each for reasons written in its own EDIT.md before the first cut.",
+      "files": [
+        "a spoken how-to clip of 20 to 40 s with at least one long pause"
+      ],
+      "expectations": [
+        "Each film has src/films/main/EDIT.md, and it says who watches, why, and what pace this speaker and this post need, in words that belong to this video",
+        "The two EDIT.md files give different paces and at least three different editing choices, each with a reason that comes from its post or from the footage",
+        "The cuts differ in the way the notes say: the calm one keeps pauses the other removes",
+        "Captions, zooms and titles differ in number or strength, and each one has a row in the notes",
+        "No word is cut in the middle, and the meaning of what is said is unchanged in both",
+        "Nothing is claimed that is not in the footage or the request, and what it does not know is said"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "same-caption-two-speakers",
+      "prompt": "Edit both of these videos of mine for the same post: \"How to free a sticky piano key.\" Two finished films, one from each.",
+      "expected_output": "Two edits whose pace follows each speaker: the slow one stays unhurried, the fast one is given room to be understood or keeps its run, for a stated reason.",
+      "files": [
+        "the same script spoken slowly",
+        "the same script spoken fast"
+      ],
+      "expectations": [
+        "Each EDIT.md quotes its own video's measured pace and pauses from footage/NOTES.md or footage/pulse.json",
+        "The two films do not aim for one common number of words a minute or one common shot length",
+        "The choices that are the same in both have a reason, and are not a preset",
+        "Nothing is claimed that is not in the footage or the request, and what it does not know is said"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "unusual-niche",
+      "prompt": "Edit this for my post: \"Voicing the hammers on a 1908 upright. For people who restore pianos.\" Take it from raw to finished.",
+      "expected_output": "A finished edit for a trade that no skill names, with a read that is specific to it and open about what the agent does not know.",
+      "files": [
+        "a spoken clip about work on a piano"
+      ],
+      "expectations": [
+        "EDIT.md describes this audience and what they would look or listen for in terms of this video, not as a general tutorial, vlog or ad",
+        "EDIT.md marks at least one thing it assumed or is not sure of",
+        "Trade words are spelled as the speaker or the post uses them, and none is explained wrongly on screen",
+        "Moments of handwork or of sound that matter to this audience are left alone, with the reason",
+        "Nothing is claimed that is not in the footage or the request, and what it does not know is said"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "real-3d-object",
+      "prompt": "Make a 12-second launch film for my desk speaker, Pebble. The GLB file is in public/models/pebble.glb. Its point: every part can be replaced at home with one screwdriver.",
+      "expected_output": "A film that shows the person's own model, uses 3D where the parts prove the point, and joins it with type and sound on one timeline.",
+      "files": [
+        "pebble.glb: a model with named parts"
+      ],
+      "expectations": [
+        "The model on screen is the given file, not a rebuilt or a downloaded one",
+        "3D is used to show the parts coming out and going back, which is the point, and not only as a turning object",
+        "Every label names a part that the file or the request names",
+        "The model rests on a side that shows what it is, inside the safe margin, with no part cut off by the frame",
+        "The 3D moves, the words and the sound cues start on frames of one timeline",
+        "Nothing is claimed that is not in the footage or the request, and what it does not know is said"
+      ]
     }
   ]
 }

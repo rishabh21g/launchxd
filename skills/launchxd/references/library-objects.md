@@ -49,6 +49,11 @@ by the checklist in [library.md](library.md#how-to-add-a-piece); the two tables 
 | [SpiralFan](#spiralfan) | build, enter | 20 f | a square shrinks and tips, and the cards under it fan out like a deck along a spiral arm while the whole cloud spins clockwise and opens wide round the centre | everything a product reaches (inputs, formats, integrations) bursting out of one thing, round a short line |
 | [SlotSwap](#slotswap) | emphasis | 45 f | between two words a picture card cuts to the next picture faster and faster, each a new size, the words hugging every card on the same frame | a line whose proof is many pictures (the work, the products, the people), told in one slot |
 | [CardDrift](#carddrift) | idle | 60 f | small cards float round a centred line at several depths, each drifting slowly outward at its own speed, while extra chips pop into the gaps one at a time | the world round a short line: everything a product gathers, a canvas of work, held while the line is read |
+| [ModelTurn](#modelturn) | enter, build, idle | 48 f | a 3D model turns from one side to its best one, settles long and goes on turning very slowly | a physical product or any object with a file of its own (GLB or glTF) shown as a real thing, with a side worth resting on |
+| [DeviceScreen](#devicescreen) | enter, build | 40 f | a 3D phone or laptop turns toward the lens while live interface plays on its glass, pinned to the four corners | an app or a site shown where it is used, with its real interface moving on the screen |
+| [ExplodedView](#explodedview) | build, emphasis | 100 f | the parts of a 3D model leave each other along one line, wait to be read, and close again in the reverse order | what is inside a thing, or how it goes together, when the parts are the point |
+| [PinnedLabels](#pinnedlabels) | build, emphasis | 54 f | words with a fine line to spots on a 3D model: the lines stay on their spots while it turns and the words stay level | naming three or four real features on the thing itself |
+| [LightReveal](#lightreveal) | enter | 60 f | a 3D model stands in the dark; one light travels round it and finds its edge, then its form, and the room comes up a little | a first look at an object: a launch, a name about to be said |
 
 <!-- /library:pieces -->
 
@@ -325,6 +330,53 @@ frame, then cuts to the flat mark.
 - Caution: software GL; one solid on a light ground; give one `id` a mark. Draw `flat` at `flatSize(H)` (a mark 2 units
   across ends 47 % of H tall) so the cut keeps its size.
 
+### ModelTurn
+A 3D model turns from one side to its best one, settles long and goes on turning very slowly. The model comes from a file
+([kit.md](kit.md#6d-models-in-3d-modeltsx)); `speakerModel()` and `deviceModel()` are stand-ins to try a piece with.
+```tsx
+const lamp = useModel('models/lamp/lamp.gltf');
+{lamp && <ModelTurn model={lamp} at={T.lamp} from={{ yaw: -80, dist: 6.4 }} to={{ yaw: -20, dist: 5 }} drift={2} />}
+```
+- Numbers: 48 f from -70 to -24 degrees, the lens from 6.4 to 5.2 units, then 2 degrees a second. Set by eye, not measured.
+- Caution: `to` is the side that explains the product. `view` takes the light, size, shadow and materials of `ModelView`.
+
+### DeviceScreen
+A phone or a laptop turns toward the lens while live interface plays on its glass.
+```tsx
+<DeviceScreen device="phone" at={T.app} to={{ yaw: 14, pitch: 6, dist: 4.6 }}><AppScreen /></DeviceScreen>
+<DeviceScreen model={laptop} part="Display" screen={[1280, 800]} at={T.app}><Dashboard /></DeviceScreen>
+```
+- Numbers: 40 f from 48 to 14 degrees, the lens from 6 to 4.6 units. Set by eye, not measured.
+- Caution: the interface lies over the 3D picture, so nothing can pass in front of the glass. `part` is a flat part of the
+  file; end within about 25 degrees when its words must be read.
+
+### ExplodedView
+The parts of a model leave each other along one line, wait to be read, and close again in the reverse order.
+```tsx
+<ExplodedView model={speaker} at={T.inside} parts={[{ name: 'grille', by: [0, 0, 1.5] }, { name: 'cone', by: [0, 0, 0.7] }]} />
+```
+- Numbers: 26 f a part, 4 f apart, open for 40 f, closing in 22 f a part. `explodeScore(parts, ...)` gives the same frames
+  to labels and sounds.
+- Caution: the file needs named parts (`partNames(model)`). Move only the parts that explain something.
+
+### PinnedLabels
+Words with a fine line to spots on a model. The lines stay on their spots while it turns; the words stay level.
+```tsx
+<PinnedLabels model={speaker} at={T.names} labels={[{ text: 'Woven grille', on: { x: 0.45, y: 0.43 }, x: 0.24, y: 0.3 }]} />
+```
+- Numbers: a line in 12 f, its words 5 f later, labels 14 f apart; 34 px at 1080p. Set by eye, not measured.
+- Caution: four at most, real features only. `on` is easiest as `{ x, y }`: a place of the
+  frame read off a still of the first frame, and the kit finds the surface there. It can be a part's name or a 3D spot too; `facing` lets a
+  label go when its side turns away. With a light line over a dark ground, set `edge` to a dark colour.
+
+### LightReveal
+A model stands in the dark; one light travels round it and finds its edge, then its form.
+```tsx
+<LightReveal model={lamp} at={T.first} dur={60} sweep={[150, -38]} />
+```
+- Numbers: 60 f, the light from 150 to -38 degrees, the room from 0.01 to 0.28 over the last half. Set by eye.
+- Caution: a dark ground and a clear edge. A dark model needs more `bright`.
+
 ### PlateSqueeze
 The full-frame colour field squeezes from the sides, then from all four, into the small app-icon plate round the mark,
 leaving a step of itself behind for a few frames.
@@ -381,5 +433,10 @@ in one still (run it in a film project; `render --film library-objects --range a
 | SpiralFan | `library-objects` | 1124-1167 | `node scripts/frames.mjs library --strip SpiralFan` |
 | SlotSwap | `library-objects` | 1168-1221 | `node scripts/frames.mjs library --strip SlotSwap` |
 | CardDrift | `library-objects` | 1222-1281 | `node scripts/frames.mjs library --strip CardDrift` |
+| ModelTurn | `library-objects` | 1282-1371 | `node scripts/frames.mjs library --strip ModelTurn` |
+| DeviceScreen | `library-objects` | 1372-1461 | `node scripts/frames.mjs library --strip DeviceScreen` |
+| ExplodedView | `library-objects` | 1462-1591 | `node scripts/frames.mjs library --strip ExplodedView` |
+| PinnedLabels | `library-objects` | 1592-1681 | `node scripts/frames.mjs library --strip PinnedLabels` |
+| LightReveal | `library-objects` | 1682-1771 | `node scripts/frames.mjs library --strip LightReveal` |
 
 <!-- /library:reel -->

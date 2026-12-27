@@ -2,6 +2,18 @@
 
 Find a move by what it does, then open its section. File order: plan, look, sound, motion, library, kit, assets, rendering.
 
+## [editing.md](editing.md): Editing: decide before you cut
+
+- [1. Read it](editing.md#1-read-it)
+- [2. Find the spine](editing.md#2-find-the-spine)
+- [3. Find this video's own pace](editing.md#3-find-this-videos-own-pace)
+- [4. Know what they expect](editing.md#4-know-what-they-expect)
+- [5. Give every edit a reason](editing.md#5-give-every-edit-a-reason)
+- [6. Think in motion](editing.md#6-think-in-motion)
+- [7. Take away](editing.md#7-take-away)
+- [EDIT.md](editing.md#editmd)
+- [Two reads of nearly the same footage](editing.md#two-reads-of-nearly-the-same-footage)
+
 ## [film-grammar.md](film-grammar.md): Film grammar: how a film is built
 
 - [Story](film-grammar.md#story)
@@ -651,6 +663,7 @@ Find a move by what it does, then open its section. File order: plan, look, soun
   - [RowTrack](library-camera.md#rowtrack)
   - [PlanetPull](library-camera.md#planetpull)
   - [FractalPull](library-camera.md#fractalpull)
+  - [FlyThrough](library-camera.md#flythrough)
 - [In the reel](library-camera.md#in-the-reel)
 
 ## [library-ui.md](library-ui.md): Library: product UI
@@ -742,6 +755,11 @@ Find a move by what it does, then open its section. File order: plan, look, soun
   - [ConstructType](library-objects.md#constructtype)
   - [MarkCondense](library-objects.md#markcondense)
   - [MarkDolly](library-objects.md#markdolly)
+  - [ModelTurn](library-objects.md#modelturn)
+  - [DeviceScreen](library-objects.md#devicescreen)
+  - [ExplodedView](library-objects.md#explodedview)
+  - [PinnedLabels](library-objects.md#pinnedlabels)
+  - [LightReveal](library-objects.md#lightreveal)
   - [PlateSqueeze](library-objects.md#platesqueeze)
   - [PixelIris](library-objects.md#pixeliris)
 - [In the reel](library-objects.md#in-the-reel)
@@ -788,6 +806,7 @@ Find a move by what it does, then open its section. File order: plan, look, soun
 ## [kit.md](kit.md): The kit: API reference
 
 - [1. Motion core](kit.md#1-motion-core)
+- [1b. One timeline (`score.ts`)](kit.md#1b-one-timeline-scorets)
 - [2. Type](kit.md#2-type)
 - [3. Camera](kit.md#3-camera)
 - [4. World](kit.md#4-world)
@@ -795,11 +814,14 @@ Find a move by what it does, then open its section. File order: plan, look, soun
 - [6. Turns](kit.md#6-turns)
 - [6b. Imagery (`imagery.tsx`)](kit.md#6b-imagery-imagerytsx)
 - [6c. A hero object in 3D (`gl.tsx`)](kit.md#6c-a-hero-object-in-3d-gltsx)
+- [6d. Models in 3D (`model.tsx`)](kit.md#6d-models-in-3d-modeltsx)
 - [7. Marks and icons](kit.md#7-marks-and-icons)
 - [8. Sound](kit.md#8-sound)
 - [9. Fonts](kit.md#9-fonts)
 - [10. Project layout and scripts](kit.md#10-project-layout-and-scripts)
 - [11. Deprecated](kit.md#11-deprecated)
+
+## [gsap.md](gsap.md): GSAP, only when a film asks for it
 
 ## [assets.md](assets.md): Assets: marks, icons, fonts, pictures, footage, sound and music
 
@@ -807,6 +829,7 @@ Find a move by what it does, then open its section. File order: plan, look, soun
 - [2. Interface icons](assets.md#2-interface-icons)
 - [3. Fonts](assets.md#3-fonts)
 - [4. Photos and footage](assets.md#4-photos-and-footage)
+- [4b. 3D models](assets.md#4b-3d-models)
 - [5. Sound effects](assets.md#5-sound-effects)
 - [6. Music](assets.md#6-music)
 - [7. CREDITS.md](assets.md#7-creditsmd)

@@ -1,4 +1,4 @@
-import { IconArrowUp, IconClock, IconDeviceMobile, IconDeviceTv, IconLink, IconMovie, IconPhotoPlus, IconSquare, IconUpload, IconWorld, type Icon } from '@tabler/icons-react';
+import { IconArrowUp, IconClock, IconCube, IconDeviceMobile, IconDeviceTv, IconLink, IconMovie, IconPhotoPlus, IconSquare, IconUpload, IconWorld, type Icon } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Alert } from '@/components/wensity/alert';
@@ -7,15 +7,15 @@ import { Select } from '@/components/wensity/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/wensity/tabs';
 import { Textarea } from '@/components/wensity/text-area';
 import { canMake, switchAgent } from './AgentPicker';
-import { post, upload } from './api';
+import { post } from './api';
 import { Chip } from './Chip';
 import { FileButton } from './FileButton';
 import { isLink, LinkField } from './LinkField';
 import type { StartServer } from './types';
 import { shortPath } from './short-path';
+import { useAttachments } from './useAttachments';
 import { useFileDrop } from './useFileDrop';
 
-type Held = { id: string; name: string };
 const LENGTHS = [
   { value: 'auto', label: 'Best length' },
   ...['15', '30', '45', '60'].map((s) => ({ value: s, label: `${s} seconds` })),
@@ -37,13 +37,12 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
   const [prompt, setPrompt] = useState('');
   const [product, setProduct] = useState('');
   const [reference, setReference] = useState('');
-  const [images, setImages] = useState<Held[]>([]);
-  const [clip, setClip] = useState<Held | null>(null);
+  const held = useAttachments(12);
+  const { images, models, clip, adding, add } = held;
   const [shape, setShape] = useState('wide');
   const [length, setLength] = useState('auto');
   const [busy, setBusy] = useState(false);
   const makes = canMake(server);
-  const [adding, setAdding] = useState(0);
   const why = server.problem
     ? null // said above the form
     : !server.skills
@@ -57,28 +56,13 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
             : null;
   const [asked, setAsked] = useState(false);
 
-  const add = async (files: File[]) => {
-    for (const f of files) {
-      const kind = f.type.startsWith('video/') || /\.(mkv|mov|m4v)$/i.test(f.name) ? 'clip' : 'image';
-      setAdding((n) => n + 1);
-      const held = await upload(f, kind);
-      setAdding((n) => n - 1);
-      if (!held) continue;
-      if (kind === 'clip') setClip(held);
-      else setImages((all) => [...all, held].slice(0, 12));
-    }
-  };
   const over = useFileDrop(active, (files) => void add(files), () => box.current);
   const create = async () => {
     setAsked(true);
     if (why || busy || server.problem || !makes) return;
     setBusy(true);
-    const ok = await post('start/create', { prompt, product, reference, shape, length, name: server.name, images: images.map((i) => i.id), clip: clip?.id });
-    if (ok) {
-      // the server has taken the files
-      setImages([]);
-      setClip(null);
-    }
+    const ok = await post('start/create', { prompt, product, reference, shape, length, name: server.name, ...held.ids() });
+    if (ok) held.clear(); // the server has taken the files
     setBusy(false);
   };
   const maker = server.agents?.find((a) => a.makes);
@@ -130,12 +114,15 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
             ))}
           </div>
         )}
-        {(images.length > 0 || adding > 0) && (
+        {(images.length > 0 || models.length > 0 || adding) && (
           <div className="flex flex-wrap gap-1.5 px-5 pb-5">
             {images.map((i) => (
-              <Chip key={i.id} icon={IconPhotoPlus} name={i.name} onRemove={() => setImages((all) => all.filter((x) => x.id !== i.id))} />
+              <Chip key={i.id} icon={IconPhotoPlus} name={i.name} onRemove={() => held.dropImage(i.id)} />
             ))}
-            {adding > 0 && <span className="py-1 text-xs text-muted-foreground">Adding</span>}
+            {models.map((m) => (
+              <Chip key={m.id} icon={IconCube} name={m.name} onRemove={() => held.dropModel(m.id)} />
+            ))}
+            {adding && <span className="py-1 text-xs text-muted-foreground">Adding</span>}
           </div>
         )}
         <div className="grid items-start gap-3 px-5 pb-5 sm:grid-cols-2">
@@ -146,8 +133,11 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
           <FileButton size="sm" variant="ghost" accept="image/*" multiple onFiles={add}>
             <IconPhotoPlus /> Pictures
           </FileButton>
+          <FileButton size="sm" variant="ghost" title="Your product as a GLB file" accept=".glb" multiple onFiles={add}>
+            <IconCube /> 3D model
+          </FileButton>
           {clip ? (
-            <Chip icon={IconMovie} name={clip.name} onRemove={() => setClip(null)} />
+            <Chip icon={IconMovie} name={clip.name} onRemove={held.dropClip} />
           ) : (
             <FileButton size="sm" variant="ghost" title="Use a clip of your own as the reference" accept="video/*,.mkv" onFiles={(f) => add(f.slice(0, 1))}>
               <IconUpload /> Reference clip

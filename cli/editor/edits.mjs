@@ -8,7 +8,7 @@ import { isVideo } from './footage.mjs';
 import { hasLayers, layersKit } from './layers.mjs';
 import { unpatch } from './merge.mjs';
 import { givenLink, linksIn, NeedsChrome } from './pages.mjs';
-import { commandPrompt, editPrompt, pagePrompt, recapLines, repairPrompt, systemPrompt, videoPrompt } from './prompt.mjs';
+import { commandPrompt, EDIT_NOTES, editPrompt, pagePrompt, recapLines, repairPrompt, systemPrompt, videoPrompt } from './prompt.mjs';
 import { isReference } from './reference.mjs';
 import { toHear } from './report.mjs';
 import { readLook, writeLook } from './styles.mjs';
@@ -19,7 +19,14 @@ const OPEN = new Set(['queued', 'working', 'checking']);
 const MAX_REQUEST = 4000;
 const MAX_PAGES = 3;
 const MAX_LOG = 60;
+/** A film from before the kit could show 3D files gets the one file for it from the installed skill. Nothing that is there is changed. */
+function giveModels(root, references) {
+  const to = path.join(root, 'src', 'kit', 'model.tsx');
+  const from = references && path.join(references, '..', 'kit', 'src', 'kit', 'model.tsx');
+  if (from && !fs.existsSync(to) && fs.existsSync(from) && fs.existsSync(path.join(root, 'src', 'kit', 'gl.tsx'))) fs.copyFileSync(from, to);
+}
 export const MAX_IMAGES = 6;
+export const MAX_MODELS = 3;
 /** What a whole edit may do without a yes: the film's own scripts, which it may not change. */
 const WHOLE = { run: [...['frames', 'sfx', 'logos', 'assets'].map((n) => `Bash(node scripts/${n}.mjs *)`), 'Bash(npx tsc --noEmit)'], write: ['src/**', 'public/**'] };
 export const WHOLE_EDIT = 'Edit the whole video';
@@ -257,7 +264,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     const recap = (lost) => recapLines(earlier(), { brief: fs.existsSync(path.join(root, 'BRIEF.md')), lost });
     const goesOn = Boolean(sessionId) && (agent.holds?.({ sessionId, saved }) ?? true);
     const took = undone;
-    const promptWith = (recap) => command ?? editPrompt({ ...e, recap, undone: took, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers, kit, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], study: e.study ?? null, full: Boolean(agent.full), agents: team, called, whole: Boolean(e.whole), problem });
+    const promptWith = (recap) => command ?? editPrompt({ ...e, recap, undone: took, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers, kit, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], models: e.models ?? [], study: e.study ?? null, full: Boolean(agent.full), agents: team, called, whole: Boolean(e.whole), problem, notes: fs.existsSync(path.join(root, EDIT_NOTES)) });
     if (!command) undone = [];
     let r = await run(promptWith(goesOn ? [] : recap(false)), sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet. One too long to get through is
@@ -348,11 +355,12 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       if (words.length > MAX_REQUEST) throw new Error(`Keep it under ${MAX_REQUEST} characters.`);
       return { used, words };
     },
-    /** `images` and `clip` are files handed over with it; they move into the film. `look` is a saved style to use. */
-    add({ request, film, frame, fps, selection, piece, images = [], clip = null, link = null, whole = false }, look = null) {
+    /** `images`, `models` and `clip` are files handed over with it; they move into the film. `look` is a saved style to use. */
+    add({ request, film, frame, fps, selection, piece, images = [], models = [], clip = null, link = null, whole = false }, look = null) {
       const { used, words } = api.ready({ request, piece });
       const into = (f, ...dir) => path.relative(root, f.startsWith(root + path.sep) ? f : keepFile(f, path.join(root, ...dir))).split(path.sep).join('/');
-      const files = { images: images.map((f) => into(f, 'public', 'brand')), clip: clip && into(clip, 'refs', 'upload') };
+      const files = { images: images.map((f) => into(f, 'public', 'brand')), ...(models.length ? { models: models.map((f) => into(f, 'public', 'models')) } : {}), clip: clip && into(clip, 'refs', 'upload') };
+      if (models.length) giveModels(root, skillDir);
       const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, ...(look ? { look } : {}), ...(whole ? { whole } : {}), ...(link ? { link } : {}), ...files, status: 'queued', step: null, files: [], summary: '', error: null };
       list.push(e);
       byId.set(e.id, e);

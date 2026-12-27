@@ -1,6 +1,6 @@
 ---
 name: launchxd-assets
-description: Find and download open-licence assets for a film or motion project - fonts, icons, brand marks, photos, sound effects, music, textures and HDRIs - from open-source and public-domain collections, and keep a licence record with credits. Use when a film needs a file it does not have yet, when the brief asks for real logos, a typeface, stock photos, footage, sound or music, or when the credits for downloaded material need to be written or checked.
+description: Find and download open-licence assets for a film or motion project - fonts, icons, brand marks, photos, sound effects, music, textures, HDRIs and 3D models - from open-source and public-domain collections, and keep a licence record with credits. Use when a film needs a file it does not have yet, when the brief asks for real logos, a typeface, stock photos, footage, sound or music, or when the credits for downloaded material need to be written or checked.
 license: MIT
 ---
 
@@ -20,7 +20,7 @@ python <A>/fetch.py icon lucide search arrow-right       # lucide, tabler, heroi
 python <A>/fetch.py logo figma slack linear              # real brand marks, full colour first
 python <A>/fetch.py search "soft whoosh" --kind audio    # Openverse audio (Freesound, Jamendo, ...)
 python <A>/fetch.py search "fog forest" --kind image --large
-python <A>/fetch.py search "concrete" --kind texture     # Poly Haven, also --kind hdri
+python <A>/fetch.py search "concrete" --kind texture     # Poly Haven, also --kind hdri and --kind model (glTF)
 python <A>/fetch.py get 2,5                              # download results 2 and 5 of the last search
 python <A>/fetch.py get 1 --res 4k                       # Poly Haven size (texture maps or HDRI)
 python <A>/fetch.py get URL --license cc0 --page PAGE --kind music --title "..." --author "..."

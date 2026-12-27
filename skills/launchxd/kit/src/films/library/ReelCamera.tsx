@@ -6,7 +6,7 @@ import React from 'react';
 import { AbsoluteFill } from 'remotion';
 import { fonts } from '../../kit/fonts';
 import { Camera, Icon, ease, softShadow } from '../../kit';
-import { CaretCam, DepthField, ExposureRamp, FloorTilt, FractalPull, PlanetPull, PullReveal, PullTilt, RackFocus, RowTrack, TiltScroll, type DepthItem } from '../../kit/library';
+import { FlyThrough, hallModel, CaretCam, DepthField, ExposureRamp, FloorTilt, FractalPull, PlanetPull, PullReveal, PullTilt, RackFocus, RowTrack, TiltScroll, type DepthItem } from '../../kit/library';
 import { useCurrentFrame } from 'remotion';
 import { Reel, reelDuration, type DemoProps, type Segment } from './reel';
 import { Avatars, COBALT, IMG, INK, NIGHT, ORANGE, Photo, Pic, SKY, SUN, CORAL } from './scenes';
@@ -299,6 +299,25 @@ const FractalDemo: React.FC<DemoProps> = ({ n, name }) => (
   </>
 );
 
+const HALL = hallModel();
+/** Down a hall of pillars to a speaker on its plinth. The model is 10 units long here. */
+const FlyThroughDemo: React.FC<DemoProps> = ({ n, name }) => (
+  <>
+    <FlyThrough
+      model={HALL}
+      at={0}
+      ground="linear-gradient(180deg, #DCE2EC 0%, #F3F5F9 60%)"
+      stops={[
+        { eye: [0.55, 0.9, 5.4], look: [0, -0.2, 1] },
+        { eye: [-0.35, 0.1, 2], look: [0, -0.1, -2] },
+        { eye: [0.25, 0, -1.2], look: [0, 0.05, -4] },
+        { eye: [0.35, 0.16, -2.2], look: [0, 0.08, -3.9] },
+      ]}
+    />
+    <Label n={n} name={name} />
+  </>
+);
+
 // the pieces in the order the reel plays them, e.g. { name: 'PushIn', from: 0, dur: 90, render: PushInDemo }
 export const SEGMENTS: Segment[] = [
   { name: 'CaretCam', from: 0, dur: 120, render: CaretCamDemo },
@@ -312,6 +331,7 @@ export const SEGMENTS: Segment[] = [
   { name: 'RowTrack', from: 634, dur: 110, render: RowTrackDemo },
   { name: 'PlanetPull', from: 744, dur: 60, render: PlanetDemo },
   { name: 'FractalPull', from: 804, dur: 70, render: FractalDemo },
+  { name: 'FlyThrough', from: 874, dur: 100, render: FlyThroughDemo },
 ];
 
 export const reelCameraDuration = reelDuration(SEGMENTS);

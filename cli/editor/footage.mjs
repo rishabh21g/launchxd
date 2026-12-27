@@ -142,8 +142,8 @@ async function copy({ root, original, run, say }) {
   fs.renameSync(part, to);
 }
 
-/** The quiet stretches; `ends` is where the sound track does, which can be before the picture. Quiet is measured from how loud this clip is, so a soft recording is not all silence. */
-export async function findSilences(run, root, seconds, ends = seconds) {
+/** The quiet stretches; `ends` is where the sound track does, which can be before the picture. Quiet is measured from how loud this clip is, so a soft recording is not all silence. `heard` gets how loud each tenth of a second is. */
+export async function findSilences(run, root, seconds, ends = seconds, heard = () => {}) {
   const clip = path.join(root, CLIP);
   // written to files in the project (the filters' paths are relative to it): a long video has more than is kept of the output
   const list = path.join(root, 'footage', '.silences.txt');
@@ -156,7 +156,9 @@ export async function findSilences(run, root, seconds, ends = seconds) {
   const loud = await run('ffmpeg', ['-hide_banner', '-nostats', '-nostdin', '-i', clip, '-vn', '-af', 'ebur128=framelog=quiet,aresample=48000,asetnsamples=4800,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=footage/.levels.txt', '-f', 'null', '-']);
   // its integrated loudness already leaves the quiet parts out; the quietest tenth of it is the sound of the room
   const level = Number([...loud.all.matchAll(/\bI:\s+(-?[\d.]+) LUFS/g)].at(-1)?.[1] ?? -70);
-  const each = [...take(levels).matchAll(/RMS_level=(\S+)/g)].map((m) => (Number.isFinite(Number(m[1])) ? Number(m[1]) : -120)).sort((x, y) => x - y);
+  const timed = [...take(levels).matchAll(/pts_time:(-?[\d.]+)\s+\S*RMS_level=(\S+)/g)].map((m) => ({ at: Number(m[1]), db: Number.isFinite(Number(m[2])) ? Number(m[2]) : -120 }));
+  heard(timed);
+  const each = timed.map((l) => l.db).sort((x, y) => x - y);
   const room = each[Math.floor(each.length / 10)] ?? -120;
   // under the speech and over the peaks of the room, as far as there is space between them
   const floor = Math.round(Math.max(-75, Math.min(-20, level - 8, Math.max(level - 16, room + 15))));
@@ -361,7 +363,71 @@ export function sentences(words) {
   return out;
 }
 
-function notes({ given, source, silences, plan, words, why, english }) {
+const middle = (list) => {
+  const s = [...list].sort((a, b) => a - b);
+  return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : 0;
+};
+/** What is far from the usual here: well outside how much this video varies by itself, and enough to notice. */
+const unusual = (rows, key, least) => {
+  const all = rows.map((r) => r[key]).filter((v) => v !== null);
+  const usual = middle(all);
+  const far = Math.max(least(usual), 2.5 * middle(all.map((v) => Math.abs(v - usual))));
+  return all.length < 5 ? () => 0 : (v) => (v === null || Math.abs(v - usual) < far ? 0 : Math.sign(v - usual));
+};
+
+/**
+ * How each sentence is said beside the rest of the same video: words a minute, the pauses round it, and how loud, in dB
+ * from this video's own middle. `stands` says in words where one is far from the usual. Null when nothing is said.
+ */
+export function pulse(words, levels = []) {
+  let first = 0;
+  const said = sentences(words).map((s) => {
+    const count = s.text.split(' ').length;
+    const row = { ...s, first, count };
+    first += count;
+    return row;
+  });
+  if (!said.length) return null;
+  const rows = said.map((s, i) => {
+    const power = levels.filter((l) => l.at + 0.05 >= s.from && l.at + 0.05 <= s.to && l.db > -120).map((l) => 10 ** (l.db / 10));
+    // two or three words say nothing about how fast someone speaks
+    const pace = s.count >= 4 && s.to > s.from ? Math.round((60 * s.count) / (s.to - s.from)) : null;
+    const gap = (a, b) => (a && b ? round(Math.max(0, b.from - a.to), 2) : null);
+    return { from: s.from, to: s.to, text: s.text, pace, before: gap(said[i - 1], s), after: gap(s, said[i + 1]), db: power.length ? 10 * Math.log10(power.reduce((a, b) => a + b, 0) / power.length) : null };
+  });
+  const usual = { pace: Math.round(middle(rows.map((r) => r.pace).filter((v) => v !== null))) || null, pause: round(middle(rows.map((r) => r.after).filter((v) => v !== null)), 2) };
+  const db = middle(rows.map((r) => r.db).filter((v) => v !== null));
+  for (const r of rows) {
+    r.loud = r.db === null ? null : round(r.db - db, 1);
+    delete r.db;
+  }
+  const pace = unusual(rows, 'pace', (v) => 0.2 * v);
+  const loud = unusual(rows, 'loud', () => 3);
+  const wait = unusual(rows, 'after', () => 0.5);
+  const word = (n, more, less) => (n > 0 ? [more] : n < 0 ? [less] : []);
+  for (const r of rows) r.stands = [...word(pace(r.pace), 'faster', 'slower'), ...word(loud(r.loud), 'louder', 'quieter'), ...(wait(r.after) > 0 ? [`${r.after} s of nothing said after it`] : [])];
+  return { usual, sentences: rows };
+}
+
+const MOST = 20;
+/** The same, for the notes: only what stands out, so that it does not bury the transcript. */
+function pulseLines(p) {
+  if (!p) return [];
+  const out = p.sentences.filter((r) => r.stands.length);
+  // a long video has many: the ones that differ in most ways, back in their order
+  const shown = [...out].sort((a, b) => b.stands.length - a.stands.length).slice(0, MOST).sort((a, b) => a.from - b.from);
+  return [
+    '',
+    '## How it is said',
+    '',
+    `${p.usual.pace ? `This video's usual pace is ${p.usual.pace} words a minute, with` : 'There are'} ${p.usual.pause} s between sentences. footage/pulse.json has every sentence.`,
+    ...(shown.length
+      ? [`Worth a look, because they differ from the rest of this same video${out.length > shown.length ? ` (${shown.length} of ${out.length})` : ''}. A measure does not say why: read the words and look at the pictures before you call it important.`, '', ...shown.map((r) => `- ${r.from.toFixed(2)} - ${r.to.toFixed(2)}: ${r.stands.join(', ')}`)]
+      : ['No sentence stands out from the others by its pace, its loudness or the pause after it.']),
+  ];
+}
+
+function notes({ given, source, silences, plan, words, why, english, said }) {
   const span = (s) => `${s.from.toFixed(2)} - ${s.to.toFixed(2)}`;
   const quiet = silences.reduce((n, s) => n + s.to - s.from, 0);
   return [
@@ -395,6 +461,7 @@ function notes({ given, source, silences, plan, words, why, english }) {
           '<transcript>',
           ...sentences(words).map((s) => `[${span(s)}] ${s.text.replace(/[<>]/g, '')}`),
           '</transcript>',
+          ...pulseLines(said),
         ]
       : [`There is no transcript: ${why}. Captions and cutting by words are not available. Say so when asked for them, and do not guess what is said.`]),
     '',
@@ -429,10 +496,11 @@ export async function readFootage({ root, original, home, run, say, signal, tran
   const source = { src: 'footage/clip.mp4', seconds: Math.floor(p.seconds * 1000) / 1000, fps: before.fps >= 49.5 ? 60 : 30, width, height, sound: Boolean(p.audio) };
 
   let silences = [];
+  let levels = [];
   let heard = { words: [], why: 'the video has no sound track' };
   if (source.sound) {
     say('Finding the pauses');
-    silences = await findSilences(run, root, source.seconds, (Number(p.audio.start_time) || 0) + (Number(p.audio.duration) || source.seconds));
+    silences = await findSilences(run, root, source.seconds, (Number(p.audio.start_time) || 0) + (Number(p.audio.duration) || source.seconds), (l) => (levels = l));
     signal?.throwIfAborted();
     heard = await listen({ root, home, run, say, signal, seconds: source.seconds, silences, transcriber });
     signal?.throwIfAborted();
@@ -443,7 +511,9 @@ export async function readFootage({ root, original, home, run, say, signal, tran
   const list = (rows) => (rows.length ? `[\n${rows.map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n]\n` : '[]\n');
   const given = `${path.extname(original).slice(1).toUpperCase()}, ${before.video.codec_name}, ${Math.round(before.width)} x ${Math.round(before.height)}, ${round(before.fps, 2)} frames a second${HDR.includes(before.video.color_transfer) ? ', HDR (the copy is ordinary colour)' : ''}`;
   put('footage/silences.json', list(silences));
-  put('footage/NOTES.md', notes({ given, source, silences, plan, ...heard }));
+  const said = pulse(heard.words, levels);
+  put('footage/pulse.json', `${JSON.stringify(said ?? { usual: null, sentences: [] }, null, 1)}\n`);
+  put('footage/NOTES.md', notes({ given, source, silences, plan, said, ...heard }));
   put(`${MAIN}/words.json`, list(heard.words));
   put(
     CUT,

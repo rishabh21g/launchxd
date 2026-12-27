@@ -81,7 +81,7 @@ export function loadMake(root) {
 }
 
 /**
- * @param state a new brief from readBrief with { root, images, clip }, one from readVideo with { root, video }, or what loadMake gave back
+ * @param state a new brief from readBrief with { root, images, models, clip }, one from readVideo with { root, video }, or what loadMake gave back
  * @param hooks { emit, opened(root), session() -> { build, check, taste }, ended() }
  */
 export function createMaker({ state, agent, home = path.join(os.homedir(), '.launchxd'), hooks, tools = {} }) {
@@ -161,7 +161,7 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
         fs.writeFileSync(films, fs.readFileSync(films, 'utf8').replace('main: { component: Film, duration, fps: 30 }', `main: { component: Film, duration, fps: 30, width: ${w}, height: ${h} }`));
       }
       const move = (f, dir) => (!f || f.startsWith(root + path.sep) ? f : keepFile(f, path.join(root, dir)));
-      put({ images: (m.images ?? []).map((f) => move(f, path.join('public', 'brand'))), clip: move(m.clip, path.join('refs', 'upload')) });
+      put({ images: (m.images ?? []).map((f) => move(f, path.join('public', 'brand'))), models: (m.models ?? []).map((f) => move(f, path.join('public', 'models'))), clip: move(m.clip, path.join('refs', 'upload')) });
       put({ activity: 'Installing packages' });
       const installed = () => {
         try {

@@ -73,6 +73,10 @@ class AssetTests(unittest.TestCase):
             "/ph/assets": json.dumps({
                 "grey_wall": {"name": "Grey Wall", "tags": ["concrete"], "categories": ["wall"],
                               "authors": {"Maker": "All"}, "download_count": 5},
+                "lamp": {"name": "Desk Lamp", "tags": ["light"], "categories": ["props"],
+                         "authors": {"Maker": "All"}, "download_count": 3},
+                "trap": {"name": "Trap", "tags": ["trap"], "categories": ["props"],
+                         "authors": {"Maker": "All"}, "download_count": 1},
                 "red_brick": {"name": "Red Brick", "tags": ["brick"], "categories": ["wall"],
                               "authors": {"Maker": "All"}, "download_count": 9},
             }).encode(),
@@ -80,6 +84,15 @@ class AssetTests(unittest.TestCase):
                 "Diffuse": {"1k": {"jpg": {"url": base + "/t/grey_wall_diff_1k.jpg"}}},
                 "Rough": {"1k": {"jpg": {"url": base + "/t/grey_wall_rough_1k.jpg"}}},
             }).encode(),
+            "/ph/files/lamp": json.dumps({"gltf": {"1k": {"gltf": {
+                "url": base + "/t/lamp_1k.gltf",
+                "include": {"textures/lamp_diff_1k.jpg": {"url": base + "/t/grey_wall_diff_1k.jpg"},
+                            "lamp.bin": {"url": base + "/t/lamp.bin"}}}}}}).encode(),
+            "/ph/files/trap": json.dumps({"gltf": {"1k": {"gltf": {
+                "url": base + "/t/lamp_1k.gltf",
+                "include": {"../../../escape.bin": {"url": base + "/t/lamp.bin"}}}}}}).encode(),
+            "/t/lamp_1k.gltf": b'{"asset":{"version":"2.0"}}',
+            "/t/lamp.bin": b"\x00lamp",
             "/t/grey_wall_diff_1k.jpg": b"\xff\xd8diffuse",
             "/t/grey_wall_rough_1k.jpg": b"\xff\xd8rough",
         })
@@ -174,6 +187,22 @@ class AssetTests(unittest.TestCase):
         code, _, err = self.run_cli("get", "1", "--res", "8k")
         self.assertEqual(code, 2)
         self.assertIn("1k", err)
+
+    def test_polyhaven_model(self):
+        self.assertEqual(self.run_cli("search", "desk lamp", "--kind", "model")[0], 0)
+        self.assertEqual(self.run_cli("get", "1", "--res", "1k")[0], 0)
+        rec = self.record()
+        self.assertEqual(set(rec), {"assets/models/lamp/lamp.gltf", "assets/models/lamp/lamp.bin",
+                                    "assets/models/lamp/textures/lamp_diff_1k.jpg"})
+        code, _, err = self.run_cli("get", "1", "--res", "8k")
+        self.assertEqual(code, 2)
+        self.assertIn("1k", err)
+
+    def test_model_cannot_leave_its_folder(self):
+        self.assertEqual(self.run_cli("search", "trap", "--kind", "model")[0], 0)
+        code, _, err = self.run_cli("get", "1", "--res", "1k")
+        self.assertEqual(code, 2)
+        self.assertIn("refused", err)
 
     def test_url_needs_licence_and_never_overwrites(self):
         url = self.base + "/a/whoosh.mp3"

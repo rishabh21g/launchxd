@@ -44,6 +44,7 @@ The order matters: `npx launchxd` and the app both install the kit from GitHub.
 
 1. [ ] Push `main` to GitHub.
 2. [ ] The first time after layers: add `src/kit/layers.tsx` and `starter/layers.ts` to `NEEDS` in `cli/editor/start.mjs`, then push again. Before the kit is on GitHub this would install the agents again at every start.
+   The same the first time after 3D models: add `src/kit/model.tsx` and `src/kit/score.ts`, so that older agents are brought up to date.
 3. [ ] Publish `launchxd` to npm. The app takes its version from `cli/package.json`.
 4. [ ] `npm ci --prefix editor && npm ci --prefix desktop && npm --prefix cli run build`
 5. [ ] `npm --prefix desktop test`

@@ -1,12 +1,16 @@
 # Edit grammar for a talking head
 
-Three layers take turns: **the person**, **words and cards** in the open space beside them, and **cutaways** that take the whole frame while the voice goes on. Each rule below comes with the number to check it against.
+Three layers take turns: **the person**, **words and cards** in the open space beside them, and **cutaways** that take the whole frame while the voice goes on.
+
+**The numbers are from one kind of film:** a fast founder announcement of 45 s ([story.md](story.md)). They are an example, not a target. Decide this film's own pace first, from the speaker, the viewer and the goal (LaunchXd's `references/editing.md`, when it is installed), and write it in `EDIT.md`. Where `EDIT.md` and a number here disagree, `EDIT.md` wins. A slow teacher should not be cut to a founder's speed, and a silence that means something is not a gap.
+
+**These hold in every film:** never cut mid-word, never change what the speaker meant, one place to read at a time, nothing over a face, and every number, name and logo true to the voice.
 
 ## Pace
 
-- **A new composition every 1.5–3 s.** That's a cut, a punch-in, a card, a word line or a cutaway. Nothing holds still for more than 4 s. `compose.py --plan` flags any longer stretch.
+- **Change the picture when the thought changes.** In the reference that is every 1.5–3 s: a cut, a punch-in, a card, a word line or a cutaway. `compose.py --plan` flags a stretch over 4 s. That is a question, not a fault: keep it when `EDIT.md` says why.
 - **Cut on the thought.** Change the picture where a sentence starts, or just before its stressed word. Never cut mid-word. Cut mid-sentence only when the picture has a reason to change there.
-- **Tight voice.** 190–230 words a minute. The space between sentences is a breath of 50–150 ms, not a pause. Keep a real pause only before a reveal, and hold no more than 0.4 s.
+- **The voice's own rhythm.** The reference runs at 190–230 words a minute with 50–150 ms between sentences. Start from how this person speaks. Take out what is empty and keep the pauses that do work.
 - **J and L cuts.** Over a cutaway the voice keeps going. A cutaway can start a word before the sentence it illustrates. The face can come back a word before the next personal line.
 
 ## The person
@@ -60,7 +64,7 @@ The last line is on camera. Then comes the end card: the mark on the brand groun
 
 ## Checklist before the long render
 
-1. `--plan` shows no stretch over 4 s and a first change before 2 s.
+1. Every long stretch `--plan` shows is there on purpose, with its reason in `EDIT.md`, and the opening gives this viewer a reason to stay.
 2. Stills at every card landing: is the card beside the face, on its word, and readable at phone width?
 3. Is there ever more than one place to read at once?
 4. Does every number, name and logo match the voice and the facts?

@@ -142,10 +142,10 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
             autoResize
             minRows={2}
             maxRows={8}
-            maxLength={8000}
+            maxLength={4000}
             value={prompt}
-            aria-label="What do you want? You can leave this empty."
-            placeholder="What do you want? You can leave this empty"
+            aria-label="Paste the post's caption, or say who it is for and what you want. You can leave this empty."
+            placeholder="Paste the post's caption, or say who it is for and what you want. You can leave this empty"
             textareaClassName="border-0 bg-transparent px-5 pt-4 text-lg leading-7 hover:bg-transparent focus:ring-0 focus:ring-offset-0"
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {

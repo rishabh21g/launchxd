@@ -17,11 +17,13 @@ current frame itself; you pass **start frames** taken from the film's timeline o
 
 ## Contents
 1. Motion core (`motion.ts`)
+1b. One timeline (`score.ts`)
 2. Type (`type.tsx`)
 3. Camera (`camera.tsx`)
 4. World (`world.tsx`)
 5. Product UI (`ui.tsx`)
 6. Turns (`turns.tsx`)
+6d. Models in 3D (`model.tsx`)
 7. Marks and icons (`icons.tsx`)
 8. Sound (`sound.tsx`)
 8b. Footage (`footage.tsx`, `layers.tsx`, `look.ts`)
@@ -77,6 +79,24 @@ Move with `transform`, never with `left`/`top`/`margin`/`width` or a changing `f
 pixels, so a slow move steps (a 20 px move over 60 frames stands still on half its frames). Measure a render with
 `node scripts/frames.mjs motion out/main-preview.mp4`; the rules are in [motion/entrances.md, Smooth
 motion](motion/entrances.md#smooth-motion).
+
+## 1b. One timeline (`score.ts`)
+
+**`score()`** holds a scene's steps in one place, each after, over or beside another, so type, interface, a 3D scene and
+the sounds follow the same frames. Change one length and what follows moves with it. It has no clock: a frame always looks
+the same.
+```tsx
+const S = score()
+  .step('lid', { dur: 24 })                                   // from frame 0
+  .step('lens', { dur: 18, at: '-6' })                        // 6 frames before the last step ends
+  .step('name', { dur: 14, at: 'lens+4' })                    // 4 frames after `lens` starts
+  .step('parts', { dur: 16, count: 5, each: 3, at: 'lens>' }) // five in a row, once `lens` has ended
+  .label('hold', '+12');
+S.p('lid', f); S.p('parts', f, i);                            // 0..1, eased; one of the row
+<Cues list={[{ at: S.start('lens'), ...sfx.tap }]} />         // the sound on the same frame
+```
+`at` takes a frame, `'+6'` or `'-6'` from the end of the step before, `'<'` for its start, a name for that step's start and
+`'name>'` for its end. `curve` is any `ease`. `S.length` is where the last step ends. A name that does not exist is an error.
 
 ## 2. Type
 
@@ -336,6 +356,30 @@ camera for a frame. **`glPoint(camera, [x, y, z], width, height)`** where a 3D p
 number or a line of type to a spot on the object.
 Light it from an environment, never flat; dive through it (a tunnel of the same object), tip it into a line or a dial: the
 object carries the film.
+
+## 6d. Models in 3D (`model.tsx`)
+
+A GLB or glTF file in `public/models/`, lit and posed by numbers. The person's own file comes first; `assets.mjs model`
+finds open ones ([assets.md](assets.md)).
+```tsx
+const lamp = useModel('models/lamp/lamp.gltf');       // null while it loads; the render waits for it
+if (!lamp) return null;
+<ModelView id="lamp" model={lamp} state={{ yaw: mix(p, -60, -20), dist: 5 }} />
+```
+- **`useModel(file)`**, **`useHdr(file)`** (a room's light, for `hdr`). A file that is missing, broken, or packed with Draco
+  or KTX2 stops the render and says which one and why. Meshopt is read.
+- **`<ModelView id model state size fov hdr shadow tint toneMapping clip prepare pose extra>`** `state` is a pose: `yaw tilt
+  roll x y z scale` turn the model, `camYaw pitch dist lookX lookY` (or a free `eye` and `look`) the camera, `room key keyYaw
+  keyPitch` the light, `time` the file's own animation `clip`, in seconds. `prepare(world)` changes the scene once, `pose(world,
+  extra)` on each frame. It has no ground of its own, so it can lie over a video.
+- **`fitModel(model, { size, floor })`** a centred copy, its longest side `size`; **`partNames(model)`**, **`partBox(model,
+  name)`** its named parts.
+- **`spotSeen(model, pose, [x, y])`** what is seen at a place of the frame, as a spot on the model and the way it faces.
+- **`poseCamera`**, **`poseSpot`** with `glPoint`: words pinned to the model. **`quadMatrix(w, h, corners)`** (`quad.ts`) lays an element on
+  four corners of the frame, such as a screen in a clip.
+- Pieces: `ModelTurn`, `DeviceScreen`, `ExplodedView`, `PinnedLabels`, `LightReveal`
+  ([library-objects.md](library-objects.md)), `FlyThrough` ([library-camera.md](library-camera.md)).
+- Look at the shape first (`frames.mjs still`): a file can lie on its side or face away, and `yaw` and `tilt` correct it.
 
 ## 7. Marks and icons
 

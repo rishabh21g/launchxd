@@ -11,11 +11,12 @@ import { createMaker, loadMake, readBrief, readVideo } from './make.mjs';
 import { runner } from './proc.mjs';
 import { inside, loadTools } from './project.mjs';
 import { openSession } from './session.mjs';
+import { MAX_MODELS } from './edits.mjs';
 import { createStyles } from './styles.mjs';
 import { createUploads, listFilms, agentsReady } from './start.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json' };
 const typeOf = (f) => TYPES[path.extname(f).toLowerCase()] ?? 'application/octet-stream';
 const CLI = path.join(HERE, '..', 'bin', 'launchxd.js');
 
@@ -186,8 +187,9 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       if (!agentsReady(cwd)) throw new Error('Install the LaunchXd agents first.');
       const brief = readBrief(b, cwd);
       const images = (b.images ?? []).slice(0, 12).map((id) => uploads.use(id, 'image'));
+      const models = (b.models ?? []).slice(0, MAX_MODELS).map((id) => uploads.use(id, 'model'));
       const clip = b.clip ? uploads.use(b.clip, 'clip') : null;
-      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), images, clip });
+      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), images, models, clip });
       void maker.start();
     },
     // the person's own video: opening it takes no agent, so none has to be signed in

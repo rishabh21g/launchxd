@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createBuilder } from './build.mjs';
 import { createCuts, readCut, readWords, wordsAt } from './cuts.mjs';
 import { createExporter, exportRequest } from './export.mjs';
-import { createEdits, MAX_IMAGES, typeCheck, WHOLE_EDIT } from './edits.mjs';
+import { createEdits, MAX_IMAGES, MAX_MODELS, typeCheck, WHOLE_EDIT } from './edits.mjs';
 import { CLIP, isVideo } from './footage.mjs';
 import { createHeld } from './held.mjs';
 import { createHistory } from './history.mjs';
@@ -18,6 +18,7 @@ import { readReference } from './reference.mjs';
 import { createCompare } from './report.mjs';
 import { cleanLook, createStyles, DEFAULT_LOOK, learnChosen, readLook, setLook } from './styles.mjs';
 import { readStrip, savedStrip } from './strip.mjs';
+import { readPlan } from './board.mjs';
 import { createTaste, writeJson } from './taste.mjs';
 
 const SUGGEST_AFTER = 3;
@@ -37,6 +38,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     if (last.ok) buildNo++;
     if (!closed) {
       emit('build', buildState());
+      emit('plan', readPlan(root)); // it lies in src/, so a change of it comes by here
       showCut();
       showLayers();
       showStyles();
@@ -246,7 +248,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     exporter,
     last: () => last,
     file: builder.file,
-    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), layers: waiting.view().layers, held: { count: waiting.count() }, styles: styleState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
+    state: () => ({ project: path.basename(root), root, film, footage: isVideo(root), cut: cutState(), layers: waiting.view().layers, held: { count: waiting.count() }, plan: readPlan(root), styles: styleState(), build: buildState(), edits: edits.state(), taste: tasteState(), pieces, skills: loadSkills(root), export: exporter.state() }),
     routes: {
       'export/start': (b) => {
         exporter.start(b, (name) => /^\w[\w-]{0,79}$/.test(name));
@@ -271,10 +273,12 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
         if (all) b = { ...b, request: all[1]?.trim() || WHOLE_EDIT, selection: null };
         const ids = Array.isArray(b.images) ? b.images : [];
         if (ids.length > MAX_IMAGES) throw new Error(`Add up to ${MAX_IMAGES} pictures to one change.`);
-        const wanted = b.selection || b.piece || ids.length || b.clip || all ? null : exportRequest(b.request);
+        const models = Array.isArray(b.models) ? b.models : [];
+        if (models.length > MAX_MODELS) throw new Error(`Add up to ${MAX_MODELS} 3D models to one change.`);
+        const wanted = b.selection || b.piece || ids.length || models.length || b.clip || all ? null : exportRequest(b.request);
         if (wanted) return { export: wanted };
         edits.ready(b); // a file handed over can be used once: not for a request that is refused
-        return edits.add({ ...b, link: null, whole: Boolean(all), images: ids.map((id) => take(id, 'image')), clip: b.clip ? take(b.clip, 'clip') : null });
+        return edits.add({ ...b, link: null, whole: Boolean(all), images: ids.map((id) => take(id, 'image')), models: models.map((id) => take(id, 'model')), clip: b.clip ? take(b.clip, 'clip') : null });
       },
       'edits/answer': (b) => edits.answer(b.id, b.ask, b),
       'edits/stop': (b) => edits.stop(b.id),

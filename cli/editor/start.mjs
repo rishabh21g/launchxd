@@ -11,6 +11,7 @@ import { isFilm } from './project.mjs';
 
 const KINDS = {
   image: { types: /\.(png|jpe?g|webp|svg|gif|avif)$/i, max: 25e6, say: 'Pictures can be PNG, JPG, WebP, SVG, GIF or AVIF, up to 25 MB.' },
+  model: { types: /\.glb$/i, max: 200e6, say: 'A 3D model has to be one GLB file, up to 200 MB. Most 3D programs can export it.' },
   clip: { types: /\.(mp4|mov|webm|m4v|mkv)$/i, max: 600e6, say: 'A clip can be MP4, MOV, WebM or MKV, up to 600 MB.' },
   video: { types: /\.(mp4|mov|webm|m4v|mkv)$/i, max: 4e9, say: 'A video can be MP4, MOV, WebM or MKV, up to 4 GB.' },
 };

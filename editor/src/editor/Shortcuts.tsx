@@ -1,8 +1,8 @@
 import { Dialog, DialogScrollBody, DialogContent, DialogHeader, DialogTitle } from '@/components/wensity/dialog';
 import { Kbd } from '@/components/wensity/kbd';
 
-/** The side tabs by number, in the order they show. Only the person's own video has a transcript. */
-export const TABS: Record<string, string> = { '1': 'controls', '2': 'library', '3': 'taste', '4': 'transcript' };
+/** The side tabs by number, in the order they show. Only the person's own video has a transcript, and only a film with notes a plan. */
+export const TABS: Record<string, string> = { '1': 'controls', '2': 'library', '3': 'taste', '4': 'transcript', '5': 'plan' };
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 const LIST: { title: string; keys: [string, string[]][] }[] = [
@@ -50,7 +50,7 @@ const LIST: { title: string; keys: [string, string[]][] }[] = [
   {
     title: 'Editor',
     keys: [
-      ['Controls, Library, Taste, Transcript', ['1', '2', '3', '4']],
+      ['Controls, Library, Taste, Transcript, Plan', ['1', '2', '3', '4', '5']],
       ['Show or hide the chat, or the controls', ['[', ']']],
       ['Export the video', ['E']],
       ['Show these shortcuts', ['?']],

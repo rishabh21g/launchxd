@@ -4,6 +4,7 @@ public/sfx/
 public/music/
 public/img/
 public/video/
+public/models/
 # the person's own video, in a project made from one: too big for git
 footage/original.*
 public/footage/

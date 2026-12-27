@@ -19,6 +19,7 @@
  *   node scripts/assets.mjs check <graded files...> [--accent #hex]
  *   node scripts/assets.mjs probe <files...> [--json]
  *   node scripts/assets.mjs looks | licences [--to <film>/public/assets]
+ *   node scripts/assets.mjs model "<thing>" | model get <id> [--res 1k] [--to public/models]
  *   node scripts/assets.mjs recipe [<input in your words>] [--run] [--kind video|photo] [--limit 6] [--out file] [--json] [--verify]
  *
  * Recipes. The first picture beat of a launch film shows the product's core transformation literally (input ->
@@ -2311,6 +2312,8 @@ export const USAGE = `assets.mjs: photographs, footage, textures and art a film 
   check  <files or folders> [--accent #hex] [--brand-supplied] [--arc] [--no-text]   (the picture check grade runs,
          on any set: neutral floor, banned colours, saturated floor, the set's match, readable text and logos;
          --arc: the set tells a day, morning to night, so each picture is matched with the pictures of its light)
+  model  "<thing>" | get <id> [--res 1k] [--to public/models]   (3D models, CC0, from Poly Haven, for the kit's
+         useModel; a real product's own GLB file always comes first)
   probe  <files> [--json]          looks          licences [--to <film>/public/assets]
 
 Refs: #n from the last search, or <source>:<id> as search prints it (a ref is looked up in the saved searches
@@ -2342,7 +2345,8 @@ export async function main(argv) {
       case 'licences': case 'licenses': return cmdLicences(args);
       case 'recipe': case 'recipes': return await cmdRecipe(args);
       case 'plate': case 'plates': return await cmdPlate(args);
-      default: throw new Usage(`unknown command ${cmd}: search, sheet, get, recipe, plate, grade, check, probe, looks, licences`);
+      case 'model': case 'models': return await (await import('./models.mjs')).cmdModel(args);
+      default: throw new Usage(`unknown command ${cmd}: search, sheet, get, recipe, plate, model, grade, check, probe, looks, licences`);
     }
   } catch (e) {
     if (e instanceof Usage) { console.error(`${e.message}\n\n${USAGE}`); return 2; }

@@ -109,7 +109,7 @@ export function useShortcuts({ server, stage, cutting, layering, picking, zoom, 
     if (k === '?') onHelp();
     if (k === '[') onPanel('chat');
     if (k === ']') onPanel('side');
-    if (TABS[k] && (TABS[k] !== 'transcript' || video)) onTab(TABS[k]);
+    if (TABS[k] && (TABS[k] !== 'transcript' || video) && (TABS[k] !== 'plan' || server.plan)) onTab(TABS[k]);
     if (k === '/') onSay();
     const ready = server.edits.findLast((x) => x.status === 'ready');
     if (ready && k === 'k') void post('edits/keep', { id: ready.id });

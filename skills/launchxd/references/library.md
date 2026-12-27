@@ -121,7 +121,7 @@ film is usually one too many. A caution says how sure a piece is ("checked on st
 |---|---|
 | the product | `PullTilt` (close on a card's corner, pulls back and swings: the surface as an object); `DotCaret` (a dot becomes the caret of a search field: the moment before a request); `PhoneDrop` (a phone drops in with a notice: a mobile product); `HandleGather` (a name picked out with selection handles: a design or agent tool); `HostType` (one statement typed while the product cuts round it) |
 | a statement | `InkLine` (word by word on the voice, calm); `WeightLine` (word by word with weight, bold); `CornerLine` (one framed line, the film's thesis); `CaretFollow` (the one prompt, typed giant); `GiantTruck` (a giant line already passing after a cut) |
-| an object | `WireTetra` (abstract: an idea taking form on near-black); `MarkDolly` (extreme close on the mark as a solid, pulling back); `BlobMerge` (two soft blobs become one: a round mark); `CubeSplit` (a cube splits into a pixel mark: blocks, data); `SquareTunnel` (out of a square on screen into depth) |
+| an object | `LightReveal` (a real 3D object found by one light); `ModelTurn` (it turns to its best side); `WireTetra` (abstract: an idea taking form on near-black); `MarkDolly` (extreme close on the mark as a solid, pulling back); `BlobMerge` (two soft blobs become one: a round mark); `CubeSplit` (a cube splits into a pixel mark: blocks, data); `SquareTunnel` (out of a square on screen into depth) |
 | a picture | `TilePop` (many photos at once, two-tone to colour); `BentoFly` (tiles brake into a bento grid on a cut); `PhotoPlate` (one photograph as the world, outlines drawn on it); `SplitWord` (a word split round a picture); `RackFocus` (the picture arrives soft and snaps sharp) |
 
 ### A statement that must land
@@ -201,6 +201,7 @@ Only when the film has pictures: the user's own, or the product's content, past 
 
 | Job | Pieces |
 |---|---|
+| a real object, from its 3D file | `ModelTurn` (turns to its best side); `LightReveal` (found in the dark by one light); `ExplodedView` (its parts leave and come home); `PinnedLabels` (its features named on it); `DeviceScreen` (a phone or laptop with live interface) |
 | a solid | `MarkDolly` (the mark as an extruded solid, pulling back); `WireTetra` (a wire tetrahedron filling with glass); `CubeSplit` (an isometric cube into a pixel mark); `Cursor3D` (an extruded cursor); `PullTilt` (a flat card turned in perspective) |
 | a flat object that builds | `DotRing` (dots fly into a ring: a connection made); `BlobMerge` (blobs merge into a mark); `CellStack` (cells into a loader); `DotWave` (a dot opens into a level meter) |
 | things held round a centre | `OrbitRing` (an ellipse of tiles, front and back); `CardDrift` (cards drifting outward at depths, quiet); `DepthField` (chips arrive, drift and fly out on a push); `SpiralFan` (a deck fanned on a spinning spiral) |
@@ -211,6 +212,7 @@ Only when the film has pictures: the user's own, or the product's content, past 
 |---|---|
 | in | `DiveInto` (a turn: into the object); `CaretCam` (cuts into the bar, follows the caret); `RackFocus` (a soft arrival snaps sharp under a slow push); `LensBulge` (the section seen through one lens) |
 | back | `PullReveal` (one hard pull to the whole); `PullTilt` (pulls back and swings round a card); `MarkDolly` (off the solid mark); `PlanetPull` (a grid floor into a planet); `FractalPull` (one grid into a field of many) |
+| through a space | `FlyThrough` (a smooth path through a 3D scene to the thing that matters) |
 | along | `RowTrack` (sideways along a row, slowing); `TiltScroll` (a tilted page scrolls past); `GiantTruck` (along a giant line); `CaretFollow` (holds the caret of a giant prompt) |
 | into a place | `FloorTilt` (the ground tilts into a floor seen from above); `IsoFloor` (a poster field tilts to isometric); `ExposureRamp` (the dark world turns to the light one) |
 

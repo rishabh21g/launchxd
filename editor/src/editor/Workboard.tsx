@@ -5,7 +5,7 @@ import type { Board, Make } from './types';
 export const workUrl = (f: { file: string; at: number }) => `/work/${f.file.split('/').map(encodeURIComponent).join('/')}?v=${f.at}`;
 
 /** Markdown read as plain lines: the notes are for the agents, and people only want to follow along. */
-const lines = (text: string) =>
+export const lines = (text: string) =>
   text
     .split('\n')
     .map((l) => l.replace(/^[#>\-*\s|]+|[|\s]+$/g, '').replace(/\*\*|`/g, '').replace(/\s*\|\s*/g, '  ·  '))
