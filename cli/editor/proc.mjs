@@ -15,11 +15,12 @@ function signal(child, name) {
     // it has ended already
   }
 }
-// nothing may outlive the editor, however it ends
-process.on('exit', () => live.forEach((c) => signal(c, 'SIGKILL')));
+// nothing may outlive the editor, however it ends. A `tidy` program ends what it started when it is asked to, and could not if it were killed
+process.on('exit', () => live.forEach((c) => signal(c, c.tidy ? 'SIGTERM' : 'SIGKILL')));
 
-export function launch(cmd, args, options = {}) {
+export function launch(cmd, args, { tidy = false, ...options } = {}) {
   const child = spawn(cmd, args, { ...options, detached: !WIN, windowsHide: true });
+  child.tidy = tidy;
   if (child.pid) {
     live.add(child);
     child.on('close', () => live.delete(child));
@@ -35,21 +36,34 @@ export function end(child) {
   child.on('close', () => clearTimeout(last));
 }
 
-/** Runs programs to their end in `cwd`: { ok, out, all }, where `out` is the last few lines of what was printed. */
+/**
+ * Runs programs to their end in `cwd`: { ok, out, all }, where `out` is the last few lines of what was printed.
+ * `line` gets each whole line of stdout. One it answers true to is taken: it is not in `out` or `all`.
+ */
 export function runner(stop, cwd) {
-  return (cmd, args, { shell = false } = {}) =>
+  return (cmd, args, { shell = false, line, tidy } = {}) =>
     new Promise((resolve) => {
       if (stop?.aborted) return resolve({ ok: false, out: 'Stopped.', all: '' });
       let out = '';
+      let rest = ''; // the start of a line that is still being written
       let failed = null;
-      const child = launch(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], shell });
+      const keep = (d) => (out = (out + d).slice(-20_000));
+      const read = (l, end = '') => line(l.replace(/\r$/, '')) === true || keep(l + end);
+      const child = launch(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], shell, tidy });
       const halt = () => end(child);
       stop?.addEventListener('abort', halt, { once: true });
-      for (const s of [child.stdout, child.stderr]) s.setEncoding('utf8').on('data', (d) => (out = (out + d).slice(-20_000)));
+      child.stderr.setEncoding('utf8').on('data', keep);
+      child.stdout.setEncoding('utf8').on('data', (d) => {
+        if (!line) return keep(d);
+        const lines = (rest + d).split('\n');
+        rest = lines.pop();
+        lines.forEach((l) => read(l, '\n'));
+      });
       child.on('error', (e) => (failed = e.code === 'ENOENT' ? `${cmd} is not installed.` : e.message));
       // `close` comes after an error too, and only once nothing is still writing
       child.on('close', (code) => {
         stop?.removeEventListener('abort', halt);
+        if (rest) read(rest);
         resolve({ ok: code === 0 && !failed, all: out, out: failed ?? out.trim().split('\n').slice(-6).join('\n').slice(-700) });
       });
     });

@@ -1,12 +1,13 @@
 // The editor's server with a fake agent: a tiny film folder, real HTTP, no Claude Code and no browser.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, afterEach, describe, test } from 'node:test';
 import { chooseAgent, claudeAnswers, claudeArgs, claudeReader, loginCommand } from '../editor/agent.mjs';
-import { choiceFlags, exportRequest, place, readChoices, readFolder, readName } from '../editor/export.mjs';
+import { choiceFlags, exportRequest, place, readChoices, readFolder, readName, speedsOf } from '../editor/export.mjs';
 import { countLines } from '../editor/files.mjs';
 import { plain } from '../editor/plain.mjs';
 import { claudeCommand, runner } from '../editor/proc.mjs';
@@ -420,7 +421,7 @@ describe('exporting', () => {
     ran = [];
     render = async (args) => fs.writeFileSync(path.join(root, args.at(-1)), 'video');
     fs.mkdirSync(path.join(root, 'out'));
-    const run = async (cmd, args) => (ran.push([cmd, ...args]), { ok: true, out: '', ...(await render(args)) });
+    const run = async (cmd, args, o) => (ran.push([cmd, ...args]), { ok: true, out: '', ...(await render(args, o)) });
     ed = await startEditor({ root, tools: toolsFor(root), agent, home, check: async () => [], exporting: { run, ffmpeg: async () => {} } });
   };
   const ended = async () => {
@@ -483,17 +484,17 @@ describe('exporting', () => {
   });
   test('is as large, smooth and close as was chosen, and the choice is kept', async () => {
     await begin();
-    const usual = { size: 'film', fps: '60', quality: 'high', blur: true };
+    const usual = { size: 'film', fps: '60', quality: 'high', blur: true, speed: 'auto' };
     assert.deepEqual((await hello()).export.choices, usual);
     const b = { film: 'main', folder: temp(), name: 'x', short: 1080 };
     await post('export/start', { ...b, size: '4k', fps: 'film', quality: 'best', blur: false });
     await ended();
-    assert.deepEqual(ran[0].slice(4, -2), ['--quality', 'best', '--scale', '2', '--own-fps', '--fast']);
-    assert.deepEqual((await hello()).export.choices, { size: '4k', fps: 'film', quality: 'best', blur: false });
+    assert.deepEqual(ran[0].slice(4, -2), ['--quality', 'best', '--scale', '2', '--own-fps', '--fast', '--progress']);
+    assert.deepEqual((await hello()).export.choices, { size: '4k', fps: 'film', quality: 'best', blur: false, speed: 'auto' });
     // what is not said is as it was the last time, and nothing but a known choice reaches the command
     await post('export/start', { ...b, fps: '60', quality: '--props=x' });
     await ended();
-    assert.deepEqual(ran[1].slice(4, -2), ['--quality', 'high', '--scale', '2', '--fast']);
+    assert.deepEqual(ran[1].slice(4, -2), ['--quality', 'high', '--scale', '2', '--fast', '--progress']);
     // a film is never made smaller, or scaled by a size that is not one
     for (const short of [2160, 4000, 0, NaN, undefined]) assert.deepEqual(choiceFlags({ ...usual, size: '4k' }, short), ['--quality', 'high'], String(short));
     assert.deepEqual(readChoices(null), usual);
@@ -503,8 +504,72 @@ describe('exporting', () => {
     await begin();
     await post('export/start', { film: 'main', folder: temp(), name: 'x', short: 1080, fps: '120' });
     await ended();
-    assert.deepEqual(ran[0].slice(4, -2), ['--quality', 'high', '--fps', '120']);
+    assert.deepEqual(ran[0].slice(4, -2), ['--quality', 'high', '--fps', '120', '--progress']);
     assert.equal((await hello()).export.choices.fps, '120');
+  });
+  test('as fast as was chosen, and the speed is kept', async () => {
+    await begin();
+    const b = { film: 'main', folder: temp(), name: 'x' };
+    await post('export/start', { ...b, speed: 'cool' });
+    await ended();
+    assert.deepEqual(ran[0].slice(4, -2), ['--quality', 'high', '--speed', 'cool', '--progress']);
+    assert.equal((await hello()).export.choices.speed, 'cool');
+    await post('export/start', b);
+    await ended();
+    assert.deepEqual(ran[1].slice(4, -2), ['--quality', 'high', '--speed', 'cool', '--progress']);
+    await post('export/start', { ...b, speed: '--props=x' });
+    await ended();
+    assert.deepEqual(ran[2].slice(4, -2), ['--quality', 'high', '--progress']);
+    assert.equal((await hello()).export.choices.speed, 'auto');
+  });
+  test('tells how far it is, and a late or broken line changes nothing', async () => {
+    await begin();
+    let say;
+    let finish;
+    render = (args, { line }) => new Promise((r) => ((say = line), (finish = () => (fs.writeFileSync(path.join(root, args.at(-1)), 'video'), r()))));
+    const job = async () => (await hello()).export.job;
+    await post('export/start', { film: 'main', folder: temp(), name: 'x' });
+    assert.equal((await job()).progress, null);
+    while (!say) await new Promise((r) => setTimeout(r, 5));
+    const now = { step: 'draw', percent: 42, left: 200, rough: true };
+    assert.equal(say(`@progress ${JSON.stringify(now)}`), true);
+    assert.deepEqual((await job()).progress, now);
+    for (const bad of ['{"step":"dr', 'null', ...[{ step: 'dance' }, { percent: 101 }, { percent: '50' }, { left: -1 }, { left: undefined }].map((b) => JSON.stringify({ ...now, ...b }))]) assert.equal(say(`@progress ${bad}`), true, bad);
+    assert.deepEqual((await job()).progress, now);
+    assert.equal(say('Rendered 3 frames'), false);
+    finish();
+    await ended();
+    const first = say;
+    say = null;
+    first('@progress {"step":"join","percent":99,"left":1,"rough":false}');
+    assert.deepEqual([(await job()).status, (await job()).progress], ['done', now]);
+    // nor does it change the export after it
+    await post('export/start', { film: 'main', folder: temp(), name: 'y' });
+    while (!say) await new Promise((r) => setTimeout(r, 5));
+    first('@progress {"step":"join","percent":99,"left":1,"rough":false}');
+    assert.equal((await job()).progress, null);
+    // or one that is being stopped
+    await post('export/stop');
+    say(`@progress ${JSON.stringify(now)}`);
+    assert.equal((await job()).progress, null);
+    finish();
+    assert.equal((await ended()).status, 'stopped');
+  });
+  test('when it fails, the reason is not hidden by the progress', async () => {
+    await begin();
+    const script = `console.error('Out of memory'); for (let i = 0; i < 20; i++) console.log('@progress ' + JSON.stringify({ step: 'draw', percent: i, left: null, rough: false })); process.exitCode = 1`;
+    render = (args, o) => runner(null, root)(process.execPath, ['-e', script], o);
+    await post('export/start', { film: 'main', folder: temp(), name: 'x' });
+    const job = await ended();
+    assert.deepEqual([job.status, job.error, job.progress.percent], ['failed', 'Out of memory', 19]);
+  });
+  test('knows what each speed is here, if the master can say', async () => {
+    const d = temp();
+    const master = (name, text) => (fs.writeFileSync(path.join(d, name), text), path.join(d, name));
+    assert.deepEqual(await speedsOf(master('a b.mjs', 'export const browsersFor = (speed, { scale }) => ({ auto: 2, fastest: 4, cool: 1 })[speed] * scale;')), { auto: 2, fastest: 4, cool: 1 });
+    for (const m of [undefined, path.join(d, 'none.mjs'), master('old.mjs', ''), master('odd.mjs', 'export const browsersFor = () => NaN;')]) assert.equal(await speedsOf(m), null, m);
+    await begin();
+    assert.ok('speeds' in (await hello()).export);
   });
   test('the choices can be said in the chat', () => {
     const none = { folder: null, name: null };
@@ -601,6 +666,26 @@ describe('other programs', () => {
     assert.equal((await run).ok, false);
     await new Promise((r) => setTimeout(r, 50));
     assert.throws(() => process.kill(Number(fs.readFileSync(pid, 'utf8')), 0), /ESRCH/);
+  });
+  test('when the editor ends at once, a tidy program is asked to end and can end its own', { skip: process.platform === 'win32' }, async () => {
+    const dir = temp();
+    const at = (n) => JSON.stringify(path.join(dir, n));
+    const child = `process.on('SIGTERM', () => { require('fs').writeFileSync(${at('ended')}, ''); process.exit(); }); require('fs').writeFileSync(${at('begun')}, ''); setInterval(() => {}, 1e3)`;
+    const editor = `import fs from 'node:fs'; const { runner } = await import(${JSON.stringify(new URL('../editor/proc.mjs', import.meta.url).href)}); runner(null, '.')(process.execPath, ['-e', ${JSON.stringify(child)}], { tidy: true }); setInterval(() => fs.existsSync(${at('begun')}) && process.exit(1), 10);`;
+    spawnSync(process.execPath, ['--input-type=module', '-e', editor], { cwd: dir, timeout: 20_000 });
+    for (let i = 0; i < 200 && !fs.existsSync(path.join(dir, 'ended')); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(fs.existsSync(path.join(dir, 'ended')));
+  });
+  test('each whole line is handed over, and a taken one is not in what was printed', async () => {
+    const lines = [];
+    const line = (l) => (lines.push(l), l.startsWith('@'));
+    // in pieces, with time between them, so that they come as pieces
+    const script = `const parts = ['one\\n@ta', 'ken\\r\\ntw', 'o\\r\\n@la', 'st']; const next = () => { if (parts.length) { process.stdout.write(parts.shift()); setTimeout(next, 60); } }; next();`;
+    const run = (o) => runner(null, root)(process.execPath, ['-e', script], o);
+    const r = await run({ line });
+    assert.deepEqual(lines, ['one', '@taken', 'two', '@last']);
+    assert.deepEqual([r.ok, r.all], [true, 'one\ntwo\r\n']);
+    assert.equal((await run()).all, 'one\n@taken\r\ntwo\r\n@last');
   });
   test('on Windows, Claude Code starts without a shell', () => {
     const dir = path.join(root, 'npm');

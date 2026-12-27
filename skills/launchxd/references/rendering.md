@@ -58,13 +58,18 @@ ending is measured from the film's `LOCKUP` or `T.lockup` frame when it has one 
 
 ## Safety
 
-- **One render at a time.** Never start a second render while one runs; never run renders in parallel agents.
+- **One render at a time.** Never start a second render or export while one runs; never run renders in parallel agents.
+  A final already draws in more than one browser by itself where the computer has room.
 - **Half size while iterating**, the full-size final once, when the rubric (scored on stills, join images and strips)
   reaches 17.
 - **Unstable GPU** (driver resets, blue screens, a laptop iGPU): render on the CPU with `LAUNCHXD_GL=swangle`. It is slower and
   safe. If the user tells you their machine has such a rule or a wrapper for heavy jobs, use it for every render.
-- **Concurrency:** `LAUNCHXD_CONCURRENCY` (default 2). Higher is faster and hotter; keep 1-2 on laptops. A render that
-  fails at once with "concurrency 2 > 1 core" runs on a machine (or a wrapper) that offers one thread: set it to 1.
+- **Speed of a final:** `--speed auto` (the default) draws in two browsers at once on a computer with 8 cores and 16 GB or
+  more, `fastest` in up to four (12 cores and 24 GB give three), `cool` in one: use it to keep a laptop cool and free for
+  other work. A larger picture takes more memory, so 4K uses fewer. The video is the same at every speed.
+- **Concurrency:** `LAUNCHXD_CONCURRENCY` (default 2) is the tabs in one browser. More hardly helps; keep 1-2 on laptops. Set
+  for a final, it draws in that one browser whatever `--speed` says. A preview or still that fails at once with
+  "concurrency 2 > 1 core" runs on a machine (or a wrapper) that offers one thread: set it to 1.
 - **A failed job is retried, not fixed.** A browser start that times out ("Timed out ... connect to the browser") or a
   footage frame that misses its wait under load is the machine, not the film: run the same job again without changing
   code. When footage frames keep timing out, raise the wait with `LAUNCHXD_TIMEOUT` (milliseconds, default 30000).

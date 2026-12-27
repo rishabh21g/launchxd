@@ -7,12 +7,9 @@ import { Input } from '@/components/wensity/input';
 import { Select } from '@/components/wensity/select';
 import { Switch } from '@/components/wensity/switch';
 import { post } from './api';
+import { longer, since } from './export-words';
+import { Exporting } from './Exporting';
 import type { Choices, Film, FilmServer } from './types';
-
-const since = (at: number) => {
-  const s = Math.max(0, Math.floor((Date.now() - at) / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
 
 /** What a message in the chat already said about the export. */
 export type Asked = ({ folder: string | null; name: string | null } & Partial<Choices>) | null;
@@ -29,7 +26,7 @@ const QUALITY = [
 
 /** Asks what the video is like and where it goes, then renders it. It goes on when the window is closed. */
 export function ExportButton({ server, film, blocked, editing, open, onOpen, asked }: Props) {
-  const { job, folder: usual, choices: last, browse } = server.export;
+  const { job, folder: usual, choices: last, speeds, browse } = server.export;
   const running = job?.status === 'running';
   const [folder, setFolder] = useState(usual);
   const [name, setName] = useState('');
@@ -41,12 +38,20 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, ask
   const sizes = [{ value: 'film', label: `${short}p` }, ...LARGER.filter((s) => s.short > short)];
   const own = film?.fps ?? 30;
   // as the master does it: whole multiples of the film's own rate, so one that gives no more than its own is left out
+  const at = (aim: number) => Math.max(own, own * Math.floor(aim / own));
+  const twice = longer(at(120), at(60));
   const rates = [
-    ...[120, 60].map((aim) => ({ value: String(aim), fps: own * Math.floor(aim / own) })).filter((r) => r.fps > own).map(({ value, fps }) => ({ value, label: `${fps} fps`, description: value === '120' ? (blurs ? 'larger file' : 'for titles and zooms') : undefined })),
+    ...[120, 60].filter((aim) => at(aim) > own).map((aim) => ({ value: String(aim), label: `${at(aim)} fps`, description: aim === 120 ? twice : undefined })),
     { value: 'film', label: `${own} fps` },
+  ];
+  const speed = [
+    { value: 'auto', label: 'Automatic', description: 'fits this computer' },
+    { value: 'fastest', label: 'Fastest', description: speeds && speeds.fastest === speeds.auto ? 'same as Automatic here' : 'uses more of it' },
+    { value: 'cool', label: 'Keep it cool', description: 'slower and quieter' },
   ];
   // one that this film does not have is as good as its own
   const has = (all: { value: string }[], v: string) => (all.some((a) => a.value === v) ? v : 'film');
+  const rate = has(rates, choices.fps);
   const [busy, setBusy] = useState(false);
   const [, tick] = useState(0);
 
@@ -95,7 +100,7 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, ask
   return (
     <>
       <Button size="sm" disabled={!film || (blocked && !running)} variant={running ? 'secondary' : 'default'} title={blocked && !running ? 'The film is not ready to export yet' : 'Export the video (E)'} onClick={() => onOpen(true)}>
-        {running ? <><IconLoader2 className="animate-spin motion-reduce:animate-none" /> Exporting {since(job.at)}</> : <><IconUpload /> Export</>}
+        {running ? <><IconLoader2 className="animate-spin motion-reduce:animate-none" /> <span className="tabular-nums">Exporting {job.progress ? `${Math.floor(job.progress.percent)}%` : since(job.at)}</span></> : <><IconUpload /> Export</>}
       </Button>
       <Dialog open={open && Boolean(film)} onOpenChange={onOpen}>
         <DialogContent variant="scrollable">
@@ -110,7 +115,11 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, ask
               void start();
             }}
           >
-            {!running && (
+            {running ? (
+              <DialogScrollBody>
+                <Exporting job={job} />
+              </DialogScrollBody>
+            ) : (
               <DialogScrollBody className="flex flex-col gap-4">
                 <div className="flex items-end gap-2">
                   <Input label="Folder" containerClassName="flex-1" leftIcon={<IconFolder />} autoComplete="off" spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} />
@@ -121,11 +130,17 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, ask
                   )}
                 </div>
                 <Input label="Name" leftIcon={<IconMovie />} rightIcon={<span className="text-xs">.mp4</span>} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-4">
                   <Select label="Size" options={sizes} value={has(sizes, choices.size)} onValueChange={(size) => choose({ size })} />
-                  <Select label="Frame rate" options={rates} value={has(rates, choices.fps)} onValueChange={(fps) => choose({ fps })} />
+                  <Select label="Frame rate" contentClassName="min-w-[18rem]" options={rates} value={rate} onValueChange={(fps) => choose({ fps })} />
                   <Select label="Quality" options={QUALITY} value={choices.quality} onValueChange={(quality) => choose({ quality })} />
+                  <Select label="Speed" hint="Never changes how the video looks" contentClassName="min-w-[18rem]" options={speed} value={choices.speed} onValueChange={(speed) => choose({ speed })} />
                 </div>
+                {rate === '120' && (
+                  <p className="text-xs text-muted-foreground">
+                    {at(120)} fps takes {twice}. Most sites play 60 at most, and QuickTime may show it in slow motion.{!blurs && ' Only titles and zooms get smoother.'}
+                  </p>
+                )}
                 {blurs && <Switch label="Motion blur" switchSize="sm" checked={choices.blur} onCheckedChange={(blur) => choose({ blur })} />}
               </DialogScrollBody>
             )}

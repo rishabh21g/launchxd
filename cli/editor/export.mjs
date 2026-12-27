@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { needFfmpeg } from './ffmpeg.mjs';
 import { runner } from './proc.mjs';
 import { writeJson } from './taste.mjs';
@@ -12,6 +12,17 @@ import { writeJson } from './taste.mjs';
  * kit gets the same quality. In this repository it is the kit's file; the npm package carries a copy (copy-render.mjs).
  */
 const MASTER = ['../../skills/launchxd/kit/scripts/master.mjs', './dist/render/master.mjs'].map((p) => fileURLToPath(new URL(p, import.meta.url))).find((p) => fs.existsSync(p));
+
+/** How many browsers draw at once for each speed on this computer, or null when this master cannot say. */
+export async function speedsOf(master) {
+  try {
+    const { browsersFor } = await import(pathToFileURL(master).href);
+    const all = Object.fromEntries(CHOICES.speed.map((s) => [s, browsersFor(s, { scale: 1 })]));
+    return Object.values(all).every((n) => Number.isFinite(n) && n > 0) ? all : null;
+  } catch {
+    return null; // it is missing, or older than this choice
+  }
+}
 
 const isFolder = (dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ?? false;
 
@@ -37,14 +48,29 @@ export function readName(text) {
 }
 
 /** What can be chosen for the file. The first of each is what is used until the person picks another. */
-const CHOICES = { size: ['film', '1440p', '4k'], fps: ['60', '120', 'film'], quality: ['high', 'best', 'small'], blur: [true, false] };
+const CHOICES = { size: ['film', '1440p', '4k'], fps: ['60', '120', 'film'], quality: ['high', 'best', 'small'], blur: [true, false], speed: ['auto', 'fastest', 'cool'] };
 const SHORT = { '1440p': 1440, '4k': 2160 };
 /** Every choice, from any value: one that is not known is the first. */
 export const readChoices = (b) => Object.fromEntries(Object.entries(CHOICES).map(([key, all]) => [key, all.includes(b?.[key]) ? b[key] : all[0]]));
 /** The master's flags for them. `short` is the film's shorter side: a film is drawn larger, never smaller. */
-export function choiceFlags({ size, fps, quality, blur }, short) {
+export function choiceFlags({ size, fps, quality, blur, speed }, short) {
   const scale = SHORT[size] && short > 0 ? Math.min(4, Math.max(1, SHORT[size] / short)) : 1;
-  return ['--quality', quality, ...(scale > 1 ? ['--scale', String(scale)] : []), ...(fps === 'film' ? ['--own-fps'] : fps === '120' ? ['--fps', '120'] : []), ...(blur ? [] : ['--fast'])];
+  return ['--quality', quality, ...(scale > 1 ? ['--scale', String(scale)] : []), ...(fps === 'film' ? ['--own-fps'] : fps === '120' ? ['--fps', '120'] : []), ...(blur ? [] : ['--fast']), ...(!speed || speed === 'auto' ? [] : ['--speed', speed])];
+}
+
+const SPEEDS = await speedsOf(MASTER);
+
+const MARK = '@progress ';
+const STEPS = ['prepare', 'draw', 'blur', 'sound', 'join'];
+/** What a line of the master's says about how far it is, or null when the line is broken. */
+export function readProgress(text) {
+  try {
+    const { step, percent, left, rough } = JSON.parse(text.slice(MARK.length));
+    const good = STEPS.includes(step) && Number.isFinite(percent) && percent >= 0 && percent <= 100 && (left === null || (Number.isFinite(left) && left >= 0));
+    return good ? { step, percent, left, rough: rough === true } : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Takes what is said about the file out of a request: "in 4K", "at 30 fps", "in the best quality", "without motion blur". */
@@ -108,7 +134,7 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
     const usual = path.join(os.homedir(), platform === 'darwin' ? 'Movies' : 'Videos');
     return [last, usual].find((d) => typeof d === 'string' && isFolder(d)) ?? os.homedir();
   };
-  const state = () => ({ job, folder: folder(), choices: readChoices(kept()), browse: platform === 'darwin' });
+  const state = () => ({ job, folder: folder(), choices: readChoices(kept()), speeds: SPEEDS, browse: platform === 'darwin' });
   const put = (next) => {
     job = next;
     hooks.emit('export', state());
@@ -120,15 +146,25 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
     // not out/<film>.mp4, which may be a video the person or an agent made
     const raw = path.join('out', `.export-${film}.mp4`);
     const full = path.join(root, raw);
+    let over = false;
+    const line = (text) => {
+      if (!text.startsWith(MARK)) return false;
+      // a line can still come after the end or a stop: it must not change what the job is by then
+      const progress = over || signal.aborted ? null : readProgress(text);
+      if (progress) put({ ...job, progress });
+      return true;
+    };
     try {
       await (tools.ffmpeg ?? needFfmpeg)(run);
-      const r = await run(process.execPath, [MASTER, '--film', film, ...flags, '--out', raw]);
+      const r = await run(process.execPath, [MASTER, '--film', film, ...flags, '--progress', '--out', raw], { line, tidy: true }); // its browsers are in groups of their own, which only it can end
+      over = true;
       if (signal.aborted) return put({ ...job, status: 'stopped' });
       if (!r.ok || !fs.existsSync(full)) throw new Error(r.out || 'The film could not be rendered.');
       put({ ...job, status: 'done', file: place(full, to, name) });
     } catch (e) {
       put(signal.aborted ? { ...job, status: 'stopped' } : { ...job, status: 'failed', error: e.message });
     } finally {
+      over = true;
       fs.rmSync(full, { force: true });
     }
   };
@@ -150,7 +186,7 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
         going = null;
         hooks.ended();
       });
-      put({ status: 'running', film, file: null, error: null, at: Date.now() });
+      put({ status: 'running', film, file: null, error: null, at: Date.now(), progress: null });
     },
     stop: () => ctl?.abort(),
     /** The Mac's own folder window. The browser cannot tell a page where a folder is. */

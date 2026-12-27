@@ -3,6 +3,7 @@
 //
 //   node scripts/master.mjs [--film main] [--out out/main.mp4] [--range 0-199] [--muted] [--fast]
 //                          [--scale 2] [--fps 120 | --own-fps] [--quality small|high|best]
+//                          [--speed auto|fastest|cool] [--progress]
 //
 // Smooth motion: 60 pictures a second from a 30 fps film, drawn and not guessed (see master.tsx), and a camera's shutter
 // blur on every picture where something moves: 8 moments of it averaged. --fast leaves the blur out. So does a film that
@@ -10,10 +11,13 @@
 // --scale 2 draws a 1080p film in 4K: type and shapes stay sharp. --own-fps keeps the film's own frame rate.
 // --fps 120 aims higher than 60. The film's frames are divided evenly, so the rate is the largest whole multiple of its own
 // that is not over the aim: 24 and 30 give 120, 25 gives 100 (and 50 for 60). It is never under the film's own.
+// --speed says how much of the computer to use, never how good the video is: auto draws in two browsers at once where there
+// is room, fastest in up to four, cool in one. --progress prints how far the export is, for a program to read.
 // Uses only Node and FFmpeg beside the film's own Remotion, so the editor can run its copy on a film with an older kit.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,21 +34,136 @@ const QUALITY = { small: { crf: 21, jpeg: 90 }, high: { crf: 14, jpeg: 95 }, bes
 const fail = (text) => {
   throw new Error(text);
 };
-const run = (bin, a) => {
-  const r = spawnSync(bin, a, { stdio: 'inherit', windowsHide: true });
-  if (r.status !== 0) process.exit(r.status ?? 1);
-};
+
+/** Every program that is running now, and the promise that ends this one once it was told to stop. */
+const live = new Set();
+let stopping = null;
+/** How long a program may take to end by itself. Less than the editor gives this one, 5 seconds. */
+const GRACE = 3500;
+
+function start(bin, a, stdio) {
+  if (stopping) fail('stopped');
+  // in a group of its own, so that what stops this program reaches it only through signal()
+  const child = spawn(bin, a, { stdio, windowsHide: true, detached: process.platform !== 'win32' });
+  live.add(child);
+  child.on('close', () => live.delete(child));
+  child.ended = new Promise((resolve, reject) => child.on('error', reject).on('close', resolve));
+  child.ended.catch(() => {}); // whoever waits for it is told
+  return child;
+}
+/** SIGINT asks Remotion to end. At a SIGTERM it opens a new browser for the one it closed, and leaves that one running. */
+function signal(child, name) {
+  if (!child.pid) return;
+  try {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
+    else process.kill(-child.pid, name);
+  } catch {
+    // it has ended already
+  }
+}
+/** Ends programs and waits until they have: Remotion closes its browser first. */
+async function end(children) {
+  const running = [...children].filter((c) => live.has(c));
+  running.forEach((c) => signal(c, 'SIGINT'));
+  const last = setTimeout(() => running.forEach((c) => live.has(c) && signal(c, 'SIGKILL')), GRACE);
+  await Promise.allSettled(running.map((c) => c.ended));
+  clearTimeout(last);
+}
+/** Runs a program to its end and gives what it printed. `line` takes the lines of its output it wants by returning true. */
+async function run(bin, a, { line, group } = {}) {
+  const child = start(bin, a, ['ignore', 'pipe', 'pipe']);
+  group?.push(child);
+  let out = '', err = '', rest = '';
+  child.stderr.setEncoding('utf8').on('data', (d) => (err += d));
+  child.stdout.setEncoding('utf8').on('data', (d) => {
+    if (!line) return (out += d);
+    const lines = (rest + d).split('\n');
+    rest = lines.pop();
+    for (const l of lines) if (!line(l)) out += `${l}\n`;
+  });
+  const code = await child.ended;
+  if (code !== 0) fail(err.trim() || (out + rest).trim() || `${path.basename(bin)} ended with ${code ?? child.signalCode}`);
+  return { out: out + rest, err };
+}
 const probe = (file, entries) => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', `stream=${entries}`, '-of', 'json', file], { encoding: 'utf8' });
 const streamOf = (file) => JSON.parse(probe(file, 'width,height,r_frame_rate,start_time,duration').stdout || '{}').streams?.[0] ?? fail(`cannot read ${file}`);
+
+const cores = () => os.availableParallelism?.() ?? os.cpus().length;
+const SPEEDS = ['auto', 'fastest', 'cool'];
+/**
+ * How many browsers draw at once. More tabs in one browser hardly help: they share one graphics process. A browser of two
+ * tabs keeps about four cores busy and takes 2 to 3 GB at the film's own size.
+ */
+export function browsersFor(speed, { cores: c = cores(), memory = os.totalmem(), scale = 1 } = {}) {
+  if (speed === 'cool') return 1;
+  const room = Math.min(Math.floor(c / 4), Math.floor(memory / 2 ** 30 / 3 / (2 * scale)));
+  return Math.max(1, Math.min(room, speed === 'auto' ? 2 : 4));
+}
+
+/** Fewer pictures than this are drawn before a second browser has paid for its start. */
+const LEAST = 60;
+/** Pictures 0 to total-1 as up to `browsers` runs [first, last], one after another, each starting on a multiple of `each`. */
+export function partsOf(total, browsers, each = 1) {
+  const n = Math.max(1, Math.min(browsers, Math.floor(total / LEAST)));
+  const edge = (i) => (i === n ? total : Math.round((i * total) / n / each) * each);
+  return Array.from({ length: n }, (_, i) => [edge(i), edge(i + 1) - 1]);
+}
+
+/** Whether pictures shown at these times are `count` in number and follow each other at one pace. */
+export function evenlySpaced(times, count) {
+  if (times.length !== count) return false;
+  const t = [...times].sort((a, b) => a - b);
+  const step = (t.at(-1) - t[0]) / (count - 1);
+  return t.every((v, i) => i === 0 || Math.abs(v - t[i - 1] - step) < step / 10);
+}
+
+/** What each piece of work takes, in the time of drawing one picture (measured on a 14 s film at 1080p). */
+const COST = { prepare: 100, blend: 0.4, sound: 0.4, join: 0.05 };
+/**
+ * How far an export is. `at` counts what is known and done: `pictures` in the video, `moving` of them (null until that is
+ * known: three quarters are assumed, as a wait that turns out shorter is the better surprise), `blur` and `sound` wanted or not, and the work so far: `prepared`, `drawn`, `moments`, `blended`,
+ * `heard` (0 to 1). `seconds` is how long the work after the preparation has taken. `before` is the last answer: only what is
+ * left of the percent is shared out over what is left of the work, so new knowledge or a second try never takes it back.
+ */
+export function estimate(at, seconds = 0, before = { percent: 0, done: 0 }) {
+  const rough = at.blur && at.moving === null;
+  const { pictures } = at;
+  if (!pictures) return { ...before, left: null, rough };
+  const moving = at.blur ? (at.moving ?? pictures * 0.75) : 0;
+  const all = pictures + moving * SAMPLES + (moving ? pictures * COST.blend : 0) + (at.sound ? pictures * COST.sound : 0) + pictures * COST.join;
+  const made = at.drawn + at.moments + at.blended * COST.blend + at.heard * pictures * COST.sound;
+  const total = all + COST.prepare;
+  const done = Math.min(total, made + (at.prepared ? COST.prepare : 0));
+  const step = Math.max(0, done - before.done);
+  const percent = total > before.done ? before.percent + ((100 - before.percent) * step) / (total - before.done) : before.percent;
+  // the first pictures are slow, and say nothing about the rest
+  const left = made >= 10 && seconds >= 1 ? Math.round((Math.max(0, all - made) * seconds) / made) : null;
+  return { percent, done, left, rough };
+}
+
+/** Tells `tell` how far the export is: at every new step, and about once a second between them. */
+function reporter(tell, at) {
+  let state, step, told = 0, begun = 0;
+  const show = (next = step) => {
+    const now = Date.now();
+    if (!begun && at.drawn) begun = now;
+    if (!tell || (next === step && now - told < 1000)) return;
+    step = next;
+    told = now;
+    state = estimate(at, begun ? (now - begun) / 1000 : 0, state);
+    tell({ step, percent: Math.min(99, Math.floor(state.percent)), left: state.left, rough: state.rough });
+  };
+  return { show, finish: () => tell?.({ step: 'join', percent: 100, left: 0, rough: false }) };
+}
 
 /** Remotion's own flags, from the same settings frames.mjs reads. */
 export function remotionFlags(env = process.env) {
   return [
     ...(env.LAUNCHXD_GL ? [`--gl=${env.LAUNCHXD_GL}`] : []),
-    `--concurrency=${env.LAUNCHXD_CONCURRENCY || 2}`,
+    `--concurrency=${env.LAUNCHXD_CONCURRENCY || Math.min(2, cores())}`,
     ...(env.LAUNCHXD_BROWSER ? [`--browser-executable=${env.LAUNCHXD_BROWSER}`] : []),
     ...(/^\d+$/.test(env.LAUNCHXD_TIMEOUT ?? '') ? [`--timeout=${env.LAUNCHXD_TIMEOUT}`] : []),
-    '--log=error',
+    '--log=info', // it counts its pictures there
   ];
 }
 
@@ -63,9 +182,7 @@ export function movingRuns(changes, limit = MOVES) {
 
 /** Every picture of a video as raw bytes. */
 async function* pictures(file, filter, format, size) {
-  const child = spawn('ffmpeg', ['-v', 'error', '-i', file, '-an', '-vf', filter, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', format, '-'], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
-  const ended = new Promise((resolve, reject) => child.on('error', reject).on('close', resolve));
-  ended.catch(() => {});
+  const child = start('ffmpeg', ['-v', 'error', '-i', file, '-an', '-vf', filter, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', format, '-'], ['ignore', 'pipe', 'inherit']);
   let picture = Buffer.allocUnsafe(size);
   let filled = 0;
   for await (const chunk of child.stdout) {
@@ -79,7 +196,7 @@ async function* pictures(file, filter, format, size) {
       filled = 0;
     }
   }
-  if ((await ended) !== 0 || filled) fail(`cannot decode ${file}`);
+  if ((await child.ended) !== 0 || filled) fail(`cannot decode ${file}`);
 }
 
 /** The largest change of any of 16x9 parts of the picture, picture by picture. */
@@ -97,12 +214,11 @@ export async function changesIn(file) {
 }
 
 /** `plain` with the pictures in `runs` replaced by the averages of the moments in `moments`. */
-async function blend(plain, moments, runs, out, crf) {
+async function blend(plain, moments, runs, out, crf, count) {
   const { width, height, r_frame_rate: rate } = streamOf(plain);
   const size = (width * height * 3) / 2;
   const colour = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
-  const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${width}x${height}`, '-r', rate, ...colour, '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), '-pix_fmt', 'yuv420p', ...colour, out], { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
-  const ended = new Promise((resolve, reject) => enc.on('error', reject).on('close', resolve));
+  const enc = start('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${width}x${height}`, '-r', rate, ...colour, '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), '-pix_fmt', 'yuv420p', ...colour, out], ['pipe', 'ignore', 'inherit']);
   enc.stdin.on('error', () => {}); // its exit code says why
   const blurred = pictures(moments, `tmix=frames=${SAMPLES},select='eq(mod(n,${SAMPLES}),${SAMPLES - 1})'`, 'yuv420p', size);
   let i = 0, r = 0;
@@ -110,31 +226,32 @@ async function blend(plain, moments, runs, out, crf) {
     while (runs[r] && i > runs[r][1]) r++;
     const moving = runs[r] && i >= runs[r][0];
     const picture = moving ? ((await blurred.next()).value ?? fail('the blurred pictures ended early')) : p;
-    if (!enc.stdin.write(picture)) await Promise.race([new Promise((ok) => enc.stdin.once('drain', ok)), ended]);
+    if (!enc.stdin.write(picture)) await Promise.race([new Promise((ok) => enc.stdin.once('drain', ok)), enc.ended]);
     if (enc.exitCode !== null) break;
-    i++;
+    count(++i);
   }
   enc.stdin.end();
-  if ((await ended) !== 0) fail('the video could not be encoded');
+  if ((await enc.ended) !== 0) fail('the video could not be encoded');
 }
 
 /** Picture from `video`, sound from `audioSrc` laid on the picture's own start time, loudness -16 LUFS / -1.5 dBTP. */
-export function loudMux(video, audioSrc, out) {
+export async function loudMux(video, audioSrc, out) {
   const s = streamOf(video);
   // an encoder delay or edit list shifts the first picture from 0
   const off = parseFloat(s.start_time) || 0;
   const a = off > 0.0005 ? ['-itsoffset', off.toFixed(4), '-i', audioSrc] : ['-i', audioSrc];
   // Pass 1: measure the mix. Pass 2: ONE static gain to -16 LUFS (the quiet opener stays quiet, the dynamics stay), then
   // an oversampled true-peak limiter with headroom for the AAC encode (which overshoots sharp transients).
-  const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', audioSrc, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' });
-  const I = parseFloat(((m.stderr || '').match(/I:\s+(-?[\d.]+) LUFS/g) || []).pop()?.match(/-?[\d.]+/)?.[0] ?? '-16');
+  const m = await run('ffmpeg', ['-hide_banner', '-nostats', '-i', audioSrc, '-af', 'ebur128=peak=true', '-f', 'null', '-']);
+  const I = parseFloat((m.err.match(/I:\s+(-?[\d.]+) LUFS/g) || []).pop()?.match(/-?[\d.]+/)?.[0] ?? '-16');
   const gain = Number.isFinite(I) ? Math.max(-20, Math.min(20, -16 - I)) : 0;
-  const af = `volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=0.74:attack=1:release=60:level=false,aresample=48000`;
+  const af = `volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=0.74:attack=1:release=60:level=false,aresample=48000,apad`;
+  // sound that ends early is filled up with silence, or -shortest would drop the pictures after it
   // the sound is cut to the picture's length: joining parts with sound never lengthens the film (AAC priming and
   // -shortest alone leave up to a tenth of a second of sound past the last frame)
   const vd = parseFloat(s.duration);
   const len = Number.isFinite(vd) && vd > 0 ? ['-t', vd.toFixed(4)] : [];
-  run('ffmpeg', ['-v', 'error', '-y', '-i', video, ...a, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k', '-shortest', ...len, '-movflags', '+faststart', out]);
+  await run('ffmpeg', ['-v', 'error', '-y', '-i', video, ...a, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '256k', '-shortest', ...len, '-movflags', '+faststart', out]);
 }
 
 /** The cut of a film that edits a person's own video, or null for any other film. */
@@ -200,10 +317,11 @@ export function smoothJoins(wav, seconds, ms = 4) {
 }
 
 /** Renders a film of the project in this folder to `out`. `range` is in the film's own frames, "0-199". */
-export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false, scale = 1, fps = 60, ownFps = false, quality = 'high' }) {
+export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false, scale = 1, fps = 60, ownFps = false, quality = 'high', speed = 'auto', progress }) {
   if (!(scale >= 1 && scale <= 4)) fail('--scale needs a number from 1 to 4');
   if (!(fps >= 1 && fps <= 120)) fail('--fps needs a number from 1 to 120');
   const { crf, jpeg } = QUALITY[quality] ?? fail(`--quality is one of ${Object.keys(QUALITY).join(', ')}`);
+  if (!SPEEDS.includes(speed)) fail(`--speed is one of ${SPEEDS.join(', ')}`);
   const m = range === undefined ? null : (/^(\d+)-(\d+)$/.exec(range) ?? fail('--range needs the first and last frame, such as 0-199'));
   const cut = cutFile(film);
   if (cut) fast = true; // the shutter pass would blur a real picture twice, and every picture of it moves
@@ -222,36 +340,103 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
     fs.rmSync(work, { recursive: true, force: true });
     fs.rmSync(entry, { force: true });
   };
-  process.once('exit', clean);
-  // stopped from outside, it ends without an 'exit' of its own
-  for (const [signal, code] of [['SIGTERM', 143], ['SIGINT', 130]]) process.once(signal, () => process.exit(code));
+  process.once('exit', () => {
+    live.forEach((c) => signal(c, 'SIGINT'));
+    clean();
+  });
+  // stopped from outside, alone or with its group: what it started ends first, so nothing is written after the cleaning
+  for (const [name, code] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]]) process.on(name, () => (stopping ??= end(live).then(() => process.exit(code))));
   fs.mkdirSync(work);
   fs.copyFileSync(fileURLToPath(new URL('./master.tsx', import.meta.url)), entry);
   const file = (name) => path.join(work, name);
-  const remotion = (a) => run(process.execPath, [cli, ...a]);
+  const remotion = (a, options) => run(process.execPath, [cli, ...a], options);
   const flags = remotionFlags();
+  // tabs asked for by number are tabs of one browser, whatever the speed
+  const browsers = process.env.LAUNCHXD_CONCURRENCY ? 1 : browsersFor(speed, { scale });
+  const at = { pictures: 0, moving: null, blur: !fast, sound: !muted, prepared: false, drawn: 0, moments: 0, blended: 0, heard: 0 };
+  const { show, finish } = reporter(progress, at);
+  /** Reads Remotion's count of the pictures it has drawn. */
+  const counting = (each) => (l) => {
+    const c = /^Rendered (\d+)\/(\d+)/.exec(l);
+    if (c) each(Number(c[1]), Number(c[2]));
+    return Boolean(c);
+  };
   const base = { film, own: ownFps, aim: fps, ...(m ? { range: [Number(m[1]), Number(m[2])] } : {}) };
   const props = (name, extra) => {
     fs.writeFileSync(file(name), JSON.stringify({ ...base, ...extra }));
     return `--props=${file(name)}`;
   };
   try {
+    show('prepare');
     const bundle = file('bundle');
-    remotion(['bundle', entry, `--out-dir=${bundle}`, '--log=error']);
-    const picture = (to, q, p) => remotion(['render', bundle, 'Master', to, '--muted', `--scale=${scale}`, '--codec=h264', `--crf=${q}`, `--jpeg-quality=${jpeg}`, p, ...flags]);
-    let silent = file('plain.mp4');
+    await remotion(['bundle', entry, `--out-dir=${bundle}`, '--log=error']);
+    /** Draws `total` pictures (null: as many as there are) into work/name.mp4, in several browsers where there is room. */
+    const picture = async (name, q, p, total, each, tell) => {
+      const draw = (to, options, more = []) => remotion(['render', bundle, 'Master', to, '--muted', `--scale=${scale}`, '--codec=h264', `--crf=${q}`, `--jpeg-quality=${jpeg}`, p, ...more, ...flags], options);
+      const to = file(`${name}.mp4`);
+      const parts = total ? partsOf(total, browsers, each) : [];
+      if (parts.length > 1) {
+        const group = [];
+        const drawn = parts.map(() => 0);
+        const names = parts.map((_, i) => `${name}-${i}.mp4`);
+        // alone, Remotion keeps up to half of the free memory for the frames of a person's video: here they share it
+        const cache = `--offthreadvideo-cache-size-in-bytes=${Math.floor(os.totalmem() / 8 / parts.length)}`;
+        try {
+          await Promise.all(parts.map(([a, b], i) => draw(file(names[i]), { group, line: counting((n) => tell((drawn[i] = n) && drawn.reduce((x, y) => x + y), total)) }, [`--frames=${a}-${b}`, cache])));
+          fs.writeFileSync(file(`${name}.txt`), names.map((n) => `file '${n}'\n`).join(''));
+          // every part starts on a whole picture and is made with the same settings, so they join as they are
+          await run('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-i', file(`${name}.txt`), '-c', 'copy', '-video_track_timescale', '90000', to]);
+          const { out: times } = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', to]);
+          if (!evenlySpaced(times.split('\n').map(parseFloat).filter(Number.isFinite), total)) fail('the parts did not join into one video');
+          return to;
+        } catch (e) {
+          await end(group);
+          if (stopping) throw e;
+          console.error('Drawing in several browsers at once did not work here. Trying again in one.');
+        } finally {
+          for (const n of names) fs.rmSync(file(n), { force: true });
+        }
+      }
+      await draw(to, { line: counting(tell) });
+      return to;
+    };
+    const plain = props('plain.json');
+    if (browsers > 1) {
+      // how many pictures there are to share out; not found, one browser draws them all
+      const { out: list } = await remotion(['compositions', bundle, plain, ...flags]).catch(() => ({ out: '' }));
+      at.pictures = Number(/^Master\s+[\d.]+\s+\d+x\d+\s+(\d+)\b/m.exec(list)?.[1] ?? 0);
+    }
+    at.prepared = true;
+    show('draw');
     // what is encoded again starts from a cleaner copy
-    picture(silent, fast ? crf : Math.min(8, crf), props('plain.json'));
+    let silent = await picture('plain', fast ? crf : Math.min(8, crf), plain, at.pictures, 1, (n, total) => {
+      Object.assign(at, { drawn: n, pictures: total });
+      show();
+    });
     const runs = fast ? [] : movingRuns(await changesIn(silent));
+    at.moving = runs.reduce((n, [a, b]) => n + b - a + 1, 0);
     if (runs.length) {
-      const moments = file('moments.mp4');
-      picture(moments, 8, props('moments.json', { runs, samples: SAMPLES }));
-      await blend(silent, moments, runs, file('blended.mp4'), crf);
+      show('blur');
+      const moments = await picture('moments', 8, props('moments.json', { runs, samples: SAMPLES }), at.moving * SAMPLES, SAMPLES, (n) => {
+        at.moments = n;
+        show();
+      });
+      await blend(silent, moments, runs, file('blended.mp4'), crf, (n) => {
+        at.blended = n;
+        show();
+      });
       silent = file('blended.mp4');
     }
-    if (muted) run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-c', 'copy', '-movflags', '+faststart', out]);
-    else {
-      remotion(['render', bundle, 'Sound', file('sound.wav'), '--codec=wav', '--scale=0.1', ...(range ? [`--frames=${range}`] : []), props('sound.json'), ...flags]);
+    if (muted) {
+      show('join');
+      await run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-c', 'copy', '-movflags', '+faststart', out]);
+    } else {
+      show('sound');
+      const line = counting((n, total) => {
+        at.heard = n / total;
+        show();
+      });
+      await remotion(['render', bundle, 'Sound', file('sound.wav'), '--codec=wav', '--scale=0.1', ...(range ? [`--frames=${range}`] : []), props('sound.json'), ...flags], { line });
       if (cut) {
         const from = m ? Number(m[1]) : 0;
         try {
@@ -260,11 +445,14 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
           console.error(`the joins of the sound are left as they are: ${e.message.split('\n')[0]}`);
         }
       }
-      loudMux(silent, file('sound.wav'), out);
+      show('join');
+      await loudMux(silent, file('sound.wav'), out);
     }
   } finally {
+    await stopping; // it ends this program, with the right code and no error to read
     clean();
   }
+  finish();
   return out;
 }
 
@@ -272,7 +460,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
   const args = process.argv.slice(2);
   const opt = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
   try {
-    await renderMaster({ film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast'), scale: Number(opt('scale') ?? 1), fps: Number(opt('fps') ?? 60), ownFps: args.includes('--own-fps'), quality: opt('quality') });
+    await renderMaster({ film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast'), scale: Number(opt('scale') ?? 1), fps: Number(opt('fps') ?? 60), ownFps: args.includes('--own-fps'), quality: opt('quality'), speed: opt('speed'), progress: args.includes('--progress') ? (p) => console.log(`@progress ${JSON.stringify(p)}`) : undefined });
   } catch (e) {
     console.error(e.message);
     process.exit(1);

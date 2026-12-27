@@ -9,9 +9,11 @@
 //        one frame (half size unless --full)
 //   node scripts/frames.mjs render [--film main] [--final] [--range 0-449] [--muted] [--out out/film.mp4]
 //        a video. Preview: half size (fast). --final: as `final`. --range renders part of it, --muted without sound
-//   node scripts/frames.mjs final [--film main] [--fast]
+//   node scripts/frames.mjs final [--film main] [--fast] [--speed auto|fastest|cool]
 //        the master: 60 fps from a 30 fps film, shutter blur on what moves, sound at -16 LUFS / -1.5 dBTP -> out/main.mp4
 //        (master.mjs, which the editor's Export runs too). --fast leaves the blur out: about a quarter of the time.
+//        --speed: how much of the computer to use, never how good the video is. auto draws in two browsers at once where
+//        there is room, fastest in up to four, cool in one (a laptop that must stay cool).
 //   For a film too long to render in one go (or a machine with a time limit per job), the same master in steps:
 //   node scripts/frames.mjs render --final --muted --range 0-399 --out out/part-a.mp4      (one per part)
 //   node scripts/frames.mjs audio [--film main]                                           (out/audio.wav)
@@ -1235,7 +1237,7 @@ if (cmd === 'sheet') {
   const range = opt('range');
   const out = opt('out', `out/${film}${final ? '' : '-preview'}${range ? `-${range}` : ''}.mp4`);
   ensureDir(out);
-  if (final) await renderMaster({ film, out, range, muted: has('muted'), fast: has('fast') });
+  if (final) await renderMaster({ film, out, range, muted: has('muted'), fast: has('fast'), speed: opt('speed') });
   else remotion(['render', 'src/index.ts', film, out, '--scale=0.5', ...(range ? [`--frames=${range}`] : []), ...(has('muted') ? ['--muted'] : []), ...gl, ...conc, '--log=error']);
   console.log(`video: ${out}`);
 } else if (cmd === 'audio') {
@@ -1244,7 +1246,7 @@ if (cmd === 'sheet') {
   remotion(['render', 'src/index.ts', film, out, '--codec=wav', '--scale=0.1', ...gl, ...conc, '--log=error']);
   console.log(`audio: ${out}`);
 } else if (cmd === 'final') {
-  report(await renderMaster({ film, out: opt('out'), range: opt('range'), fast: has('fast') }));
+  report(await renderMaster({ film, out: opt('out'), range: opt('range'), fast: has('fast'), speed: opt('speed') }));
 } else if (cmd === 'mux') {
   // an mp4 given as the sound source (--audio out/preview.mp4) is not a picture part
   const parts = args.slice(1).filter((a) => a.endsWith('.mp4') && a !== opt('out') && a !== opt('audio'));
@@ -1272,7 +1274,7 @@ if (cmd === 'sheet') {
     run('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-an', video]);
     fs.rmSync(list);
   }
-  loudMux(video, audio, out);
+  await loudMux(video, audio, out);
   if (video !== parts[0]) fs.rmSync(video);
   report(out);
 } else if (cmd === 'join') {
