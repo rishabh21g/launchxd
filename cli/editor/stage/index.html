@@ -16,6 +16,8 @@ const q=new URLSearchParams(location.search)
 // the browser's note that a size changed twice in one frame, as when the window is resized: the film goes on
 addEventListener('error',e=>/^ResizeObserver loop/.test(e.message)&&e.stopImmediatePropagation())
 addEventListener('error',e=>parent.postMessage({from:'launchxd-stage',build:q.get('build'),type:'error',message:String(e.message||'The film could not be loaded.').slice(0,600)},q.get('page')??location.origin))
+// the page asks whether the film still answers. Said from here, so that it holds before the film has loaded and when it does not
+addEventListener('message',e=>{const page=q.get('page')??location.origin;if(e.origin===page&&e.data?.to==='launchxd-stage'&&e.data.type==='ping')parent.postMessage({from:'launchxd-stage',build:q.get('build'),type:'pong',n:e.data.n},page)})
 </script>
 <script type="module" src="/stage/stage.js"></script>
 </html>

@@ -47,13 +47,59 @@ function sourceLabel(s: Selection) {
   return c ? `${c.file.split('/').slice(-2).join('/')}:${c.line}` : `${s.filmBox.w} × ${s.filmBox.h}`;
 }
 
-function Problem({ build, crash }: { build: Build; crash: string | null }) {
-  if (build.ok && !crash) return null;
-  const lines = build.ok ? [crash!] : build.errors.map((e) => `${e.file ? `${e.file}${e.line ? `:${e.line}` : ''}  ` : ''}${e.text}`);
+const LIGHTER = 'Lay out a large wall or world small and scale it up, and draw only what is on screen at each frame. Keep the look, the timing and the words the same.';
+const stuckRequest = (stage: Stage) => `The film's page stopped answering near frame ${stage.frame}, so it cannot be shown. Find what blocks it there, such as an endless loop or far too much drawn in one frame, and fix it. ${LIGHTER}`;
+const heavyRequest = (h: NonNullable<Stage['heavy']>) => {
+  const where = [h.name, h.file && `${h.file}${h.line ? `:${h.line}` : ''}`].filter(Boolean).join(', ');
+  return `The scene at frame ${h.frame}${where ? ` (${where})` : ''} needs about ${Math.round(h.mb)} MB of graphics memory and the browser gives a page about ${Math.round(h.limit)} MB, so parts of the picture stay empty. Make it lighter. ${LIGHTER}`;
+};
+
+type ProblemProps = { build: Build; stage: Stage; locked: boolean; onAsk: (request: string) => Promise<boolean> };
+
+/** What is wrong with the film, over its picture. A film that hangs comes first, then one that is broken, then one that is only heavy. */
+function Problem({ build, stage, locked, onAsk }: ProblemProps) {
+  const [closed, setClosed] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const { crash, stuck, heavy, shown } = stage;
+  const ask = async (request: string) => {
+    setAsking(true);
+    const sent = await onAsk(request);
+    setAsking(false);
+    return sent;
+  };
+  const last = shown ? ' This is the last working picture.' : '';
+  if (build.ok && stuck) {
+    return (
+      <div role="alert" data-surface="overlay" className="absolute inset-x-3 top-3 z-20 rounded-lg border p-3 text-sm">
+        <p className="font-medium text-destructive">{stuck === 'loading' ? 'The film did not load.' : 'The film stopped answering.'}{last}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Something in it may be too much for the browser. Your work is safe.</p>
+        <div className="mt-2.5 flex gap-2">
+          <Button size="sm" onClick={stage.reload}>Load it again</Button>
+          {/* a request says which film it is about, and that is known only once one has loaded */}
+          {stage.film && <Button size="sm" variant="secondary" loading={asking} disabled={locked} onClick={() => ask(stuckRequest(stage))}>Ask for a fix</Button>}
+        </div>
+      </div>
+    );
+  }
+  if (!build.ok || crash) {
+    const lines = build.ok ? [crash!] : build.errors.map((e) => `${e.file ? `${e.file}${e.line ? `:${e.line}` : ''}  ` : ''}${e.text}`);
+    return (
+      <div role="alert" data-surface="overlay" className="absolute inset-x-3 top-3 z-20 rounded-lg border p-3 text-sm">
+        <p className="font-medium text-destructive">{build.ok ? 'The film stopped with an error.' : 'The film does not build.'}{last}</p>
+        <pre className="mt-1.5 max-h-28 overflow-auto overscroll-contain font-mono text-xs whitespace-pre-wrap select-text text-muted-foreground">{lines.join('\n')}</pre>
+      </div>
+    );
+  }
+  // closed for this scene until the film changes; while it plays, a notice that comes and goes is only in the way
+  const about = heavy && `${build.id} ${heavy.file ?? ''}:${heavy.line ?? ''} ${heavy.name ?? ''}`;
+  if (!heavy || closed === about || stage.playing) return null;
   return (
-    <div role="alert" data-surface="overlay" className="absolute inset-x-3 top-3 z-20 rounded-lg border p-3 text-sm">
-      <p className="font-medium text-destructive">{build.ok ? 'The film stopped with an error.' : 'The film does not build.'} This is the last working picture.</p>
-      <pre className="mt-1.5 max-h-28 overflow-auto overscroll-contain font-mono text-xs whitespace-pre-wrap select-text text-muted-foreground">{lines.join('\n')}</pre>
+    <div role="status" data-surface="overlay" className="absolute inset-x-3 top-3 z-20 flex items-center gap-2 rounded-lg border py-1.5 pr-1.5 pl-3 text-xs">
+      <p className="min-w-0 flex-1 text-muted-foreground">This scene is heavy to draw, so parts of it may be missing here.</p>
+      <Button size="sm" variant="secondary" loading={asking} disabled={locked} onClick={async () => (await ask(heavyRequest(heavy))) && setClosed(about)}>Make it lighter</Button>
+      <Button size="sm" variant="ghost" className="w-8 px-0" title="Close" aria-label="Close" onClick={() => setClosed(about)}>
+        <IconX />
+      </Button>
     </div>
   );
 }
@@ -96,7 +142,7 @@ function ZoomPoint({ zoom, w, h, locked, onMove }: { zoom: Extract<Layer, { kind
   );
 }
 
-export function Viewer({ stage, layering, build, making, piece, onDropPiece, onSend }: { stage: Stage; layering: Layering; build: Build; making: Make | null; piece: string | null; onDropPiece: () => void; onSend: (text: string, s: Selection, files: Files) => Promise<boolean> }) {
+export function Viewer({ stage, layering, build, making, locked, piece, onDropPiece, onSend }: { stage: Stage; layering: Layering; build: Build; making: Make | null; /** something else is changing the film */ locked: boolean; piece: string | null; onDropPiece: () => void; onSend: (text: string, s: Selection | null, files?: Files) => Promise<boolean> }) {
   const room = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -124,12 +170,13 @@ export function Viewer({ stage, layering, build, making, piece, onDropPiece, onS
     <div className="min-h-0 min-w-0 flex-1 p-5">
       <div ref={room} className="relative grid size-full place-items-center">
         <div className="relative" style={{ width: w, height: h }}>
+          {/* the one that loads is see-through and not hidden: the browser draws no frames for a hidden iframe in another process, and it says it is ready once it has drawn one */}
           {stage.slots.map((s) => (
-            <iframe key={s.key} ref={stage.ref(s.key)} title="Film" src={s.src} allow="autoplay" className="absolute inset-0 size-full rounded-sm border-0" style={{ visibility: s.key === stage.shown?.key ? 'visible' : 'hidden' }} />
+            <iframe key={s.key} ref={stage.ref(s.key)} title="Film" src={s.src} allow="autoplay" inert={s.key !== stage.shown?.key} className={`absolute inset-0 size-full rounded-sm border-0 ${s.key === stage.shown?.key ? '' : 'pointer-events-none opacity-0'}`} />
           ))}
-          {!stage.shown && !stage.crash && build.ok && <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">Loading the film</p>}
+          {!stage.shown && !stage.crash && !stage.stuck && build.ok && <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">Loading the film</p>}
           {making?.blank && <Workboard make={making} board={making.board} />}
-          <Problem build={build} crash={stage.crash} />
+          <Problem build={build} stage={stage} locked={locked} onAsk={(t) => onSend(t, null)} />
           {hover && !stage.playing && !area && <Brackets box={hover.box} label={hover.name} />}
           {area && <div className="pointer-events-none absolute border border-dashed border-primary bg-primary/10" style={{ left: area.x, top: area.y, width: area.w, height: area.h }} />}
           {beside && beside.box.w > 0 && !stage.playing && <Brackets box={beside.box} strong />}

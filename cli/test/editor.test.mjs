@@ -142,6 +142,8 @@ describe('who may use the server', () => {
     assert.equal((await call('/api/edits', { method: 'POST', body, at: ed.stage, headers: { origin: ed.stage } })).status, 405);
     assert.equal((await call('/stage/stage.js', { at: ed.origin })).status, 404);
     assert.match((await call('/stage/')).headers['content-security-policy'], new RegExp(`frame-ancestors ${ed.origin}$`));
+    // in one process a heavy film takes the panels round it down too
+    for (const p of ['/', '/stage/']) assert.equal((await call(p)).headers['origin-agent-cluster'], '?1', p);
   });
   test('files outside public/ stay private', async () => {
     fs.symlinkSync(path.join(root, 'secret.txt'), path.join(root, 'public/link.txt'));

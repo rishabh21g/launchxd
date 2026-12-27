@@ -111,6 +111,8 @@ export type Rule = { id: string; text: string; scope: Scope };
 export type Suggestion = { id: string; text: string; because: string[] };
 export type Taste = { rules: Rule[]; suggestions: Suggestion[]; suggesting: boolean; decided: number };
 export type Build = { id: number; ok: boolean; errors: { text: string; file?: string; line?: number }[] };
+/** A scene that needs more graphics memory than the browser gives a page: parts of the picture stay empty. */
+export type Heavy = { mb: number; limit: number; name?: string; file?: string; line?: number };
 export type Film = { film: string; films: string[]; duration: number; fps: number; width: number; height: number };
 
 /** A stretch of the film with its own file. `drawn` is false while only its place is kept. */

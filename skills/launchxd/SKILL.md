@@ -204,6 +204,9 @@ Each rule's detail and numbers live in the linked section; read it when the rule
 - **The camera goes to the event** and performs: it pushes in on typing, rides the actor, pulls back as the count grows
   ([camera.md](references/motion/camera.md#house-rules)).
 - **Show the result at a useful scale.** Keep critical details visible at phone size. Tag `output-big` where the concept requires it ([compositions](references/film-grammar.md#compositions)).
+- **A tilted world is laid out no larger than it needs.** Under a 3D tilt everything is drawn at its layout size,
+  however small it ends up: a wall of full frames breaks the preview. Small plates, scaled up for the close start; only
+  the hero is full size ([big tilted worlds](references/kit.md#big-tilted-worlds)).
 - **Protect the text.** Use the close-up on a product detail. Keep short editorial lines well within the frame ([type.md](references/type.md#7-centred-one-line-at-a-time)).
 - **UI premium and detailed,** flat or tilted 12° or less, in its app context, the region that matters pixel-real; on a
   phone a touch, never a cursor ([cards-ui.md](references/motion/cards-ui.md#house-rules), [library-ui.md](references/library-ui.md)).

@@ -273,6 +273,9 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       }
       res.setHeader('x-content-type-options', 'nosniff');
       res.setHeader('referrer-policy', 'no-referrer');
+      // page and film each get a process of their own, with its own threads and picture memory: a film that is too heavy, or
+      // never stops, takes only its own picture down. Every answer says so, as the browser goes by the first one it gets
+      res.setHeader('origin-agent-cluster', '?1');
       // only the page may frame the film, and nothing may frame the page
       res.setHeader('content-security-policy', `frame-ancestors ${own() === origin ? "'none'" : origin}`);
 

@@ -197,7 +197,7 @@ export function Editor({ server }: { server: FilmServer }) {
           <main data-surface="panel" className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border">
             <ResizablePanelGroup orientation="vertical" className="min-h-0 flex-1" defaultLayout={rows.defaultLayout} onLayoutChanged={rows.onLayoutChanged}>
               <ResizablePanel id="picture" minSize="160px" className="flex flex-col">
-                <Viewer stage={stage} layering={layering} build={server.build} making={making} piece={piece} onDropPiece={() => setPiece(null)} onSend={send} />
+                <Viewer stage={stage} layering={layering} build={server.build} making={making} locked={editing || Boolean(locked)} piece={piece} onDropPiece={() => setPiece(null)} onSend={send} />
               </ResizablePanel>
               {video && (
                 <>

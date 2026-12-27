@@ -42,8 +42,8 @@ function textAt(node, x, y) {
   return false;
 }
 
-const isMedia = (node) => MEDIA.has(node.tagName.toUpperCase());
-const drawsBox = (s) => !clear(s.backgroundColor) || s.backgroundImage !== 'none' || (s.borderTopStyle !== 'none' && parseFloat(s.borderTopWidth) > 0);
+export const isMedia = (node) => MEDIA.has(node.tagName.toUpperCase());
+export const drawsBox = (s) => !clear(s.backgroundColor) || s.backgroundImage !== 'none' || (s.borderTopStyle !== 'none' && parseFloat(s.borderTopWidth) > 0);
 
 /** Does this node draw anything here? Films stack full-frame transparent layers; those are never what was clicked. */
 const paints = (node, x, y) => isMedia(node) || textAt(node, x, y) || drawsBox(getComputedStyle(node));

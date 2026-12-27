@@ -199,6 +199,41 @@ push and turn to add to a held camera. `shake()` is deprecated ([section 11](#11
 </Camera>
 ```
 
+### Big tilted worlds
+
+Under a 3D tilt (`perspective` with `rotateX` or `rotateY`, a `<Camera>` with `rx` or `ry`) the browser draws the world
+at its layout size and shrinks it afterwards, however small it ends up on screen. Without the tilt it draws at the small
+size. A wall of 63 full 1920x1080 frames, pulled back to 24 % and tilted 9°, ran the preview out of graphics memory:
+plates went missing from the picture. The export can look right all the same, so look at the preview too.
+
+- Lay repeated plates out smaller, and scale the group up for the close start. Never smaller than the detail their picture
+  has, or than the largest they are clearly seen at: half size already takes a quarter of the memory.
+- Keep the one hero plate, the one the pull-back starts on, at full size in a group of its own with the same tilt.
+- Draw only the plates that land on the picture during the move: a row that never enters is left out, not hidden.
+- Small plates get small images (about the plate's layout width, twice that for a 4K export), and stills: only the hero plays a video.
+
+```tsx
+// z goes from 1 (the hero fills the frame) to 0.24 (the wall)
+// both groups sit in a parent with `perspective: 2400` and `overflow: 'hidden'`
+// wrong: every plate is a full frame, drawn at full size to be seen at a quarter
+<AbsoluteFill style={{ transform: `rotateX(${tilt}deg) scale(${z})` }}>
+  {plates.map((p) => <Plate key={p.id} style={{ position: 'absolute', left: p.cx * 1980, top: p.cy * 1140, width: 1920, height: 1080 }} />)}
+  <Hero style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080 }} />
+</AbsoluteFill>
+
+// right: the same picture at half the layout (K = 2), centred on the frame; the hero is in a second group, full size
+<AbsoluteFill style={{ transform: `rotateX(${tilt}deg) scale(${z * K})` }}>
+  {plates.map((p) => <Plate key={p.id} style={{ position: 'absolute', left: 480 + p.cx * 990, top: 270 + p.cy * 570, width: 960, height: 540 }} />)}
+</AbsoluteFill>
+<AbsoluteFill style={{ transform: `rotateX(${tilt}deg) scale(${z})` }}>
+  <Hero style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080 }} />
+</AbsoluteFill>
+```
+
+The hero stays sharp when the pull-back starts. The small plates can be soft while they are scaled up: look at the middle
+of the move in the preview and in a rendered still, and use a smaller `K` if it shows. Quality comes first; `K` only has
+to be large enough for the picture to be drawn whole.
+
 ## 4. World
 
 - **`<Ground color light tint>`** a ground in one flat, clean colour (the default). `light` is opt-in, for a 3D stage

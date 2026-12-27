@@ -4,6 +4,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { FILMS } from 'launchxd-film';
 import { chainOf, inArea, layerOf, parentOf, pick, seenBox, textOf, wholeOf } from './select.js';
+import { createMeter } from './weight.js';
 
 const h = React.createElement;
 const params = new URLSearchParams(location.search);
@@ -165,15 +166,19 @@ const App = () => {
   React.useEffect(() => {
     player = ref.current;
     window.launchxdPlayer = player;
+    const weigh = createMeter(root, (heavy) => send('weight', { heavy }), () => !player.isPlaying());
+    weigh();
     player.addEventListener('frameupdate', (e) => {
       send('frame', { frame: e.detail.frame });
       track();
       watch();
+      weigh();
     });
     player.addEventListener('play', () => send('playing', { playing: true }));
     player.addEventListener('pause', () => {
       send('playing', { playing: false });
       watch();
+      weigh();
     });
     player.addEventListener('ended', () => send('playing', { playing: false }));
     document.fonts.ready.then(() => requestAnimationFrame(() => !failed && send('ready', { film: id, films: ids, duration: film.duration, fps: film.fps, ...size })));

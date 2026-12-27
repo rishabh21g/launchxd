@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Box, Film, Selection } from './types';
+import { answered, asked, EVERY, isStuck, NEW, type Pulse } from './alive';
+import type { Box, Film, Heavy, Selection } from './types';
 
 export type Slot = { key: string; src: string };
 type Message = { from: string; build: string; type: string } & Record<string, unknown>;
 
 /**
  * The film's iframe. A rebuild loads the new film behind the old one and swaps when it is ready, so the picture never
- * goes blank, and a film that crashes leaves the last good picture up.
+ * goes blank, and a film that crashes leaves the last good picture up. A film that hangs is taken away, which ends its
+ * process, and it comes back only when the person asks or something new is built.
  */
 export function useStage(origin: string, build: number, wanted: string | null, quiet = false) {
   const [film, setFilm] = useState<Film | null>(null);
@@ -22,6 +24,10 @@ export function useStage(origin: string, build: number, wanted: string | null, q
   const watched = useRef<string | null>(null);
   const [area, setArea] = useState<Box | null>(null);
   const [crash, setCrash] = useState<string | null>(null);
+  const [stuck, setStuck] = useState<'shown' | 'loading' | null>(null); // which one stopped answering
+  const [again, setAgain] = useState(0); // how often it was asked for once more
+  const [weights, setWeights] = useState<Record<string, (Heavy & { frame: number }) | null>>({});
+  const pulses = useRef(new Map<string, Pulse>());
   const [key, setKey] = useState<{ key: string; shift: boolean; n: number } | null>(null);
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const until = useRef<number | null>(null);
@@ -40,17 +46,62 @@ export function useStage(origin: string, build: number, wanted: string | null, q
     const same = !n.film || !wanted || n.film.film === wanted;
     const q = new URLSearchParams({ frame: String(same ? n.frame : 0), muted: n.muted ? '1' : '0' });
     if (wanted) q.set('film', wanted);
-    const id = `${build}-${wanted ?? ''}`;
+    const id = `${build}-${wanted ?? ''}${again ? `~${again}` : ''}`;
     q.set('build', id);
     q.set('page', location.origin);
+    setStuck(null);
     setLoading({ key: id, src: `${origin}/stage/?${q}` });
-  }, [origin, build, wanted]);
+  }, [origin, build, wanted, again]);
+
+  useEffect(() => {
+    const drop = (which: 'shown' | 'loading') => {
+      setStuck(which);
+      if (which === 'loading') return setLoading(null);
+      setShown(null);
+      setPlaying(false);
+      setHover(null);
+      setArea(null);
+      setSelection(null);
+      setOutline(null);
+      until.current = null;
+      held.current = false;
+    };
+    const tick = () => {
+      const n = now.current;
+      const time = performance.now();
+      const next = new Map<string, Pulse>();
+      // a hidden page is slowed down, and so is its film: nothing is asked, and nothing is held against it
+      for (const which of document.hidden ? [] : (['shown', 'loading'] as const)) {
+        const id = n[which]?.key;
+        if (!id) continue;
+        const before = pulses.current.get(id) ?? NEW;
+        if (isStuck(before, time)) {
+          drop(which);
+          continue;
+        }
+        const p = asked(before, time);
+        next.set(id, p);
+        post('ping', { n: p.sent }, id);
+      }
+      pulses.current = next;
+    };
+    const timer = setInterval(tick, EVERY);
+    return () => clearInterval(timer);
+  }, [post]);
 
   useEffect(() => {
     const listen = (e: MessageEvent<Message>) => {
       if (e.origin !== origin || e.data?.from !== 'launchxd-stage') return;
       const m = e.data;
       const n = now.current;
+      const pulse = pulses.current.get(m.build);
+      if (m.type === 'pong') return void (pulse && pulses.current.set(m.build, answered(pulse)));
+      if (m.type === 'weight') {
+        const heavy = m.heavy as Heavy | null;
+        const open = [n.shown?.key, n.loading?.key];
+        if (open.includes(m.build)) setWeights((w) => ({ ...Object.fromEntries(Object.entries(w).filter(([k]) => open.includes(k))), [m.build]: heavy && { ...heavy, frame: n.frame } }));
+        return;
+      }
       if (m.build === n.loading?.key) {
         if (m.type === 'error') setCrash(m.message as string);
         if (m.type !== 'ready') return;
@@ -60,6 +111,7 @@ export function useStage(origin: string, build: number, wanted: string | null, q
         setShown(n.loading);
         setLoading(null);
         setCrash(null);
+        setStuck(null);
         setHover(null);
         held.current = false;
         post('layer', { id: watched.current }, n.loading!.key);
@@ -162,8 +214,12 @@ export function useStage(origin: string, build: number, wanted: string | null, q
     else frames.current.delete(id);
   }, []);
 
+  /** Once more, paused, at the same place. Only ever on request: a film that hangs would only hang again. */
+  const reload = useCallback(() => setAgain((n) => n + 1), []);
+
   /** The outline is measured in the film's size on screen, so a new size ends it until the pointer moves. */
   const unhover = useCallback(() => setHover(null), []);
-  return { film, slots: [shown, loading].filter((s): s is Slot => Boolean(s)), shown, frame, playing, muted, hover, unhover, selection, click, outline, area, crash, key, ref, seek, hold, playFrom, toggle, mute, clear, watch, pause: () => post('pause'), parent: () => post('parent') };
+  // the one that loads comes first, so that it lies under the one that is up; no iframe may move in the page, or it loads again
+  return { film, slots: [loading, shown].filter((s): s is Slot => Boolean(s)), shown, frame, playing, muted, hover, unhover, selection, click, outline, area, crash, stuck, heavy: (shown && weights[shown.key]) || null, reload, key, ref, seek, hold, playFrom, toggle, mute, clear, watch, pause: () => post('pause'), parent: () => post('parent') };
 }
 export type Stage = ReturnType<typeof useStage>;
