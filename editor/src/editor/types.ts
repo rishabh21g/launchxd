@@ -234,6 +234,20 @@ export type Research = {
 };
 export type Idea = { id: string; title: string; why: string; brief: string; place: string | null; shape: 'wide' | 'vertical' | 'square'; status: 'new' | 'saved'; /** the opening line, what kind of post it is, and the text to post with it */ hook?: string; format?: string; caption?: string; because: { by: string; channel: Channel | 'web'; url: string; title: string }[] };
 export type Watch = { /** what it is doing, null when it is not looking */ running: string | null; checkedAt: string | null; problem: string | null; sources: { competitor: string; channel: Channel; at: string; problem: string | null; found: number; fresh: number }[]; ideas: Idea[] };
-export type Brands = { brands: Brand[]; active: string | null; watch: Watch | null; research: Research | null; /** they have LaunchXd Pro, which everyone does for now */ pro: boolean; problem: string | null };
+/** A finished post (cli/editor/posts.mjs). Slides are names, shown from /api/posts/file. */
+export type Post = { id: string; about: string; place: 'linkedin' | 'x'; width: number; height: number; slides: string[]; /** it goes to LinkedIn as a document */ pdf: boolean; caption: string; /** what only the person can fill in */ gaps: string[]; at: number };
+export type Posts = {
+  /** one is being made, for this brand or another */
+  busy: boolean;
+  running: { kind: 'styles' | 'make' | 'change'; id: string | null; activity: string } | null;
+  problem: string | null;
+  /** what was stopped or went wrong, and can go on */
+  unfinished: 'styles' | 'make' | 'change' | null;
+  /** the one they picked */
+  style: string | null;
+  styles: { id: string; name: string; about: string; file: string; at: number }[];
+  items: Post[];
+};
+export type Brands = { brands: Brand[]; active: string | null; watch: Watch | null; research: Research | null; posts: Posts | null; /** they have LaunchXd Pro, which everyone does for now */ pro: boolean; problem: string | null };
 /** What an idea fills the form of a new film with. `n` tells one press from the next. */
 export type Draft = { n: number; prompt: string; shape: Idea['shape']; brand: string; /** a video behind the idea, offered as the reference */ video: string | null };

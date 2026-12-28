@@ -84,6 +84,8 @@ Open the **Brand** tab on the start screen:
 - **Competitors:** those the research found, for you to add, and how you all post. Add your own with their website, YouTube, X, LinkedIn or Instagram. LaunchXd looks once a day when it opens, or when you press *Check now*.
 - **Ideas:** what you could post next, each with an opening line, the text to post and what is behind it. *Make this* writes the brief for you to change.
 
+**Posts for X and LinkedIn:** in *Posts*, pick one of three styles made from your brand, then say what the post is about. You get the images, the PDF for a LinkedIn carousel and the text. LaunchXd copies the text and opens the site; you press Post.
+
 Editing a video you recorded? Pick one of your brand's **themes** in *Controls* to change its colours, fonts, words and grade in one click.
 
 Competitors and ideas are a preview of LaunchXd Pro, open to everyone for now. [How it works](docs/GUIDE.md#your-brand-and-your-competitors).
@@ -99,6 +101,7 @@ Competitors and ideas are a preview of LaunchXd Pro, open to everyone for now. [
 | **[Sound](skills/launchxd-sound/SKILL.md)** | Decides what gets a sound, keeps music under the voice, and checks the levels of any video. |
 | **[Colour](skills/launchxd-color/SKILL.md)** | Corrects and grades footage that needs it, and leaves good footage alone. |
 | **[Thumbnail](skills/launchxd-thumbnail/SKILL.md)** | Makes three thumbnail ideas in the video's own shape, then the other sizes of the one you pick. |
+| **[Posts](skills/launchxd-posts/SKILL.md)** | Designs carousels and images for X and LinkedIn in one style made from your brand. |
 | **[Scout](skills/launchxd-assets/SKILL.md)** | Finds open-licence music, sounds, fonts, icons and photos, with credits. |
 
 Every film comes with its source, so any line, colour or move can be changed later. Setup for each agent and sample briefs are in the [guide](docs/GUIDE.md).

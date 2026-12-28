@@ -13,6 +13,7 @@ import { createBrands } from './brands.mjs';
 import { createPictures, videoOf } from './films.mjs';
 import { createMaker, loadMake, readBrief, readVideo } from './make.mjs';
 import { allowed } from './pro.mjs';
+import { createPosts } from './posts.mjs';
 import { runner } from './proc.mjs';
 import { inside, loadTools } from './project.mjs';
 import { openSession } from './session.mjs';
@@ -61,9 +62,9 @@ const readBody = (req) =>
 
 /**
  * Starts the editor on a film (`root`), or on the start screen of a folder (`cwd`) when there is no film yet.
- * `load`, `check`, `make` and `watching` are replaced in tests.
+ * `load`, `check`, `make`, `watching` and `posting` are replaced in tests.
  */
-export async function startEditor({ root = null, cwd = root ? path.dirname(root) : process.cwd(), name = '', agent, port = 0, film = null, home = process.env.LAUNCHXD_HOME || path.join(os.homedir(), '.launchxd'), tools, load = (r) => tools ?? loadTools(r), check, make = {}, exporting = {}, watching = {} }) {
+export async function startEditor({ root = null, cwd = root ? path.dirname(root) : process.cwd(), name = '', agent, port = 0, film = null, home = process.env.LAUNCHXD_HOME || path.join(os.homedir(), '.launchxd'), tools, load = (r) => tools ?? loadTools(r), check, make = {}, exporting = {}, watching = {}, posting = {} }) {
   const token = randomBytes(24).toString('base64url');
   const clients = new Set();
   const uploads = createUploads();
@@ -83,15 +84,16 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   const brandState = () => {
     try {
       const { brands: all, active } = brands.state();
-      return { brands: all.map((b) => ({ ...b, themes: themesOf(b) })), active, watch: watch.view(), research: research.view(), pro: allowed('watch'), problem: null };
+      return { brands: all.map((b) => ({ ...b, themes: themesOf(b) })), active, watch: watch.view(), research: research.view(), posts: posts.view(), pro: allowed('watch'), problem: null };
     } catch (e) {
-      return { brands: [], active: null, watch: null, research: null, pro: allowed('watch'), problem: e.message };
+      return { brands: [], active: null, watch: null, research: null, posts: null, pro: allowed('watch'), problem: e.message };
     }
   };
   const tellBrands = () => emit('brands', brandState());
   // it starts by itself on the start screen only, never beside a film being made or edited
   const watch = createWatch({ home, brands, agent, signal: closing.signal, tools: watching, emit: tellBrands, quiet: () => !session && !underWay(), films: () => listFilms(cwd).map((f) => f.title) });
   const research = createResearch({ home, brands, agent, signal: closing.signal, tools: watching, emit: tellBrands, films: () => listFilms(cwd).map((f) => f.title), addIdeas: (id, ideas) => watch.add(id, ideas), browser: () => anyBrowser(listFilms(cwd).map((f) => f.path)) });
+  const posts = createPosts({ home, cwd, brands, agent, signal: closing.signal, tools: posting, emit: tellBrands });
   /** The brand a new film is for. */
   const brandOf = (b) => (b.brand ? brands.snapshot(b.brand) : null);
   // what can be typed after a slash and which models there are: asked once for each folder and agent
@@ -139,6 +141,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   const held = () => Boolean(maker?.running());
   const busy = () => {
     if (held()) throw new Error('A film is being made. Stop it first.');
+    if (posts.running()) throw new Error('A post is being made. Wait for it, or stop it first.');
     if (session?.exporter.busy()) throw new Error('A video is being exported. Wait for it, or stop it first.');
     if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
   };
@@ -183,12 +186,20 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   const canMake = () => {
     if (agent.makes === false) throw new Error(`${agent.name} can edit a film but not make one yet. Pick ${agent.agents().find((a) => a.makes)?.name ?? 'another agent'} to make it.`);
   };
+  /** Before a post is made or changed: it is the same kind of work as a film, and there is one at a time. */
+  const canPost = async () => {
+    busy();
+    canMake();
+    if (await checkAgent()) throw new Error(problem.say);
+    busy(); // a second press may have come in while that was asked
+  };
 
   const startRoutes = {
     'agent/check': async () => ({ problem: await checkAgent() }),
     'agent/use': async (b) => {
       if (!agent.agents?.().some((a) => a.id === b.id)) throw new Error('That agent is not one of the choices.');
       if (held()) throw new Error('A film is being made. Stop it first.');
+      if (posts.running()) throw new Error('A post is being made. Wait for it, or stop it first.');
       if (session?.edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');
       const other = b.account !== undefined && b.account !== agent.account;
       if (b.id !== agent.id || other) {
@@ -276,7 +287,11 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       tellBrands();
       watch.auto();
     },
-    'brand/remove': (b) => (brands.remove(b.id), tellBrands()),
+    'brand/remove': (b) => {
+      if (posts.running()) throw new Error('A post is being made. Wait for it, or stop it first.');
+      brands.remove(b.id);
+      tellBrands();
+    },
     'brand/watching': (b) => (brands.watching(b.id, b), tellBrands()),
     'brand/profile': (b) => (brands.profile(b.id, String(b.part), b.value), tellBrands()),
     'brand/picture': (b) => (brands.picture(b.id, b.file, b.keep), tellBrands()),
@@ -290,6 +305,20 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     'idea/save': (b) => watch.save(b.id),
     'idea/unsave': (b) => watch.unsave(b.id),
     'idea/dismiss': (b) => watch.dismiss(b.id),
+    'posts/styles': async (b) => (await canPost(), posts.styles(b)),
+    'posts/pick': (b) => posts.pick(b),
+    'posts/make': async (b) => {
+      await canPost();
+      const idea = b.idea ? watch.idea(b.brand, b.idea) : null;
+      if (b.idea && !idea) throw new Error('That idea no longer exists.');
+      posts.make(b, idea);
+    },
+    'posts/change': async (b) => (await canPost(), posts.change(b)),
+    'posts/again': async (b) => (await canPost(), posts.again(b)),
+    'posts/stop': () => posts.stop(),
+    'posts/caption': (b) => posts.caption(b),
+    'posts/save': (b) => posts.save(b),
+    'posts/remove': (b) => posts.remove(b),
     'make/stop': () => maker?.stop(),
     'make/continue': (b) => {
       if (!maker) throw new Error('There is nothing to continue.');
@@ -398,6 +427,12 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
         res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
         return sendFile(req, res, file);
       }
+      if (p === '/api/posts/file') {
+        const file = posts.file(url.searchParams.get('brand'), url.searchParams.get('post'), url.searchParams.get('name'));
+        if (!file) return deny(404, 'Not found.');
+        res.setHeader('content-security-policy', "default-src 'none'; sandbox");
+        return sendFile(req, res, file);
+      }
       if (p.startsWith('/work/')) {
         const rel = p.slice(6);
         const shown = session && mayShow(rel) ? inside(session.root, rel) : null;
@@ -443,6 +478,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       await watch.settled();
       maker?.stop();
       await maker?.settled();
+      await posts.settled();
       clients.forEach((c) => c.end());
       clients.clear(); // whatever is still stopping has nobody left to tell
       for (const s of [server, stage]) {

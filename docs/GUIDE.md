@@ -92,6 +92,8 @@ Talk to your agent the way you would talk to a motion designer.
 > Use $launchxd-color on public/footage/clip.mp4: it looks flat and a little blue. Grade it only if it needs it.
 
 > Use $launchxd-thumbnail to make three thumbnails for out/film.mp4.
+>
+> Use $launchxd-posts to make a LinkedIn carousel about our new export.
 
 **Tips**
 
@@ -184,6 +186,14 @@ It needs Chrome, Brave or Edge, or a film made before, which brings its own brow
 
 **Themes.** Every brand gets up to four, made from its colours and fonts, with words that stay readable on a picture. In a video of your own, a theme sets the colours, the font, size and weight of captions and titles, and a gentle grade. Cuts, zooms, music and whether captions show stay as they are. It is one step to undo, and you can change any value after it.
 
+**Posts.** The *Posts* tab makes carousels and images for LinkedIn, and images for X.
+
+- The first time, the agent designs three styles from your brand: its site, colours, type, pictures and voice. Pick one, and every later post follows it. *Change style* makes others, and keeps the one in use beside them.
+- Say what the post is about, or choose *Make this*, *Post* on an idea. One post is made at a time, on your agent's plan, and you can stop it and continue.
+- Open a post to rewrite its text or ask for a change. What only you know, such as a number, is asked for and never made up.
+- *Open LinkedIn* or *Open X* saves the files in Downloads, copies the text and opens the site. You add the files and post: LaunchXd never posts and never asks for an account. A LinkedIn carousel is a PDF: press **+**, then **Document** there.
+- Each brand's posts are a project of their own in `~/.launchxd/posts/`, on your computer only. A post you remove moves to `removed/` in it.
+
 **In a film.** A film gets a copy of the brand when it is made, so changing the brand later leaves it as it was. `src/films/main/brand.ts` has its colours, fonts and logo, and `brand/BRAND.md` says the rest. A font you upload (WOFF2, WOFF, TTF or OTF) works in films made from a brief. Captions and titles on your own video use the font chosen in the list. Mood pictures are looked at and never shown. Pictures from your site can be shown, except the ones you leave out.
 
 **What is read of a competitor.**
@@ -246,6 +256,7 @@ launchxd/
 │   ├── launchxd-inspire/     # films in the style of a linked post: grab, dna, style and match scripts
 │   ├── launchxd-sound/       # sound for any film: SKILL.md, references/, spot, mix and check scripts
 │   ├── launchxd-color/       # correct and grade: SKILL.md, references/, measure and grade scripts
+│   ├── launchxd-posts/       # posts for X and LinkedIn: SKILL.md, references/, check script
 │   ├── launchxd-thumbnail/   # thumbnails: SKILL.md, references/, pick and check scripts
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
 ├── cli/                      # the `npx launchxd` command published to npm: installer and editor server

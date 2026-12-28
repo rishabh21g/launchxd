@@ -1,9 +1,10 @@
-import { IconBookmark, IconBookmarkFilled, IconBulb, IconCopy, IconMovie, IconRefresh, IconUsers, IconWorld, IconX } from '@tabler/icons-react';
+import { IconBookmark, IconBookmarkFilled, IconBulb, IconChevronDown, IconCopy, IconMovie, IconPhoto, IconRefresh, IconUsers, IconWorld, IconX } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { Alert } from '@/components/wensity/alert';
 import { Badge } from '@/components/wensity/badge';
 import { Button } from '@/components/wensity/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/wensity/collapsible';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/wensity/dropdown-menu';
 import { EmptyState } from '@/components/wensity/empty-state';
 import { post } from './api';
 import { CHANNELS } from './Competitors';
@@ -12,8 +13,10 @@ import type { Brand, Draft, Idea, Watch } from './types';
 
 const when = (t: string) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-function IdeaCard({ idea, onMake }: { idea: Idea; onMake: () => void }) {
+function IdeaCard({ idea, onMake, onPost }: { idea: Idea; onMake: () => void; onPost: () => void }) {
   const saved = idea.status === 'saved';
+  const film = <DropdownMenuItem key="film" onClick={onMake}><IconMovie className="size-4" aria-hidden /> Film</DropdownMenuItem>;
+  const still = <DropdownMenuItem key="post" onClick={onPost}><IconPhoto className="size-4" aria-hidden /> Post</DropdownMenuItem>;
   return (
     <li data-surface="panel" className="flex min-w-0 flex-col rounded-lg border p-4">
       <div className="flex items-start gap-3">
@@ -63,9 +66,14 @@ function IdeaCard({ idea, onMake }: { idea: Idea; onMake: () => void }) {
         </ul>
       )}
       <div className="mt-auto flex items-center gap-1 pt-4">
-        <Button size="sm" onClick={onMake}>
-          <IconMovie /> Make this
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm">
+              Make this <IconChevronDown />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">{idea.place === 'LinkedIn' || idea.place === 'X' ? [still, film] : [film, still]}</DropdownMenuContent>
+        </DropdownMenu>
         <Button size="sm" variant="ghost" aria-pressed={saved} onClick={() => post(saved ? 'idea/unsave' : 'idea/save', { id: idea.id })}>
           {saved ? <IconBookmarkFilled /> : <IconBookmark />} {saved ? 'Saved' : 'Save'}
         </Button>
@@ -78,7 +86,7 @@ function IdeaCard({ idea, onMake }: { idea: Idea; onMake: () => void }) {
 }
 
 /** What the brand could post next, each idea with the posts it answers. */
-export function Ideas({ brand, watch, pro, onCompetitors, onMake }: { brand: Brand; watch: Watch | null; pro: boolean; onCompetitors: () => void; onMake: (draft: Omit<Draft, 'n'>) => void }) {
+export function Ideas({ brand, watch, pro, onCompetitors, onMake, onPost }: { brand: Brand; watch: Watch | null; pro: boolean; onCompetitors: () => void; onMake: (draft: Omit<Draft, 'n'>) => void; onPost: (idea: Idea) => void }) {
   const ideas = [...(watch?.ideas ?? [])].sort((a, b) => Number(b.status === 'saved') - Number(a.status === 'saved'));
   if (!brand.competitors.length && !ideas.length)
     return (
@@ -110,7 +118,7 @@ export function Ideas({ brand, watch, pro, onCompetitors, onMake }: { brand: Bra
       {ideas.length > 0 ? (
         <ul className="grid gap-3 sm:grid-cols-2">
           {ideas.map((i) => (
-            <IdeaCard key={i.id} idea={i} onMake={() => onMake({ prompt: i.brief, shape: i.shape, brand: brand.id, video: i.because.find((b) => b.channel === 'youtube')?.url ?? null })} />
+            <IdeaCard key={i.id} idea={i} onPost={() => onPost(i)} onMake={() => onMake({ prompt: i.brief, shape: i.shape, brand: brand.id, video: i.because.find((b) => b.channel === 'youtube')?.url ?? null })} />
           ))}
         </ul>
       ) : (

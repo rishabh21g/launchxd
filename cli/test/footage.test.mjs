@@ -172,7 +172,7 @@ describe('from the start screen', () => {
   let runs;
   let footage;
   let signedIn;
-  const ALL = ['', '-inspire', '-assets', '-studio', '-talking-head', '-sound', '-color', '-thumbnail'].map((a) => `launchxd${a}`);
+  const ALL = ['', '-inspire', '-assets', '-studio', '-talking-head', '-sound', '-color', '-thumbnail', '-posts'].map((a) => `launchxd${a}`);
   const tools = { resolve: () => null, tsc: null, esbuild: { context: async () => ({ rebuild: async () => ({ outputFiles: [{ path: '/x/stage.js', contents: Buffer.from('ok') }] }), dispose: async () => {} }) } };
   const agent = {
     name: 'Fake',
@@ -203,6 +203,7 @@ describe('from the start screen', () => {
     put(path.join(kit, 'starter/layers.ts'), '');
     for (const f of ['model.tsx', 'score.ts', 'thumb.ts']) put(path.join(kit, 'src/kit', f), '');
     put(path.join(kit, 'src/kit/thumb-parts.tsx'), '');
+    for (const f of ['scripts/posts.mjs', 'scripts/posts.tsx', 'scripts/pdf.mjs', 'scripts/stills.mjs', 'src/kit/post.ts']) put(path.join(kit, f), '');
     put(path.join(kit, 'scripts/thumbs.mjs'), '');
     put(path.join(kit, 'scripts/new-film.mjs'), `import fs from 'node:fs'; import path from 'node:path'; const d = process.argv[2]; if (!process.argv.includes('--video')) process.exit(1);
       fs.mkdirSync(path.join(d, 'src/films/main'), { recursive: true }); fs.writeFileSync(path.join(d, 'package.json'), '{}'); fs.writeFileSync(path.join(d, 'src/films.ts'), ''); fs.writeFileSync(path.join(d, 'src/films/main/Film.tsx'), 'starter');`);
@@ -308,7 +309,7 @@ describe('from the start screen', () => {
     assert.match((await send('start/upload?name=a.gif&kind=video', 'x', 'application/octet-stream')).error, /up to 4 GB/);
     assert.match((await send('start/video', { video: 'made-up' })).error, /no longer here/);
     // each came with a newer version; without one the page offers to install them again
-    for (const f of ['src/kit/look.ts', 'src/kit/layers.tsx', 'src/kit/model.tsx', 'src/kit/score.ts', 'src/kit/thumb.ts', 'src/kit/thumb-parts.tsx', 'scripts/thumbs.mjs', 'starter/layers.ts', 'starter/Video.tsx']) {
+    for (const f of ['src/kit/look.ts', 'src/kit/layers.tsx', 'src/kit/model.tsx', 'src/kit/score.ts', 'src/kit/thumb.ts', 'src/kit/thumb-parts.tsx', 'scripts/thumbs.mjs', 'scripts/posts.mjs', 'scripts/posts.tsx', 'scripts/pdf.mjs', 'scripts/stills.mjs', 'src/kit/post.ts', 'starter/layers.ts', 'starter/Video.tsx']) {
       const at = path.join(cwd, 'skills/launchxd/kit', f);
       fs.rmSync(at);
       assert.equal((await hello()).skills, false, f);

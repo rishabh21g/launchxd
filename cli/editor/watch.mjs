@@ -189,6 +189,8 @@ export function createWatch({ home, brands, agent, emit, quiet, films, signal, t
       if (ideas.length) update(id, (d) => (d.ideas = withIdeas(ideas, d.ideas)));
       return read(id).ideas;
     },
+    /** One idea of a brand, as it was written. */
+    idea: (brand, id) => read(brand).ideas.find((i) => i.id === id) ?? null,
     save: (id) => change(id, 'saved'),
     unsave: (id) => change(id, 'new'),
     dismiss: (id) => change(id, 'dismissed'),

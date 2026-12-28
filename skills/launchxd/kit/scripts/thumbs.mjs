@@ -10,11 +10,10 @@
 // Each file stays under 2 MB, which is what the strictest site takes. LAUNCHXD_GL, LAUNCHXD_BROWSER: as in frames.mjs.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { guardArgs } from './safe.mjs';
+import { withStills, writeWhole } from './stills.mjs';
 
 export const SHAPES = { '16x9': 16 / 9, '9x16': 9 / 16, '1x1': 1, '4x5': 4 / 5 };
 export const FOLDER = 'out/thumbnails';
@@ -60,34 +59,19 @@ async function main() {
   const odd = shapes?.find((s) => !Object.hasOwn(SHAPES, s));
   if (odd) stop(`There is no shape ${odd}. There are: ${Object.keys(SHAPES).join(', ')}.`);
 
-  let bundler, renderer;
-  try {
-    const cli = createRequire(createRequire(path.join(process.cwd(), 'package.json')).resolve('@remotion/cli/package.json'));
-    [bundler, renderer] = [cli('@remotion/bundler'), cli('@remotion/renderer')];
-  } catch {
-    stop('Remotion is not installed here: run npm install in the film project first.');
-  }
-  const { env } = process;
-  const shared = { logLevel: 'error', chromiumOptions: { gl: env.LAUNCHXD_GL || null }, browserExecutable: env.LAUNCHXD_BROWSER || null };
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'launchxd-thumbs-'));
-  let browser;
-  try {
-    const serveUrl = await bundler.bundle({ entryPoint: path.resolve('scripts/thumbs.tsx'), outDir: path.join(tmp, 'bundle') });
-    browser = await renderer.openBrowser('chrome', shared);
-    const all = await renderer.getCompositions(serveUrl, { ...shared, puppeteerInstance: browser });
-    const facts = all.find((c) => c.id === 'facts').defaultProps;
+  await withStills('scripts/thumbs.tsx', async (facts, shoot) => {
     const only = opt('only')?.split(',') ?? Object.keys(facts.ideas);
     const lost = only.find((id) => !Object.hasOwn(facts.ideas, id));
-    if (lost) stop(`There is no thumbnail ${lost}. There are: ${Object.keys(facts.ideas).join(', ')}.`);
+    if (lost) throw new Error(`There is no thumbnail ${lost}. There are: ${Object.keys(facts.ideas).join(', ')}.`);
     fs.mkdirSync(FOLDER, { recursive: true });
     const made = [];
     for (const id of only) {
       for (const shape of shapes ?? [shapeOf(facts.width, facts.height)]) {
         const file = `${FOLDER}/${id}-${shape}.jpg`;
-        const part = path.join(tmp, 'still.jpg');
+        let part;
         // as good as it can be under the limit
         for (const jpegQuality of [96, 90, 82, 72]) {
-          await renderer.renderStill({ ...shared, puppeteerInstance: browser, serveUrl, composition: all.find((c) => c.id === `${id}-${shape}`), output: part, imageFormat: 'jpeg', jpegQuality, overwrite: true });
+          part = await shoot(`${id}-${shape}`, { imageFormat: 'jpeg', jpegQuality });
           if (fs.statSync(part).size < MOST) break;
         }
         fs.copyFileSync(part, file);
@@ -95,13 +79,8 @@ async function main() {
         console.log(`thumbnail: ${file}  ${Math.round(fs.statSync(file).size / 1000)} kB`);
       }
     }
-    const next = `${list}.part`;
-    fs.writeFileSync(next, `${JSON.stringify(listed(readList(list), made, (f) => fs.existsSync(f)), null, 1)}\n`);
-    fs.renameSync(next, list);
-  } finally {
-    await browser?.close({ silent: true });
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
+    writeWhole(list, listed(readList(list), made, (f) => fs.existsSync(f)));
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) await main().catch((e) => (console.error(e.message), process.exit(1)));

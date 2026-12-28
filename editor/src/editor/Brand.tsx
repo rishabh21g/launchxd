@@ -1,4 +1,4 @@
-import { IconBulb, IconPalette, IconPlus, IconUsers, IconUsersGroup } from '@tabler/icons-react';
+import { IconBulb, IconPalette, IconPhoto, IconPlus, IconUsers, IconUsersGroup } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Alert } from '@/components/wensity/alert';
 import { Button } from '@/components/wensity/button';
@@ -9,14 +9,17 @@ import { Audience } from './Audience';
 import { BrandKit } from './BrandKit';
 import { Competitors } from './Competitors';
 import { Ideas } from './Ideas';
+import { Posts } from './Posts';
 import { Research } from './Research';
-import type { Draft, StartServer } from './types';
+import type { Draft, Idea, StartServer } from './types';
 
 /** The person's brands: how each looks, whom it competes with, and what it could post next. */
 export function BrandTab({ server, onMake }: { server: StartServer; onMake: (draft: Omit<Draft, 'n'>) => void }) {
-  const { brands, active, watch, research, pro, problem } = server.brands;
+  const { brands, active, watch, research, posts, pro, problem } = server.brands;
   const [adding, setAdding] = useState(false);
   const [view, setView] = useState('kit');
+  /** the idea the next post starts from, and whose it is */
+  const [idea, setIdea] = useState<{ brand: string; idea: Idea } | null>(null);
   const brand = adding ? null : (brands.find((b) => b.id === active) ?? null);
 
   if (problem) return <Alert role="alert" variant="error" title="Your brands could not be read" description={problem} />;
@@ -45,6 +48,9 @@ export function BrandTab({ server, onMake }: { server: StartServer; onMake: (dra
               <TabsTrigger value="ideas">
                 <IconBulb /> Ideas
               </TabsTrigger>
+              <TabsTrigger value="posts">
+                <IconPhoto /> Posts
+              </TabsTrigger>
             </TabsList>
           )}
         </div>
@@ -62,7 +68,13 @@ export function BrandTab({ server, onMake }: { server: StartServer; onMake: (dra
               <Competitors key={brand.id} brand={brand} watch={watch} research={research} />
             </TabsContent>
             <TabsContent value="ideas" tabIndex={-1} className="m-0">
-              <Ideas brand={brand} watch={watch} pro={pro} onCompetitors={() => setView('competitors')} onMake={onMake} />
+              <Ideas brand={brand} watch={watch} pro={pro} onCompetitors={() => setView('competitors')} onMake={onMake} onPost={(i) => {
+                setIdea({ brand: brand.id, idea: i });
+                setView('posts');
+              }} />
+            </TabsContent>
+            <TabsContent value="posts" tabIndex={-1} className="m-0">
+              {posts && <Posts key={brand.id} brand={brand} posts={posts} canMake={!server.problem && server.skills} idea={idea?.brand === brand.id ? idea.idea : null} onIdea={(i) => setIdea(i && { brand: brand.id, idea: i })} />}
             </TabsContent>
           </>
         )}
