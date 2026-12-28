@@ -79,7 +79,7 @@ export function codexError(raw, env = process.env) {
 }
 
 /** Reads the lines of `codex exec --json` into one result. Exported for the tests. */
-export function codexReader({ cwd, onStep, onSession }) {
+export function codexReader({ cwd, onStep, onSay, onSession }) {
   const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null };
   return {
     out,
@@ -104,7 +104,10 @@ export function codexReader({ cwd, onStep, onSession }) {
         }
       }
       // it talks while it works; the last thing it says is the answer
-      if (it?.type === 'agent_message' && m.type === 'item.completed') out.text = it.text ?? '';
+      if (it?.type === 'agent_message' && m.type === 'item.completed') {
+        out.text = it.text ?? '';
+        if (out.text.trim()) onSay?.(out.text.trim());
+      }
       if (m.type === 'turn.completed') Object.assign(out, { ok: true, error: null });
       // an `error` before the turn fails can be one it recovers from
       if (m.type === 'error') out.error = codexError(m.message);
@@ -128,7 +131,7 @@ export const codex = {
     // only a clear "no" counts
     return !ok && /not logged in/i.test(all) ? { say: 'Codex is signed out. Sign in, then come back here.', link: null, command: codexLogin() } : null;
   },
-  async run({ prompt, cwd, sessionId = null, readDirs = [], tools = true, access, onStep, onSession, signal }) {
+  async run({ prompt, cwd, sessionId = null, readDirs = [], tools = true, access, onStep, onSay, onSession, signal }) {
     if (access) return { ok: false, text: '', sessionId: null, touched: [], error: 'Codex can edit a film but not make one yet. Pick Claude Code to make it.' };
     const root = fs.realpathSync(cwd);
     const src = path.join(root, 'src');
@@ -136,7 +139,7 @@ export const codex = {
     if (tools && fs.realpathSync(src) !== src) return { ok: false, text: '', sessionId: null, touched: [], error: 'This film’s src folder is a link to another place, so Codex cannot edit it safely.' };
     // the sandbox knows real paths only, and an installed skill can be a link
     const dirs = readDirs.map((d) => fs.realpathSync(d));
-    const reader = codexReader({ cwd: root, onStep, onSession });
+    const reader = codexReader({ cwd: root, onStep, onSay, onSession });
     const before = tools ? readSrc(root) : null;
     const { code, err, missing } = await converse(codexCommand(), codexArgs({ root, readDirs: dirs, sessionId, tools }), { cwd: root, prompt: tools ? placed(prompt, root, dirs) : prompt, signal, line: reader.line });
     const { out } = reader;

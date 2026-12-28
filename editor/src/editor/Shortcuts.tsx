@@ -20,6 +20,8 @@ const LIST: { title: string; keys: [string, string[]][] }[] = [
     title: 'Changes',
     keys: [
       ['Type a change', ['/']],
+      ['Next mode, while typing', ['Shift Tab']],
+      ['Bring back what you sent, in an empty box', ['↑']],
       ['Keep the newest change', ['K']],
       ['Undo the newest change', [`${MOD} Z`]],
       ['Clear the selection', ['Esc']],

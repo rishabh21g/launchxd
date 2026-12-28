@@ -1,6 +1,8 @@
 // The agents that make the edits, and which of them is in use. An adapter has a name, says whether it `makes` films as
 // well as editing them, what the `problem()` is when it cannot work, and one function that does the work:
-//   run({ prompt, cwd, sessionId, readDirs, tools, access, system, options, ask, onStep, onSession, signal }) -> { ok, text, sessionId, touched, error }
+//   run({ prompt, cwd, sessionId, readDirs, tools, access, system, options, ask, live, onStep, onSay, onSession, signal }) -> { ok, text, sessionId, touched, error }
+// `onSay` hears what it says between its steps. `live` is an object the run puts `mode(name)` on while it can change what it
+// asks about without being started again.
 // `tools: false` asks for words only. One that `researches` can be given one kind of tool beside that: `only: 'web'` to search
 // and read public pages, `only: 'pictures'` to look at the files in `cwd`. Then `schema` is the shape of its `answer`, and
 // `seen` lists the addresses it really came across.
@@ -49,14 +51,15 @@ const ONLY = { web: ['WebSearch', 'WebFetch'], pictures: ['Read'] };
 /**
  * The arguments of one run. With tools it is Claude Code as in a terminal: every tool, and the person's own settings,
  * skills and MCP servers. In auto mode a check looks at each action in the person's place; what still needs a yes is put
- * to them in the chat. What is allowed by name goes on working for an account without auto mode. Words only stays shut in.
+ * to them in the chat. For a film being made, src/ is allowed by name, which also works for an account without auto mode. In
+ * a chat it is not, as such a rule would outlast a change to Ask first: createModes says yes there. Words only stays shut in.
  */
 export function claudeArgs({ tools = true, only, schema, access, readDirs = [], sessionId, system, options = {} } = {}) {
   const args = ['-p', '--output-format', 'stream-json', '--verbose'];
   if (options.model && options.model !== 'default') args.push('--model', options.model);
   if (options.effort && options.effort !== 'default') args.push('--effort', options.effort);
   if (tools) {
-    const { run = [], write = ['src/**'], web = [], helpers = false } = access ?? {};
+    const { run = [], write = [], web = [], helpers = false } = access ?? {};
     // a film is made without stopping, whatever the chat is set to
     const mode = access ? 'auto' : (options.mode ?? 'auto');
     args.push('--permission-mode', mode, '--input-format', 'stream-json', '--permission-prompt-tool', 'stdio');
@@ -64,7 +67,7 @@ export function claudeArgs({ tools = true, only, schema, access, readDirs = [], 
     const chrome = options.chrome === 'on' && !access;
     if (chrome) args.push('--chrome');
     if (system) args.push('--append-system-prompt', chrome ? `${system} ${CHROME}` : system);
-    args.push('--allowedTools', 'Read', 'Glob', 'Grep', ...(helpers ? ['Agent'] : []), ...(['manual', 'plan'].includes(mode) ? [] : write).flatMap((w) => [`Edit(${w})`, `Write(${w})`]), ...run, ...web.map((h) => `WebFetch(domain:${h})`));
+    args.push('--allowedTools', 'Read', 'Glob', 'Grep', ...(helpers ? ['Agent'] : []), ...(access ? write : []).flatMap((w) => [`Edit(${w})`, `Write(${w})`]), ...run, ...web.map((h) => `WebFetch(domain:${h})`));
     // the film's scripts run unasked: they have to stay what they are
     args.push('--disallowedTools', 'Edit(scripts/**)', 'Write(scripts/**)', ...(access ? ['AskUserQuestion'] : []));
     if (readDirs.length) args.push('--add-dir', ...readDirs);
@@ -88,7 +91,7 @@ const DROPS = 3; // in a row, before a long conversation is given up for a new o
  * Reads Claude Code's stream-json lines into one result. `drops` counts the lost connections since it last got through,
  * and `onDrop` hears of each. Exported for the tests.
  */
-export function claudeReader({ cwd, onStep, onSession, onDrop }) {
+export function claudeReader({ cwd, onStep, onSay, onSession, onDrop }) {
   const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null, drops: 0, answer: null, seen: new Set() };
   const opened = new Map(); // the pages it asked for, until they came
   return {
@@ -114,6 +117,8 @@ export function claudeReader({ cwd, onStep, onSession, onDrop }) {
       if (m.type === 'assistant') {
         if (m.message?.model !== '<synthetic>') out.drops = 0;
         for (const c of m.message?.content ?? []) {
+          // a helper's own words are for the agent that started it
+          if (c.type === 'text' && c.text?.trim() && !m.parent_tool_use_id && m.message.model !== '<synthetic>') onSay?.(c.text.trim());
           if (c.type !== 'tool_use') continue;
           const file = c.input?.file_path ? path.resolve(cwd, c.input.file_path) : null;
           if (file && ['Edit', 'MultiEdit', 'Write'].includes(c.name)) out.touched.add(file);
@@ -146,8 +151,95 @@ export function claudeReader({ cwd, onStep, onSession, onDrop }) {
 const reply = (id, response) => `${JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: id, response } })}\n`;
 export const NOBODY = 'Nobody can answer now. Decide yourself, or do it another way.';
 
+/** What Claude Code calls each mode when it is already running. */
+const running = (mode) => (mode === 'manual' ? 'default' : mode);
+const goOn = (mode) => [{ type: 'setMode', mode: running(mode), destination: 'session' }];
+/** Is this a change to the film's own code? A link in src/ that leads out of it does not count. */
+const inSrc = (cwd, tool, wants) => {
+  if (!['Edit', 'MultiEdit', 'Write'].includes(tool) || typeof wants?.file_path !== 'string') return false;
+  try {
+    const src = fs.realpathSync(path.join(cwd, 'src'));
+    let at = path.resolve(cwd, wants.file_path);
+    const rest = [];
+    while (!fs.lstatSync(at, { throwIfNoEntry: false })) {
+      rest.unshift(path.basename(at));
+      at = path.dirname(at);
+    }
+    return path.join(fs.realpathSync(at), ...rest).startsWith(src + path.sep);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The mode of one chat run, which can change while it works. `live.mode(name)` asks for another; before the run can hear it,
+ * or while a plan waits for its answer, it is kept and sent after. Exported for the tests.
+ */
+export function createModes({ cwd, start = 'auto', ask, live, onStep }) {
+  let [now, wanted, plans, input, count] = [start, start, 0, null, 0];
+  const sent = new Map(); // what was asked for, and the mode before it, until Claude Code answers
+  const tell = () => {
+    if (!input || plans || wanted === now) return;
+    const id = `mode-${++count}`;
+    sent.set(id, { to: wanted, was: now });
+    now = wanted;
+    input.write(`${JSON.stringify({ type: 'control_request', request_id: id, request: { subtype: 'set_permission_mode', mode: running(wanted) } })}\n`);
+  };
+  live.mode = (mode) => {
+    wanted = mode;
+    tell();
+  };
+  return {
+    /** Every line of the run, with the way to write back. */
+    line(raw, to) {
+      input = to;
+      tell();
+      if (!sent.size || !raw.includes('"control_response"')) return;
+      let r;
+      try {
+        r = JSON.parse(raw).response;
+      } catch {
+        return;
+      }
+      const asked = sent.get(r?.request_id);
+      sent.delete(r?.request_id);
+      if (!asked || r.subtype !== 'error') return;
+      if (now === asked.to) now = wanted = asked.was;
+      onStep?.('Claude Code did not take the new mode now. It counts from your next message');
+    },
+    /** In Auto and Accept edits the film's own code needs no yes, also for an account without auto mode. */
+    async ask(request) {
+      if ([now, wanted].every((m) => m === 'auto' || m === 'acceptEdits') && inSrc(cwd, request.tool, request.input)) return { allow: true };
+      const plan = request.tool === 'ExitPlanMode';
+      if (plan) plans++;
+      const a = await ask(request).finally(() => plan && plans--);
+      if (a?.allow && plan) now = wanted = a.mode ?? 'auto';
+      else if (a?.always && request.always?.edits) now = wanted = 'acceptEdits';
+      return a;
+    },
+    /** After an answer is written: what was picked while the plan waited. */
+    answered: tell,
+  };
+}
+/**
+ * What "do not ask again" would mean for this question, from Claude Code's own suggestions: { edits, rules, updates }. A rule
+ * is kept where Claude Code keeps it, in the film's folder. Null when it suggests nothing.
+ */
+export function alwaysOf(suggestions) {
+  const all = Array.isArray(suggestions) ? suggestions : [];
+  const allowed = all.filter((s) => s?.type === 'addRules' && s.behavior === 'allow' && s.rules?.length);
+  if (allowed.length) return { edits: false, rules: allowed.flatMap((s) => s.rules.map((r) => (r.ruleContent ? `${r.toolName}(${r.ruleContent})` : r.toolName))), updates: allowed };
+  const edits = all.filter((s) => s?.type === 'setMode' && s.mode === 'acceptEdits');
+  return edits.length ? { edits: true, rules: [], updates: edits } : null;
+}
+/** What a no says. The words the person wrote with it are what the agent goes by. */
+const refusal = (tool, why) => {
+  if (tool === 'ExitPlanMode') return why ? `The person wants the plan changed before anything is done. They wrote: ${JSON.stringify(why)}. Change the plan and show it again.` : 'The person does not want this plan. Change nothing. End your turn now, with one short question about what should be different.';
+  return why ? `The person said no, and wrote: ${JSON.stringify(why)}. Go by that.` : 'The person said no. Do not try another way round it.';
+};
+
 /** Answers what Claude Code asks while it works, and closes its input once it has its result. Exported for the tests. */
-export function claudeAnswers({ ask }) {
+export function claudeAnswers({ ask, answered }) {
   return async (raw, input) => {
     let m;
     try {
@@ -157,9 +249,13 @@ export function claudeAnswers({ ask }) {
     }
     if (m.type === 'result') return input.end();
     if (m.type !== 'control_request' || m.request?.subtype !== 'can_use_tool') return;
-    const { tool_name: tool, input: wants = {}, description } = m.request;
-    const a = (await ask?.({ tool, input: wants, description }).catch(() => null)) ?? { allow: false, why: NOBODY };
-    input.write(reply(m.request_id, a.allow ? { behavior: 'allow', updatedInput: a.answers ? { ...wants, answers: a.answers } : wants } : { behavior: 'deny', message: a.why || 'The person said no. Do not try another way round it.' }));
+    const { tool_name: tool, input: wants = {}, description, permission_suggestions: suggestions } = m.request;
+    const always = tool === 'ExitPlanMode' ? null : alwaysOf(suggestions);
+    const a = await ask?.({ tool, input: wants, description, ...(always ? { always: { edits: always.edits, rules: always.rules } } : {}) }).catch(() => null);
+    if (!a) return void input.write(reply(m.request_id, { behavior: 'deny', message: NOBODY }));
+    const updatedPermissions = tool === 'ExitPlanMode' ? goOn(a.mode ?? 'auto') : a.always && always ? always.updates : null;
+    input.write(reply(m.request_id, a.allow ? { behavior: 'allow', updatedInput: a.answers ? { ...wants, answers: a.answers } : wants, ...(updatedPermissions ? { updatedPermissions } : {}) } : { behavior: 'deny', message: refusal(tool, a.why) }));
+    answered?.();
   };
 }
 
@@ -182,12 +278,13 @@ export const claude = {
     // only a clear "no" counts: an older version may not know the question
     return !ok && /"loggedIn":\s*false/.test(all) ? { say: 'Claude Code is signed out. Sign in, then come back here.', link: null, command: loginCommand() } : null;
   },
-  async run({ prompt, cwd, sessionId, readDirs = [], tools = true, only, schema, access, system, options, ask, onStep, onSession, signal }) {
+  async run({ prompt, cwd, sessionId, readDirs = [], tools = true, only, schema, access, system, options, ask, live, onStep, onSay, onSession, signal }) {
     // a chat's long conversation that cannot get through is left; the editor goes on in a new one
     const leave = new AbortController();
     const mayLeave = Boolean(tools && sessionId && !access);
-    const reader = claudeReader({ cwd, onStep, onSession, onDrop: (n) => mayLeave && n >= DROPS && leave.abort() });
-    const answers = claudeAnswers({ ask });
+    const reader = claudeReader({ cwd, onStep, onSay, onSession, onDrop: (n) => mayLeave && n >= DROPS && leave.abort() });
+    const modes = tools && ask && !access ? createModes({ cwd, start: options?.mode, ask, live: live ?? {}, onStep }) : null;
+    const answers = claudeAnswers(modes ?? { ask });
     const before = tools ? readSrc(cwd) : null;
     // the film's scripts read LAUNCHXD_FILM and refuse paths outside it (scripts/safe.mjs)
     const { code, err, missing } = await converse(claudeCommand(), claudeArgs({ tools, only, schema, access, readDirs, sessionId, system, options }), {
@@ -195,7 +292,7 @@ export const claude = {
       prompt: tools ? `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null, session_id: '' })}\n` : prompt,
       open: tools,
       signal: signal ? AbortSignal.any([signal, leave.signal]) : leave.signal,
-      line: (l, input) => (reader.line(l), tools && void answers(l, input)),
+      line: (l, input) => (reader.line(l), modes?.line(l, input), tools && void answers(l, input)),
       env: { LAUNCHXD_FILM: cwd, PATH: withTools(), ...(tools && !access ? { CLAUDE_CODE_AUTO_COMPACT_WINDOW: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW || COMPACT } : {}) },
     });
     const { out } = reader;
@@ -250,6 +347,7 @@ export async function chooseAgent({ pick, home = process.env.LAUNCHXD_HOME || pa
   // agent's work on the same files: it is dropped, and the edit starts a new one.
   let own = new Set();
   let options = { ...DEFAULTS };
+  const atWork = new Set(); // a handle on every run there is
   let account; // the folder picked here, '' for plain claude; undefined until one is
   const setAccount = (dir) => {
     // every program the editor starts gets its environment from here
@@ -316,9 +414,14 @@ export async function chooseAgent({ pick, home = process.env.LAUNCHXD_HOME || pa
     get options() {
       return { ...options };
     },
-    /** Which model, how hard it thinks and what it asks about, from the next message on. Kept for next time. */
-    choose(next) {
+    /**
+     * Which model, how hard it thinks and what it asks about. Kept for next time. The model and the effort count from the next
+     * message on, the mode at once; with `told` the agent at work knows of the mode already.
+     */
+    choose(next, { told = false } = {}) {
+      const was = options.mode;
       options = setOptions(next);
+      if (options.mode !== was && !told) atWork.forEach((live) => live.mode?.(options.mode));
       save();
     },
     menu: async (cwd) => (await now.menu?.(cwd).catch(() => null)) ?? { commands: [], models: [] },
@@ -343,7 +446,9 @@ export async function chooseAgent({ pick, home = process.env.LAUNCHXD_HOME || pa
       const mine = own; // an answer that comes after a switch must not bring its session back
       // a film being made keeps its session on disk, so it is known there and not here
       const sessionId = this.holds(o) ? o.sessionId : null;
-      const r = await now.run({ ...o, sessionId, options });
+      const live = {};
+      atWork.add(live);
+      const r = await now.run({ ...o, sessionId, options, live }).finally(() => atWork.delete(live));
       if (r.sessionId) mine.add(r.sessionId);
       return r;
     },

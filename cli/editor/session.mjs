@@ -217,7 +217,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
   const study = async ({ clip, link, signal, say }) => (await readReference({ root, home, run: runner(signal, root), clip, link, say, python })).study;
   const video = ({ url, signal, say }) => fetchVideo({ root, home, url, run: runner(signal, root), say, signal, tools: { python, ...downloading } });
   const compare = createCompare({ root, home, python });
-  const edits = createEdits({ agents: () => agentDirs(root), compare, reference: made?.study ?? null, habits: ownHabits, recut: cuts.told, land, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
+  const edits = createEdits({ setMode: (mode) => choose({ mode }, { told: true }), agents: () => agentDirs(root), compare, reference: made?.study ?? null, habits: ownHabits, recut: cuts.told, land, study, fetchVideo: video, pages: createPages({ root, home, tools: opening }), brief: `${made?.product ?? ''} ${made?.prompt ?? ''}`, root, pieces, agent, taste, build, check, held, skillDir: referencesDir(root), emit });
   const tasteState = () => ({ ...taste.state(), suggesting, decided: edits.decided().length });
   const told = (fn) => (b) => {
     fn(b);
@@ -277,14 +277,24 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
       'thumbs/choose': (b) => thumbs.choose(b.id),
       'thumbs/save': (b) => thumbs.save(b),
       edits: (b) => {
+        const typed = String(b.request ?? '').trim();
         // settings of the chat itself, typed as in a terminal
-        const typed = agent.full && /^\/(clear|new|model|effort)(?:\s+(\S+))?\s*$/i.exec(String(b.request ?? '').trim());
-        if (typed) {
-          const [, what, value] = typed;
+        const setting = agent.full && /^\/(clear|new|model|effort)(?:\s+(\S+))?\s*$/i.exec(String(b.request ?? '').trim());
+        if (setting) {
+          const [, what, value] = setting;
           if (/clear|new/i.test(what)) edits.clear();
           else if (!value) throw new Error(`Say which, such as “/${what} ${what === 'model' ? 'sonnet' : 'high'}”, or pick it under the box.`);
           else choose({ [what.toLowerCase()]: value });
           return { said: /clear|new/i.test(what) ? 'New conversation. The film stays as it is.' : `The ${what.toLowerCase()} is now ${value}.` };
+        }
+        // a plan first, for this and what comes after it, until one is accepted
+        const plan = agent.full && /^\/plan(?:\s+([\s\S]*))?$/i.exec(String(b.request ?? '').trim());
+        if (plan) {
+          if (!plan[1]?.trim()) {
+            choose({ mode: 'plan' });
+            return { said: 'Plan mode. Say what should change, and the plan comes first.' };
+          }
+          b = { ...b, request: plan[1].trim() };
         }
         // the editor's own command: the whole edit of their video, with whatever they add to it
         const all = /^\/full-edit(?:\s+([\s\S]*))?$/i.exec(String(b.request ?? '').trim());
@@ -294,10 +304,10 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
         if (ids.length > MAX_IMAGES) throw new Error(`Add up to ${MAX_IMAGES} pictures to one change.`);
         const models = Array.isArray(b.models) ? b.models : [];
         if (models.length > MAX_MODELS) throw new Error(`Add up to ${MAX_MODELS} 3D models to one change.`);
-        const wanted = b.selection || b.piece || ids.length || models.length || b.clip || all ? null : exportRequest(b.request);
+        const wanted = b.selection || b.piece || ids.length || models.length || b.clip || all || plan ? null : exportRequest(b.request);
         if (wanted) return { export: wanted };
         edits.ready(b); // a file handed over can be used once: not for a request that is refused
-        return edits.add({ ...b, link: null, whole: Boolean(all), images: ids.map((id) => take(id, 'image')), models: models.map((id) => take(id, 'model')), clip: b.clip ? take(b.clip, 'clip') : null });
+        return edits.add({ ...b, typed, link: null, whole: Boolean(all), planFirst: Boolean(plan), images: ids.map((id) => take(id, 'image')), models: models.map((id) => take(id, 'model')), clip: b.clip ? take(b.clip, 'clip') : null });
       },
       'edits/answer': (b) => edits.answer(b.id, b.ask, b),
       'edits/stop': (b) => edits.stop(b.id),

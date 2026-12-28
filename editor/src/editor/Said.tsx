@@ -1,7 +1,11 @@
-/** What an agent said, with its **bold** and `code` drawn rather than spelled out. */
+/** What an agent said, with its # headings, **bold** and `code` drawn rather than spelled out. */
 export const Said = ({ text }: { text: string }) =>
-  text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/).map((t, i) =>
-    /^\*\*.+\*\*$/.test(t) ? (
+  text.split(/(^#{1,6} [^\n]+$|\*\*[^*\n]+\*\*|`[^`\n]+`)/m).map((t, i) =>
+    /^#{1,6} /.test(t) && i % 2 ? (
+      <strong key={i} className="font-medium text-foreground">
+        {t.replace(/^#+ /, '').replaceAll('**', '')}
+      </strong>
+    ) : /^\*\*.+\*\*$/.test(t) ? (
       <strong key={i} className="font-medium text-foreground">
         {t.slice(2, -2)}
       </strong>

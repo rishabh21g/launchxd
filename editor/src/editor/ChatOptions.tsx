@@ -10,6 +10,8 @@ const MODES = [
   { value: 'manual', label: 'Ask first' },
   { value: 'plan', label: 'Plan' },
 ];
+/** The mode after this one, as Shift+Tab goes through them in a terminal. */
+export const nextMode = (mode: string) => MODES[(MODES.findIndex((m) => m.value === mode) + 1) % MODES.length].value;
 const EFFORT: Record<string, string> = { default: 'Effort', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' };
 
 // one quiet row in the narrowest chat: long names are cut, and the arrows go before the words do

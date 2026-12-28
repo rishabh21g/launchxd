@@ -6,7 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, afterEach, describe, test } from 'node:test';
-import { chooseAgent, claudeAnswers, claudeArgs, claudeReader, loginCommand } from '../editor/agent.mjs';
+import { chooseAgent, claudeAnswers, claudeArgs, claudeReader, createModes, loginCommand } from '../editor/agent.mjs';
 import { choiceFlags, exportRequest, overall, place, readChoices, readFolder, readName, speedsOf } from '../editor/export.mjs';
 import { countLines } from '../editor/files.mjs';
 import { plain } from '../editor/plain.mjs';
@@ -329,6 +329,154 @@ describe('a chat as in a terminal', () => {
     await post('edits/answer', { id, ask: e.ask.id, answers: { 'Red or blue?': 'Blue' } });
     assert.equal((await until(id, 'answered')).summary, 'Blue then.');
     assert.deepEqual(got, { allow: true, answers: { 'Red or blue?': 'Blue' } });
+  });
+  const waiting = async (id) => {
+    for (let i = 0; i < 200; i++) {
+      const e = await until(id, 'working');
+      if (e.ask) return e;
+    }
+    assert.fail('it never asked');
+  };
+  test('a plan that is accepted goes on without asking at each step, and the chat leaves Plan with it', async () => {
+    const chosen = [];
+    let options = { mode: 'plan' };
+    Object.assign(agent, { choose: (next, how) => (chosen.push([next, how]), (options = { ...options, ...next })) });
+    Object.defineProperty(agent, 'options', { get: () => options, configurable: true });
+    const got = [];
+    const plan = async (o) => (got.push(await o.ask({ tool: 'ExitPlanMode', input: { plan: '# Plan\nDo it' } })), {});
+    try {
+      for (const [body, back, mode] of [
+        [{ allow: true }, { allow: true, mode: 'auto' }, 'auto'],
+        [{ allow: true, mode: 'manual' }, { allow: true, mode: 'manual' }, 'manual'],
+        [{ allow: true, mode: 'bypassPermissions' }, { allow: true, mode: 'auto' }, 'auto'],
+        [{ allow: false, why: ' Use blue ' }, { allow: false, why: 'Use blue' }, 'plan'],
+      ]) {
+        options = { mode: 'plan' };
+        steps = [plan];
+        const id = await ask();
+        const e = await waiting(id);
+        await post('edits/answer', { id, ask: e.ask.id, ...body });
+        assert.equal((await until(id, 'answered')).plan, '# Plan\nDo it');
+        assert.deepEqual([got.at(-1), (await hello()).options.mode], [back, mode]);
+      }
+      assert.deepEqual(chosen[0], [{ mode: 'auto' }, { told: true }]);
+      // typed, as in a terminal: the mode, and what is to be planned
+      assert.match((await post('edits', { request: '/plan' })).text, /Plan mode/);
+      await until(await ask('/plan make it calmer'), 'answered');
+      assert.deepEqual([options.mode, prompts.at(-1).prompt.includes('make it calmer'), prompts.at(-1).prompt.includes('/plan')], ['plan', true, false]);
+      // sent while another change runs: that one keeps its mode, and this one still gets its plan
+      options = { mode: 'auto' };
+      let go;
+      const modes = [];
+      steps = [async () => (await new Promise((r) => (go = r)), modes.push(options.mode), (options = { mode: 'manual' }), {}), () => (modes.push(options.mode), {})];
+      const [first, second] = [await ask('one'), await ask('/plan two')];
+      await until(first, 'working');
+      go();
+      assert.equal((await until(second, 'answered')).typed, '/plan two');
+      assert.deepEqual(modes, ['auto', 'plan']);
+    } finally {
+      delete agent.options;
+      delete agent.choose;
+    }
+  });
+  test('Claude Code is told how to go on after a plan, what not to ask again, and why it was a no', async () => {
+    const answer = async (tool, a, suggestions) => {
+      let sent, asked;
+      const raw = JSON.stringify({ type: 'control_request', request_id: 'r', request: { subtype: 'can_use_tool', tool_name: tool, input: {}, permission_suggestions: suggestions } });
+      await claudeAnswers({ ask: async (x) => ((asked = x), a) })(raw, { write: (t) => (sent = JSON.parse(t).response.response) });
+      return { sent, asked };
+    };
+    const modeOf = ({ sent }) => sent.updatedPermissions.find((u) => u.type === 'setMode');
+    assert.deepEqual(modeOf(await answer('ExitPlanMode', { allow: true })), { type: 'setMode', mode: 'auto', destination: 'session' });
+    const manual = await answer('ExitPlanMode', { allow: true, mode: 'manual' });
+    assert.deepEqual(manual.sent.updatedPermissions, [{ type: 'setMode', mode: 'default', destination: 'session' }]);
+    const rule = { type: 'addRules', behavior: 'allow', destination: 'localSettings', rules: [{ toolName: 'Bash', ruleContent: 'npm test *' }] };
+    const edits = { type: 'setMode', mode: 'acceptEdits', destination: 'session' };
+    const once = await answer('Bash', { allow: true }, [rule, edits]);
+    assert.deepEqual([once.asked.always, once.sent.updatedPermissions], [{ edits: false, rules: ['Bash(npm test *)'] }, undefined]);
+    assert.deepEqual((await answer('Bash', { allow: true, always: true }, [rule, edits])).sent.updatedPermissions, [rule]);
+    assert.deepEqual((await answer('Write', { allow: true, always: true }, [edits])).sent.updatedPermissions, [edits]);
+    // a suggestion that would let everything through is not offered
+    assert.equal((await answer('Bash', { allow: true, always: true }, [{ ...edits, mode: 'bypassPermissions' }])).sent.updatedPermissions, undefined);
+    const no = await answer('Bash', { allow: false, why: 'Use bun' });
+    assert.deepEqual([no.sent.behavior, /Use bun/.test(no.sent.message)], ['deny', true]);
+    assert.match((await answer('ExitPlanMode', { allow: false, why: '' })).sent.message, /Change nothing/);
+  });
+  test('a mode picked while it works counts at once, unless the agent knows of it already', async () => {
+    const heard = [];
+    let finish;
+    const o = { home: temp(), adapters: [{ id: 'claude', name: 'C', run: async ({ live }) => ((live.mode = (m) => heard.push(m)), new Promise((r) => (finish = () => r({})))) }], pick: 'claude' };
+    const a = await chooseAgent(o);
+    const run = a.run({});
+    a.choose({ mode: 'plan' });
+    a.choose({ effort: 'high' });
+    a.choose({ mode: 'auto' }, { told: true });
+    finish();
+    await run;
+    a.choose({ mode: 'manual' });
+    assert.deepEqual(heard, ['plan']);
+  });
+  test('the mode of a run: kept until it can be heard, held while a plan waits, and put back when it is refused', async () => {
+    const [wrote, steps, live] = [[], [], {}];
+    const to = { write: (t) => wrote.push(JSON.parse(t)) };
+    const asked = () => wrote.map((w) => w.request.mode);
+    let answer;
+    const m = createModes({ cwd: root, start: 'auto', live, onStep: (s) => steps.push(s), ask: () => new Promise((r) => (answer = r)) });
+    live.mode('plan'); // before it has started
+    assert.deepEqual(asked(), []);
+    m.line('{}', to);
+    assert.deepEqual(asked(), ['plan']);
+    // picked while a plan waits, and the plan is turned down: it counts after the answer
+    const plan = m.ask({ tool: 'ExitPlanMode', input: {} });
+    live.mode('acceptEdits');
+    assert.deepEqual(asked(), ['plan']);
+    answer({ allow: false, why: 'no' });
+    await plan;
+    m.answered();
+    assert.deepEqual(asked(), ['plan', 'acceptEdits']);
+    // accepted: the answer itself says the mode, so nothing more is sent
+    const again = m.ask({ tool: 'ExitPlanMode', input: {} });
+    answer({ allow: true, mode: 'manual' });
+    await again;
+    m.answered();
+    assert.equal(wrote.length, 2);
+    live.mode('auto');
+    m.line(JSON.stringify({ type: 'control_response', response: { subtype: 'error', request_id: wrote.at(-1).request_id, error: 'gate' } }), to);
+    assert.equal(steps.length, 1);
+    live.mode('auto'); // it is known not to be in it, so it is asked for again
+    assert.deepEqual(asked(), ['plan', 'acceptEdits', 'auto', 'auto']);
+  });
+  test('the film\'s code is changed unasked in Auto, asked about from the moment Ask first is picked, and nothing else slips in', async () => {
+    const [live, asked] = [{}, []];
+    const m = createModes({ cwd: root, start: 'auto', live, ask: async (r) => (asked.push(r.input.file_path), { allow: false }) });
+    const outside = temp();
+    fs.symlinkSync(outside, path.join(root, 'src/out'));
+    const edit = async (file, tool = 'Write') => (await m.ask({ tool, input: { file_path: file } })).allow;
+    assert.equal(await edit(path.join(root, FILM)), true);
+    assert.equal(await edit(path.join(root, 'src/new/deep/a.ts')), true);
+    for (const f of [path.join(root, 'secret.txt'), path.join(root, 'src/../secret.txt'), path.join(root, 'src/out/a.ts'), path.join(root, 'src-other/a.ts')]) assert.equal(await edit(f), false, f);
+    assert.equal(await edit(path.join(root, FILM), 'Bash'), false);
+    live.mode('manual');
+    assert.equal(await edit(path.join(root, FILM)), false);
+    // no rule allows them by name in a chat, as it would go on after the change; a film being made has one
+    assert.ok(!claudeArgs({ options: { mode: 'auto' } }).slice(0, -3).some((a) => /^(Edit|Write)\(src/.test(a)));
+    assert.ok(claudeArgs({ access: { write: ['src/**'] } }).includes('Edit(src/**)'));
+  });
+  test('what it says between its steps is shown while it works, and not what its helpers say', async () => {
+    const said = [];
+    const r = claudeReader({ cwd: '/f', onSay: (t) => said.push(t) });
+    const say = (text, more) => r.line(JSON.stringify({ type: 'assistant', message: { model: 'claude', content: [{ type: 'text', text }] }, ...more }));
+    say('Looking at the opening.');
+    say('A helper', { parent_tool_use_id: 't' });
+    assert.deepEqual(said, ['Looking at the opening.']);
+    let go;
+    steps = [async (o) => (o.onSay('Looking.'), await new Promise((done) => (go = done)), {})];
+    const id = await ask();
+    let e;
+    for (let i = 0; i < 200 && !e?.said; i++) e = await until(id, 'working');
+    assert.equal(e.said, 'Looking.');
+    go();
+    assert.equal((await until(id, 'answered')).said, undefined);
   });
   test('stopping an edit that waits for a yes is a no', async () => {
     let got = 'nothing yet';

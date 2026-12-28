@@ -20,12 +20,15 @@ const OPEN = new Set(['queued', 'working', 'checking']);
 const MAX_REQUEST = 4000;
 const MAX_PAGES = 3;
 const MAX_LOG = 60;
+const MAX_PLAN = 30_000;
 /** A film from before the kit could show 3D files gets the one file for it from the installed skill. Nothing that is there is changed. */
 function giveModels(root, references) {
   const to = path.join(root, 'src', 'kit', 'model.tsx');
   const from = references && path.join(references, '..', 'kit', 'src', 'kit', 'model.tsx');
   if (from && !fs.existsSync(to) && fs.existsSync(from) && fs.existsSync(path.join(root, 'src', 'kit', 'gl.tsx'))) fs.copyFileSync(from, to);
 }
+/** What a plan can go on in once it is accepted; the first is what is meant when nothing is said. */
+const AFTER_PLAN = ['auto', 'acceptEdits', 'manual'];
 export const MAX_IMAGES = 6;
 export const MAX_MODELS = 3;
 /** What a whole edit may do without a yes: the film's own scripts, which it may not change. */
@@ -52,9 +55,10 @@ const place = (l) => l.replace(/\(\d+,\d+\)/, '');
  * `compare` measures the film against a reference (report.mjs), and `reference` is the one the film was made from.
  * `land` writes what the person changed by hand while an edit ran, once it has ended (held.mjs).
  * `agents` lists the bundle's agents on this machine (library.mjs): what is typed as /<name> is done the way it says.
+ * `setMode` moves the chat's mode when an answer changes it: a plan that is accepted goes on in Auto.
  * `recut` says whether the video was cut by hand since the agent last heard from the person (cuts.mjs).
  */
-export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, compare, reference = null, agents = () => [], recut = () => false, land = async () => null, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
+export function createEdits({ held = () => false, pages, brief = '', study, fetchVideo, compare, reference = null, agents = () => [], recut = () => false, land = async () => null, setMode = () => {}, habits, root, pieces = [], agent, taste, build, check, skillDir, emit }) {
   const work = path.join(root, '.launchxd');
   const log = path.join(work, 'edits.jsonl');
   const write = (e) => {
@@ -136,6 +140,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     Object.assign(e, patch);
     if (!OPEN.has(e.status)) {
       e.ask = null;
+      delete e.said; // its last words are the answer
       write(e);
     }
     emit('edits', api.state());
@@ -163,7 +168,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
 
   /** Puts what the agent asks to the person and waits for them. One at a time: helpers can ask at once. */
   let turn = Promise.resolve();
-  const put = (e, { tool, input, description }, signal) => {
+  const put = (e, { tool, input, description, always }, signal) => {
     const one = () =>
       new Promise((resolve) => {
         if (signal.aborted) return resolve(null);
@@ -176,9 +181,10 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
         const gone = () => done(null);
         signal.addEventListener('abort', gone, { once: true });
         const questions = tool === 'AskUserQuestion' && Array.isArray(input.questions) ? input.questions : null;
-        const ask = { id: randomUUID(), tool, questions, about: String(description ?? ''), detail: questions ? '' : String(input.command ?? input.plan ?? input.file_path ?? input.url ?? JSON.stringify(input, null, 1)).slice(0, 6000) };
+        const ask = { id: randomUUID(), tool, questions, about: String(description ?? ''), detail: questions ? '' : String(input.command ?? input.plan ?? input.file_path ?? input.url ?? JSON.stringify(input, null, 1)).slice(0, tool === 'ExitPlanMode' ? MAX_PLAN : 6000), ...(always ? { always } : {}) };
         asking = { edit: e.id, ask, done };
-        set(e, { ask });
+        // the plan stays in the chat after it is answered
+        set(e, { ask, ...(tool === 'ExitPlanMode' ? { plan: ask.detail } : {}) });
       });
     const mine = turn.then(one);
     turn = mine.catch(() => {});
@@ -254,9 +260,12 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     const layers = hasLayers(root);
     const kit = !layers && isVideo(root) ? layersKit(skillDir) : null;
     // a whole edit goes on to its end without questions, unless they chose to approve each step
+    // here and not when it was sent: another change may have been running, in a mode of its own
+    if (e.planFirst) setMode('plan');
     const unasked = e.whole && agent.full && !['manual', 'plan'].includes(agent.options?.mode);
+    set(e, { unasked });
     const run = async (prompt, session) => {
-      const r = await agent.run({ prompt, cwd: root, sessionId: session, saved, readDirs: [skillDir, kit, ...team.map((a) => a.dir)].filter(Boolean), ...(unasked ? { access: WHOLE } : {}), system: systemPrompt(e.film), ...(unasked ? {} : { ask: (request) => put(e, request, signal) }), signal, onStep: (step) => step !== e.step && set(e, { step, log: [...(e.log ?? []), step].slice(-MAX_LOG) }) });
+      const r = await agent.run({ prompt, cwd: root, sessionId: session, saved, readDirs: [skillDir, kit, ...team.map((a) => a.dir)].filter(Boolean), ...(unasked ? { access: WHOLE } : {}), system: systemPrompt(e.film), ...(unasked ? {} : { ask: (request) => put(e, request, signal) }), signal, onStep: (step) => step !== e.step && set(e, { step, log: [...(e.log ?? []), step].slice(-MAX_LOG) }), onSay: (said) => !signal.aborted && set(e, { said: said.slice(0, 4000) }) });
       r.touched.forEach((f) => touched.add(f));
       if (r.sessionId) keepSession(r.sessionId);
       return r;
@@ -356,13 +365,16 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       if (words.length > MAX_REQUEST) throw new Error(`Keep it under ${MAX_REQUEST} characters.`);
       return { used, words };
     },
-    /** `images`, `models` and `clip` are files handed over with it; they move into the film. `look` is a saved style to use. */
-    add({ request, film, frame, fps, selection, piece, images = [], models = [], clip = null, link = null, whole = false }, look = null) {
+    /**
+     * `images`, `models` and `clip` are files handed over with it; they move into the film. `look` is a saved style to use.
+     * `typed` is the message as it was sent, when a command was taken off it; `planFirst` when that was /plan.
+     */
+    add({ request, film, frame, fps, selection, piece, images = [], models = [], clip = null, link = null, whole = false, typed = '', planFirst = false }, look = null) {
       const { used, words } = api.ready({ request, piece });
       const into = (f, ...dir) => path.relative(root, f.startsWith(root + path.sep) ? f : keepFile(f, path.join(root, ...dir))).split(path.sep).join('/');
       const files = { images: images.map((f) => into(f, 'public', 'brand')), ...(models.length ? { models: models.map((f) => into(f, 'public', 'models')) } : {}), clip: clip && into(clip, 'refs', 'upload') };
       if (models.length) giveModels(root, skillDir);
-      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, ...(look ? { look } : {}), ...(whole ? { whole } : {}), ...(link ? { link } : {}), ...files, status: 'queued', step: null, files: [], summary: '', error: null };
+      const e = { id: randomUUID(), at: new Date().toISOString(), request: words, film, frame, fps, selection: selection ?? null, piece: used?.name ?? null, ...(look ? { look } : {}), ...(whole ? { whole } : {}), ...(typed && typed !== words ? { typed } : {}), ...(planFirst ? { planFirst } : {}), ...(link ? { link } : {}), ...files, status: 'queued', step: null, files: [], summary: '', error: null };
       list.push(e);
       byId.set(e.id, e);
       emit('edits', api.state());
@@ -375,10 +387,17 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
       else if (running?.id === id) running.ctl.abort();
     },
     /** The person's answer to what the agent asked: `answers` by question, or a yes or no with words. */
-    answer(id, askId, { allow, answers, why } = {}) {
+    answer(id, askId, { allow, answers, why, mode, always } = {}) {
       if (asking?.edit !== id || asking.ask.id !== askId) throw new Error('That question is no longer open.');
       const { ask, done } = asking;
-      if (!ask.questions || allow === false) return done({ allow: allow === true, why: String(why ?? '').slice(0, MAX_REQUEST) });
+      if (!ask.questions || allow === false) {
+        if (allow !== true) return done({ allow: false, why: String(why ?? '').trim().slice(0, MAX_REQUEST) });
+        // how it goes on is what the chat shows from now on
+        const next = ask.tool === 'ExitPlanMode' ? (AFTER_PLAN.includes(mode) ? mode : 'auto') : always === true && ask.always?.edits ? 'acceptEdits' : null;
+        done({ allow: true, ...(ask.tool === 'ExitPlanMode' ? { mode: next } : {}), ...(always === true && ask.always ? { always: true } : {}) });
+        if (next) setMode(next);
+        return;
+      }
       const given = Object.fromEntries(ask.questions.map((q) => [q.question, String(answers?.[q.question] ?? '').trim().slice(0, MAX_REQUEST)]));
       if (Object.values(given).some((a) => !a)) throw new Error('Answer every question.');
       done({ allow: true, answers: given });

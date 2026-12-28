@@ -95,6 +95,17 @@ export function Answer({ edit: e, quiet }: { edit: Edit; quiet: boolean }) {
       {e.error && <p className="max-h-32 overflow-auto overscroll-contain text-xs wrap-anywhere whitespace-pre-wrap text-destructive select-text">{e.error}</p>}
       {e.report && (e.status === 'ready' || e.status === 'kept') && <Checked edit={e.id} report={e.report} quiet={quiet} />}
       {e.yours && <Yours yours={e.yours} />}
+      {live && e.said && !e.ask && <p className="leading-relaxed wrap-anywhere whitespace-pre-wrap select-text"><Said text={e.said} /></p>}
+      {e.plan && !e.ask && (
+        <Collapsible>
+          <CollapsibleTrigger className="w-fit">
+            <span className="text-xs font-normal text-muted-foreground">The plan</span>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="max-h-80 overflow-y-auto overscroll-contain border-l pl-3 text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground select-text"><Said text={e.plan} /></div>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
       {live && e.ask && <Ask key={e.ask.id} edit={e.id} ask={e.ask} />}
       {(e.log?.length ?? 0) > 1 && <Steps log={e.log!} />}
       {e.status === 'asking' && e.host && (

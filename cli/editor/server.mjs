@@ -106,8 +106,8 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     menus.set(key, menu);
     if (menuKey() === key) emit('menu', menu);
   };
-  const choose = (b) => {
-    agent.choose?.(b);
+  const choose = (b, how) => {
+    agent.choose?.(b, how);
     emit('options', agent.options);
   };
   const state = () => ({

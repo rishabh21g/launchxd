@@ -1,5 +1,5 @@
-import { IconArrowUp, IconCube, IconMovie, IconPaperclip, IconPhoto } from '@tabler/icons-react';
-import { type ReactNode, useId, useState } from 'react';
+import { IconArrowUp, IconCube, IconMovie, IconPaperclip, IconPhoto, IconPlayerStopFilled } from '@tabler/icons-react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { Badge } from '@/components/wensity/badge';
 import { Button } from '@/components/wensity/button';
 import { Textarea } from '@/components/wensity/text-area';
@@ -20,6 +20,12 @@ type Props = {
   /** files dropped anywhere in the window come to this box */
   takesDrops?: boolean;
   onEscape?: () => void;
+  /** Shift+Tab, as in a terminal: the next mode */
+  onMode?: () => void;
+  /** something is running: an empty box can stop it */
+  onStop?: () => void;
+  /** what was sent before, oldest first: the up arrow brings it back into an empty box */
+  sent?: string[];
   /** what can be typed after a slash, skills included */
   commands?: Menu['commands'];
   /** the words get a line of their own, with everything else in a row under them */
@@ -31,7 +37,7 @@ type Props = {
 const MOST = 40;
 
 /** The box a change is typed into. Enter sends; Shift+Enter makes a new line. A chosen piece can go without words. */
-export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSend, takesDrops = false, onEscape, commands = [], tall = false, controls }: Props) {
+export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSend, takesDrops = false, onEscape, onMode, onStop, sent = [], commands = [], tall = false, controls }: Props) {
   const list = useId();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -41,6 +47,8 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
   const typed = /^\/([\w:-]*)$/.exec(text)?.[1].toLowerCase();
   const [at, setAt] = useState(0);
   const [shut, setShut] = useState(false);
+  const sentAt = useRef(0); // Stop takes the place of Send: the second click of a double click is not meant for it
+  const [back, setBack] = useState(0); // how many messages back the up arrow has gone
   const found = typed === undefined || shut ? [] : [...commands.filter((c) => c.name.toLowerCase().startsWith(typed)), ...commands.filter((c) => !c.name.toLowerCase().startsWith(typed) && c.name.toLowerCase().includes(typed))].slice(0, MOST);
   const take = (name: string) => {
     setText(`/${name} `);
@@ -50,7 +58,9 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
     if (!ready) return;
     setSending(true);
     if (await onSend(text.trim(), files.ids())) {
+      sentAt.current = Date.now();
       setText('');
+      setBack(0);
       files.clear();
     }
     setSending(false);
@@ -115,6 +125,7 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
           style={{ minHeight: 32 }}
           onChange={(e) => {
             setText(e.target.value);
+            setBack(0);
             setAt(0);
             setShut(false);
           }}
@@ -135,6 +146,20 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
               else if (found[at] && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !whole))) take(found[at].name);
               if (step || e.key === 'Escape' || e.key === 'Tab' || (e.key === 'Enter' && !whole)) return e.preventDefault();
             }
+            if (e.key === 'Tab' && e.shiftKey && onMode) {
+              e.preventDefault();
+              return onMode();
+            }
+            const { selectionStart: from, selectionEnd: till } = e.currentTarget;
+            const plain = !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing && from === till && (from === 0 || from === text.length);
+            const to = back + ((plain && { ArrowUp: 1, ArrowDown: -1 }[e.key]) || 0);
+            // only while the box is empty, or holds what the arrow brought with the cursor at an end of it
+            if (to !== back && to >= 0 && to <= sent.length && text === (back ? sent[sent.length - back] : '')) {
+              e.preventDefault();
+              setBack(to);
+              setShut(true);
+              return setText(to ? sent[sent.length - to] : '');
+            }
             if (e.key === 'Escape') {
               e.currentTarget.blur();
               onEscape?.();
@@ -149,9 +174,15 @@ export function Composer({ id, placeholder, autoFocus, piece, onDropPiece, onSen
           <IconPaperclip />
         </FileButton>
         {tall && <div className="flex min-w-0 flex-1 items-center gap-1.5">{controls}</div>}
-        <Button size="sm" className="w-8 px-0" aria-label="Send" disabled={!ready} onClick={send}>
-          <IconArrowUp />
-        </Button>
+        {onStop && !text.trim() && !piece ? (
+          <Button size="sm" className="w-8 px-0" aria-label="Stop" title="Stop what is running" onClick={() => Date.now() - sentAt.current > 600 && onStop()}>
+            <IconPlayerStopFilled />
+          </Button>
+        ) : (
+          <Button size="sm" className="w-8 px-0" aria-label="Send" disabled={!ready} onClick={send}>
+            <IconArrowUp />
+          </Button>
+        )}
       </div>
     </div>
   );

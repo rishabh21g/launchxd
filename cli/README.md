@@ -53,7 +53,7 @@ It works with films made with the LaunchXd Remotion kit, and needs [Claude Code]
 
 ### What the agent can do
 
-- **Claude Code:** what it does in your terminal, making a film or changing one: run commands, use the web, and use your own settings, skills and MCP servers. It starts in Auto mode, where a safety check looks at each action instead of asking you; pick Ask first under the chat box to approve the chat's actions yourself. Making a whole film always uses Auto. That check can be wrong, and pages and videos you link are read by the agent, so link only what you trust.
+- **Claude Code:** what it does in your terminal, making a film or changing one: run commands, use the web, and use your own settings, skills and MCP servers. It starts in Auto mode, where a safety check looks at each action instead of asking you; pick Ask first under the chat box to approve the chat's actions yourself. The modes work as in a terminal: pick Plan, or type `/plan` and your change, to see a plan first. *Go ahead* does it in Auto, *Ask at each step* asks as it goes, and a no can say what to change. *Always allow* stops it asking again in this film for the rule it shows. A mode picked while it works counts at once, and `Shift+Tab` in the box goes to the next one. Only a `/full-edit` that began in Auto goes on without asking. Making a whole film always uses Auto. That check can be wrong, and pages and videos you link are read by the agent, so link only what you trust.
 - **Codex:** read the film's folder and LaunchXd's guides, and write in the film's `src/`. No network; the editor opens links and downloads videos for it.
 
 Undo takes back changes in the film's `src/`. Files an agent adds or changes elsewhere, and commands it ran, are not undone.

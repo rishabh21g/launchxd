@@ -16,7 +16,7 @@ export type Selection = {
   of?: Layer['kind'];
 };
 /** Something the agent waits for: an answer to its questions, or a yes to what it wants to do. */
-export type Ask = { id: string; tool: string; about: string; detail: string; questions: { question: string; header?: string; multiSelect?: boolean; options: { label: string; description?: string }[] }[] | null };
+export type Ask = { id: string; tool: string; about: string; detail: string; /** what “do not ask again” would allow: these rules, or every edit */ always?: { edits: boolean; rules: string[] }; questions: { question: string; header?: string; multiSelect?: boolean; options: { label: string; description?: string }[] }[] | null };
 /** The person's choices for the chat, and what its agent offers. */
 export type Options = { model: string; effort: string; mode: string; /** the agent may use the person's own Chrome */ chrome?: 'on' | 'off' };
 export type Menu = { commands: { name: string; about: string; hint: string }[]; models: { id: string; name: string; efforts: string[] }[] };
@@ -46,6 +46,14 @@ export type Edit = {
   /** what it did, one line each */
   log?: string[];
   ask?: Ask | null;
+  /** the newest thing it said while it works */
+  said?: string;
+  /** the message as it was sent, when a command was taken off it */
+  typed?: string;
+  /** a full edit that asks nothing, whatever mode is picked while it runs */
+  unasked?: boolean;
+  /** the plan it asked a yes for */
+  plan?: string;
   /** the site that only opens in their own Chrome, while the edit waits for a yes */
   host?: string;
   /** what was checked when it finished (cli/editor/report.mjs) */
