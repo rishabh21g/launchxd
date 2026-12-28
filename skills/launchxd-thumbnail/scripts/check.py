@@ -61,6 +61,20 @@ def busy(x):
     return float((e > 0.12).mean())
 
 
+def sticker(x):
+    """How much of the picture is one smooth sweep of a loud colour with nothing in it: the ground of a cheap thumbnail."""
+    h, w = x.shape[0] // 18, x.shape[1] // 18
+    y = x[: h * 18, : w * 18].reshape(h, 18, w, 18, 3)
+    empty = y.std((1, 3)).max(-1) < 0.012
+    mean = y.mean((1, 3))
+    loud = mean.max(-1) - mean.min(-1) > 0.35
+    return float((empty & loud).mean())
+
+
+# YouTube's page, dark and light
+PAGES = (0.059, 1.0)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("files", nargs="+")
@@ -94,6 +108,8 @@ def main():
         for what, box in COVERED.get(shape, []):
             if busy(part(x, box)) > 0.03:
                 print(f"LOOK    {f}: something is under {what}. Nothing that matters may be there")
+        if (e := sticker(x)) > 0.4:
+            change(f, f"{e:.0%} of it is an empty, loud colour, which looks like a template. Give it a real place, or a quiet ground with light on it (looks.md)")
         w = SMALL[shape]
         h = round(w * p["h"] / p["w"])
         _, t = pixels(f, w, h)
@@ -106,14 +122,14 @@ def main():
         tiles.append(t)
     if o.sheet and tiles:
         h = max(t.shape[0] for t in tiles) + 24
-        row = [np.pad(t, ((12, h - t.shape[0] - 12), (12, 12), (0, 0)), constant_values=0.06) for t in tiles]
-        s = (np.concatenate(row, 1) * 255 + 0.5).astype(np.uint8)
+        rows = [np.concatenate([np.pad(t, ((12, h - t.shape[0] - 12), (12, 12), (0, 0)), constant_values=page) for t in tiles], 1) for page in PAGES]
+        s = (np.concatenate(rows, 0) * 255 + 0.5).astype(np.uint8)
         Path(o.sheet).parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="launchxd-thumb-") as d:
             raw = Path(d) / "s.rgb"
             raw.write_bytes(s.tobytes())
             run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{s.shape[1]}x{s.shape[0]}", "-i", raw, "-frames:v", "1", "-update", "1", o.sheet])
-        print(f"{o.sheet}: each at the size of a phone's list. Can you read it, and say what the video is?")
+        print(f"{o.sheet}: each at the size of a phone's list, on a dark and a light page. Can you read it, and say what the video is?")
     print("Nothing to change." if not wrong else f"{wrong} to change.")
     sys.exit(1 if wrong else 0)
 

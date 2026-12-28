@@ -15,6 +15,7 @@ export type { Look, LookFont } from './look';
 export * from './layers';
 export { SHAPES } from './thumb';
 export type { Shape, ThumbProps, Thumbs } from './thumb';
+export * from './thumb-parts';
 export * from './icons';
 export * from './imagery';
 export * from './gl';

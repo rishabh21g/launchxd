@@ -55,7 +55,7 @@ def small(path, p, count, width=320):
     h = max(2, round(p["h"] * width / p["w"]))
     every = max(p["seconds"] / count, 0.04)
     raw = run(["ffmpeg", "-v", "error", "-nostdin", "-i", path, "-map", f"0:{p['index']}", "-vf",
-               f"fps=1/{every:.5f}:round=down:start_time=0,{p['rgb']},scale={width}:{h}:flags=area,format=rgb24", "-f", "rawvideo", "-"])
+               f"fps=1/{every:.5f}:round=up:start_time=0,{p['rgb']},scale={width}:{h}:flags=area,format=rgb24", "-f", "rawvideo", "-"])
     f = np.frombuffer(raw, np.uint8)
     f = f[: len(f) // (width * h * 3) * width * h * 3].reshape(-1, h, width, 3)
     return f, np.arange(len(f)) * every
@@ -72,15 +72,21 @@ def score(f):
     return float(sharp * (0.4 + 0.6 * light) * full)
 
 
+def alike(a, b):
+    """Whether two frames show the same: judged where they differ most, as someone who sits and talks moves only face and hands."""
+    d = np.sort(np.abs(a - b).mean(-1).ravel())
+    return d[-max(1, len(d) // 20):].mean() < 0.12
+
+
 def choose(f, times, count):
     """The best of each stretch of the film, and no two that show the same."""
     marks = np.array([score(x) for x in f])
-    tiny = np.stack([x[::12, ::12].astype(float).ravel() for x in f]) / 255
+    tiny = np.stack([x[::12, ::12].astype(float) for x in f]) / 255
     taken = []
     for i in np.argsort(-marks):
         if marks[i] < 0.04 or len(taken) == count:
             break
-        near = any(abs(times[i] - times[j]) < times[-1] / (count * 3) or np.abs(tiny[i] - tiny[j]).mean() < 0.06 for j in taken)
+        near = any(abs(times[i] - times[j]) < times[-1] / (count * 3) or alike(tiny[i], tiny[j]) for j in taken)
         if not near:
             taken.append(i)
     return sorted(taken), marks
