@@ -81,6 +81,7 @@ beforeEach(async () => {
   put(path.join(kit, 'kit/src/kit/layers.tsx'), '');
   put(path.join(kit, 'kit/starter/layers.ts'), '');
   for (const f of ['model.tsx', 'score.ts', 'thumb.ts']) put(path.join(kit, 'kit/src/kit', f), '');
+  put(path.join(kit, 'kit/src/kit/thumb-parts.tsx'), '');
   put(path.join(kit, 'kit/scripts/thumbs.mjs'), '');
   const s = path.join(cwd, 'skills/launchxd-inspire');
   put(path.join(s, 'SKILL.md'), '');
