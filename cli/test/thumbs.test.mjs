@@ -86,10 +86,10 @@ test('every grade can be set as it is, and none is taken for another', async () 
   assert.equal(gradeOf({ brightness: 1.5, contrast: 1, saturation: 1, warmth: 0 }), null);
 });
 
-test('the new agents are offered, and a computer without them is not sent through the installer', () => {
+test('the new agents are offered, and a computer without them gets them installed', () => {
   for (const name of ['launchxd-color', 'launchxd-thumbnail']) {
     assert.ok(loadSkills(root).some((s) => s.name === name), name);
-    assert.ok(!missingAgents(root).includes(name), name);
+    assert.ok(missingAgents(root).includes(name), name);
   }
 });
 

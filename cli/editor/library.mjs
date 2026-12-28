@@ -43,8 +43,8 @@ const SKILLS = [
   { name: 'launchxd-studio', title: 'Studio', about: 'Makes effects-heavy launch films in Python.', ask: 'Use $launchxd-studio to make a launch film for <product or link>.' },
   { name: 'launchxd-talking-head', title: 'Talking head', about: 'Cuts and animates a video of someone speaking.', ask: 'Use $launchxd-talking-head to make a video from <footage or script>.' },
   { name: 'launchxd-sound', title: 'Sound', about: 'Places, mixes and checks the sound of a film.', ask: 'Use $launchxd-sound to work out what the film in this folder should sound like, mix it and check the levels.', optional: true },
-  { name: 'launchxd-color', title: 'Colour', about: 'Corrects and grades a video, and leaves good footage alone.', ask: 'Use $launchxd-color to look at the colour of the video in this folder, and grade it only if it needs it.', optional: true },
-  { name: 'launchxd-thumbnail', title: 'Thumbnail', about: 'Designs thumbnails for a finished video, in every size.', ask: 'Use $launchxd-thumbnail to make three thumbnails for the film in this folder.', optional: true },
+  { name: 'launchxd-color', title: 'Colour', about: 'Corrects and grades a video, and leaves good footage alone.', ask: 'Use $launchxd-color to look at the colour of the video in this folder, and grade it only if it needs it.' },
+  { name: 'launchxd-thumbnail', title: 'Thumbnail', about: 'Designs thumbnails for a finished video, in every size.', ask: 'Use $launchxd-thumbnail to make three thumbnails for the film in this folder.' },
 ];
 
 /** Where skills can be, nearest first: this folder, those above it, then the person's own. */
