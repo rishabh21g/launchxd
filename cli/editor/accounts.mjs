@@ -39,5 +39,7 @@ export function listAccounts({ home = os.homedir(), env = process.env } = {}) {
     // a home that cannot be listed
   }
   if (env.CLAUDE_CONFIG_DIR) add({ dir: env.CLAUDE_CONFIG_DIR, name: short(env.CLAUDE_CONFIG_DIR) });
-  return found;
+  // someone who gave Claude's usual folder a name of their own picks it by that; plain `claude` stays only while it is in use
+  const named = found.some((f) => f.dir === path.join(home, '.claude'));
+  return named && env.CLAUDE_CONFIG_DIR ? found.filter((f) => f.dir) : found;
 }

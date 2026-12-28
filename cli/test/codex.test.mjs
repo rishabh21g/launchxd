@@ -204,6 +204,9 @@ describe('choosing the agent', () => {
       { dir: at('my dir'), name: 'spaced' },
       { dir: at('.claude-c'), name: '~/.claude-c' },
     ]);
+    // with a name of their own for the usual folder, plain Claude is listed only while it is in use
+    assert.ok(!listAccounts({ home, env: { CLAUDE_CONFIG_DIR: at('.claude-b') } }).some((a) => a.dir === ''));
+    assert.ok(listAccounts({ home: temp(), env: { CLAUDE_CONFIG_DIR: '/else' } }).some((a) => a.dir === ''));
     assert.deepEqual(listAccounts({ home: temp(), env: { CLAUDE_CONFIG_DIR: '/else' } }).at(-1), { dir: '/else', name: '/else' });
   });
   test('a picked account is used and remembered; the one said at the start comes first', async () => {
