@@ -1,4 +1,4 @@
-import { IconDownload, IconLayoutGrid, IconMovie, IconRefresh, IconScissors, IconSparkles } from '@tabler/icons-react';
+import { IconBriefcase, IconDownload, IconLayoutGrid, IconMovie, IconRefresh, IconScissors, IconSparkles } from '@tabler/icons-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Alert } from '@/components/wensity/alert';
@@ -7,16 +7,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/wensity/t
 import { AgentPicker } from './AgentPicker';
 import { post } from './api';
 import { Art } from './Art';
+import { BrandTab } from './Brand';
 import { EditVideo } from './EditVideo';
 import { FilmCards } from './FilmCards';
 import { MakeCard } from './MakeCard';
 import { MakeFilm } from './MakeFilm';
-import type { StartServer } from './types';
+import type { Draft, StartServer } from './types';
 
 /** Where work begins: a film from a brief, a video of the person's own, or a film already here. The window stays still; each tab scrolls inside itself. */
 export function Start({ server }: { server: StartServer }) {
   const [tab, setTab] = useState('film');
   const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const video = server.make ? server.make.kind === 'video' : tab === 'video';
   const open = async (path: string) => {
     setBusy(true);
@@ -104,13 +106,16 @@ export function Start({ server }: { server: StartServer }) {
             {/* both stay mounted, so looking at the other one loses nothing and stops no upload */}
             <Tabs variant="segmented" value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
               <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-4 px-5">
-                <h1 className="font-heading text-4xl leading-[1.05] font-medium tracking-[-0.035em] text-balance sm:text-5xl">{tab === 'films' ? <>Your <em>films</em></> : video ? <>Edit your <em>video</em></> : <>What are you <em>launching?</em></>}</h1>
+                <h1 className="font-heading text-4xl leading-[1.05] font-medium tracking-[-0.035em] text-balance sm:text-5xl">{tab === 'films' ? <>Your <em>films</em></> : tab === 'brand' ? <>Your <em>brand</em></> : video ? <>Edit your <em>video</em></> : <>What are you <em>launching?</em></>}</h1>
                 <TabsList aria-label="What to do">
                   <TabsTrigger value="film">
                     <IconMovie /> Make a film
                   </TabsTrigger>
                   <TabsTrigger value="video">
                     <IconScissors /> Edit a video
+                  </TabsTrigger>
+                  <TabsTrigger value="brand">
+                    <IconBriefcase /> Brand
                   </TabsTrigger>
                   {server.films.length > 0 && (
                     <TabsTrigger value="films">
@@ -120,10 +125,20 @@ export function Start({ server }: { server: StartServer }) {
                 </TabsList>
               </div>
               <TabsContent value="film" keepMounted tabIndex={-1} className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-8">
-                <MakeFilm server={server} active={tab === 'film'} />
+                <MakeFilm server={server} active={tab === 'film'} draft={draft} />
               </TabsContent>
               <TabsContent value="video" keepMounted tabIndex={-1} className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-8">
                 <EditVideo server={server} active={tab === 'video'} />
+              </TabsContent>
+              {/* what is typed in the brand's form outlasts a look at another tab */}
+              <TabsContent value="brand" keepMounted tabIndex={-1} className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-2 pb-8">
+                <BrandTab
+                  server={server}
+                  onMake={(d) => {
+                    setDraft({ ...d, n: Date.now() });
+                    setTab('film');
+                  }}
+                />
               </TabsContent>
               {server.films.length > 0 && (
                 <TabsContent value="films" tabIndex={-1} className="mt-4 min-h-0 px-5 pt-2 pb-8">

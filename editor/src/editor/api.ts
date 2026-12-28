@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 import type { Answer } from './ahead';
-import type { Build, Cut, Edit, Export, FilmServer, Held, Layers, Make, Menu, Options, Problem, StartServer, Styles, Taste } from './types';
+import type { Brands, Build, Cut, Edit, Export, FilmServer, Held, Layers, Make, Menu, Options, Problem, StartServer, Styles, Taste } from './types';
 
 type Data = Record<string, unknown>;
 async function ask(path: string, body: object): Promise<{ data: Data } | { error: string; lost?: boolean }> {
@@ -42,7 +42,7 @@ export const saved = () => Promise.allSettled([...saves]);
 type Sending = { onProgress?: (sent: number) => void; signal?: AbortSignal };
 
 /** Hands a file to the local server, saying how much has gone. Rejects with words for the person. */
-export function send(file: File, kind: 'image' | 'model' | 'clip' | 'video', { onProgress, signal }: Sending = {}) {
+export function send(file: File, kind: 'image' | 'model' | 'clip' | 'video' | 'font', { onProgress, signal }: Sending = {}) {
   return new Promise<{ id: string; name: string }>((resolve, reject) => {
     const x = new XMLHttpRequest(); // fetch cannot tell how much of a body has gone
     const lost = () => reject(new Error('That file could not be added. Is the editor still running?'));
@@ -65,7 +65,7 @@ export function send(file: File, kind: 'image' | 'model' | 'clip' | 'video', { o
 }
 
 /** The same, with a failure shown as a toast. Returns null then. */
-export async function upload(file: File, kind: 'image' | 'model' | 'clip') {
+export async function upload(file: File, kind: 'image' | 'model' | 'clip' | 'font') {
   try {
     return await send(file, kind);
   } catch (e) {
@@ -94,6 +94,7 @@ export function useServer() {
     on('held', (held: Held) => merge({ held }));
     on('taste', (taste: Taste) => merge({ taste }));
     on('plan', (plan: string | null) => merge({ plan }));
+    on('brands', (brands: Brands) => merge({ brands }));
     on('make', (make: Make) => merge({ make }));
     on('problem', (problem: Problem | null) => merge({ problem }));
     on('menu', (menu: Menu) => merge({ menu }));

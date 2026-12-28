@@ -6,14 +6,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mayShow } from './board.mjs';
+import { fillFromSite } from './brand-site.mjs';
+import { createBrands } from './brands.mjs';
 import { createPictures, videoOf } from './films.mjs';
 import { createMaker, loadMake, readBrief, readVideo } from './make.mjs';
+import { webLink } from './pages.mjs';
+import { allowed } from './pro.mjs';
 import { runner } from './proc.mjs';
 import { inside, loadTools } from './project.mjs';
 import { openSession } from './session.mjs';
 import { MAX_MODELS } from './edits.mjs';
 import { createStyles } from './styles.mjs';
 import { createUploads, listFilms, agentsReady } from './start.mjs';
+import { createWatch } from './watch.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.gif': 'image/gif', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json' };
@@ -55,9 +60,9 @@ const readBody = (req) =>
 
 /**
  * Starts the editor on a film (`root`), or on the start screen of a folder (`cwd`) when there is no film yet.
- * `load`, `check` and `make` are replaced in tests.
+ * `load`, `check`, `make` and `watching` are replaced in tests.
  */
-export async function startEditor({ root = null, cwd = root ? path.dirname(root) : process.cwd(), name = '', agent, port = 0, film = null, home = process.env.LAUNCHXD_HOME || path.join(os.homedir(), '.launchxd'), tools, load = (r) => tools ?? loadTools(r), check, make = {}, exporting = {} }) {
+export async function startEditor({ root = null, cwd = root ? path.dirname(root) : process.cwd(), name = '', agent, port = 0, film = null, home = process.env.LAUNCHXD_HOME || path.join(os.homedir(), '.launchxd'), tools, load = (r) => tools ?? loadTools(r), check, make = {}, exporting = {}, watching = {} }) {
   const token = randomBytes(24).toString('base64url');
   const clients = new Set();
   const uploads = createUploads();
@@ -73,6 +78,19 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   const emit = (type, data) => {
     for (const c of clients) c.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
   };
+  const brands = createBrands(home);
+  const brandState = () => {
+    try {
+      return { ...brands.state(), watch: watch.view(), pro: allowed('watch'), problem: null };
+    } catch (e) {
+      return { brands: [], active: null, watch: null, pro: allowed('watch'), problem: e.message };
+    }
+  };
+  const tellBrands = () => emit('brands', brandState());
+  // it starts by itself on the start screen only, never beside a film being made or edited
+  const watch = createWatch({ home, brands, agent, signal: closing.signal, tools: watching, emit: tellBrands, quiet: () => !session && !underWay(), films: () => listFilms(cwd).map((f) => f.title) });
+  /** The brand a new film is for. */
+  const brandOf = (b) => (b.brand ? brands.snapshot(b.brand) : null);
   // what can be typed after a slash and which models there are: asked once for each folder and agent
   const menus = new Map();
   const menuKey = () => `${agent.id} ${agent.account ?? ''} ${session?.root ?? cwd}`;
@@ -100,7 +118,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     menu: menus.get(menuKey()) ?? null,
     problem,
     make: maker?.view() ?? null,
-    ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), styles: styleNames(), skills: agentsReady(cwd), installing, blocked }),
+    ...(session ? { mode: 'film', stage: stageOrigin, ...session.state() } : { mode: 'start', cwd, name, films: listFilms(cwd), styles: styleNames(), brands: brandState(), skills: agentsReady(cwd), installing, blocked }),
   });
   const styleNames = () => {
     try {
@@ -185,11 +203,13 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       if (await checkAgent()) throw new Error(problem.say);
       busy(); // a second press may have come in while that was asked
       if (!agentsReady(cwd)) throw new Error('Install the LaunchXd agents first.');
+      const brand = brandOf(b);
       const brief = readBrief(b, cwd);
+      brief.product ??= brand?.website ?? null;
       const images = (b.images ?? []).slice(0, 12).map((id) => uploads.use(id, 'image'));
       const models = (b.models ?? []).slice(0, MAX_MODELS).map((id) => uploads.use(id, 'model'));
       const clip = b.clip ? uploads.use(b.clip, 'clip') : null;
-      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), images, models, clip });
+      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), images, models, clip, ...(brand ? { brand } : {}) });
       void maker.start();
     },
     // the person's own video: opening it takes no agent, so none has to be signed in
@@ -201,9 +221,10 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       readVideo(b, '', cwd); // refused before the video is taken: an upload can be used once
       const style = b.style ? createStyles(home).get(b.style) : null;
       if (b.style && !style) throw new Error('That style no longer exists.');
+      const brand = brandOf(b);
       const video = uploads.use(b.video, 'video');
       const brief = readVideo(b, path.basename(video), cwd);
-      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video, clip: b.clip ? uploads.use(b.clip, 'clip') : null, look: style?.look ?? null });
+      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video, clip: b.clip ? uploads.use(b.clip, 'clip') : null, look: style?.look ?? null, ...(brand ? { brand } : {}) });
       void maker.start();
     },
     'start/open': async (b) => {
@@ -226,6 +247,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       session = null;
       maker = null;
       renew();
+      watch.auto();
     },
     'start/install': async (b) => {
       if (installing) return;
@@ -241,6 +263,30 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       if (ready || blocked) return { ready };
       throw new Error(`The agents could not be installed. ${r.out ?? ''}`);
     },
+    'brand/save': (b) => {
+      const brand = brands.save(b, { has: uploads.has, take: uploads.use });
+      tellBrands();
+      return { brand };
+    },
+    'brand/use': (b) => {
+      brands.use(b.id);
+      tellBrands();
+      watch.auto();
+    },
+    'brand/remove': (b) => (brands.remove(b.id), tellBrands()),
+    'brand/watching': (b) => (brands.watching(b.id, b), tellBrands()),
+    'brand/fill': async (b) => {
+      const url = webLink(b.website);
+      if (!url) throw new Error('Add the website first.');
+      fs.mkdirSync(home, { recursive: true });
+      return fillFromSite({ url, agent, cwd: home, hold: uploads.hold, signal: closing.signal, get: watching.get });
+    },
+    'competitor/save': (b) => (brands.competitor(b.brand, b), tellBrands()),
+    'competitor/remove': (b) => (brands.dropCompetitor(b.brand, b.id), tellBrands()),
+    'watch/check': () => watch.check(),
+    'idea/save': (b) => watch.save(b.id),
+    'idea/unsave': (b) => watch.unsave(b.id),
+    'idea/dismiss': (b) => watch.dismiss(b.id),
     'make/stop': () => maker?.stop(),
     'make/continue': (b) => {
       if (!maker) throw new Error('There is nothing to continue.');
@@ -343,6 +389,12 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
         if (!file) return deny(404, 'Not found.');
         return sendFile(req, res, file);
       }
+      if (p === '/api/brand/file') {
+        const file = brands.file(url.searchParams.get('brand'), url.searchParams.get('name'));
+        if (!file) return deny(404, 'Not found.');
+        res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        return sendFile(req, res, file);
+      }
       if (p.startsWith('/work/')) {
         const rel = p.slice(6);
         const shown = session && mayShow(rel) ? inside(session.root, rel) : null;
@@ -370,6 +422,8 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
 
   void readMenu();
   void checkAgent().catch(() => {}); // the page opens at once and hears of it
+  watch.auto();
+  const daily = setInterval(() => watch.auto(), 36e5); // left open for days, it still looks once in each
   const beat = setInterval(() => clients.forEach((c) => c.write(': still here\n\n')), 25_000);
 
   return {
@@ -381,7 +435,9 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     build: () => session?.last() ?? null,
     async close() {
       clearInterval(beat);
+      clearInterval(daily);
       closing.abort();
+      await watch.settled();
       maker?.stop();
       await maker?.settled();
       clients.forEach((c) => c.end());

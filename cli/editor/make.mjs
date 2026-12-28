@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readBoard } from './board.mjs';
+import { brandLook, putBrand } from './brands.mjs';
 import { fetchVideo } from './download.mjs';
 import { needFfmpeg } from './ffmpeg.mjs';
 import { keepFile } from './files.mjs';
@@ -162,6 +163,8 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       }
       const move = (f, dir) => (!f || f.startsWith(root + path.sep) ? f : keepFile(f, path.join(root, dir)));
       put({ images: (m.images ?? []).map((f) => move(f, path.join('public', 'brand'))), models: (m.models ?? []).map((f) => move(f, path.join('public', 'models'))), clip: move(m.clip, path.join('refs', 'upload')) });
+      // once: what an agent or the person changed in it since stays
+      if (m.brand && !m.branded) put({ branded: putBrand(root, m.brand) });
       put({ activity: 'Installing packages' });
       const installed = () => {
         try {
@@ -181,7 +184,8 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       const say = (activity, same) => !signal.aborted && put({ activity }, same);
       const { problem } = await (tools.footage ?? readFootage)({ root, original, home, run, say, signal, transcriber: tools.transcriber });
       // an older kit's film has no look.ts: a style can still be used on it once it is open
-      if (m.look && readLook(root)) writeLook(root, m.look);
+      const own = (m.look || m.brand) && readLook(root);
+      if (own) writeLook(root, brandLook(m.look ?? own.look, m.brand, { type: !m.look }));
       put({ activity: 'Opening your video' });
       const b = await hooks.session().build();
       if (!b.ok) throw new Error(b.errors.map((e) => `${e.file ?? ''}${e.line ? `:${e.line}` : ''} ${e.text}`.trim()).join('\n'));

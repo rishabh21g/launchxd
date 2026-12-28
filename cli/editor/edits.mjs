@@ -12,6 +12,7 @@ import { commandPrompt, EDIT_NOTES, editPrompt, pagePrompt, recapLines, repairPr
 import { isReference } from './reference.mjs';
 import { toHear } from './report.mjs';
 import { readLook, writeLook } from './styles.mjs';
+import { BRAND_FILE } from './brands.mjs';
 import { writeJson } from './taste.mjs';
 
 const LOOK = path.join('src', 'films', 'main', 'look.ts');
@@ -264,7 +265,7 @@ export function createEdits({ held = () => false, pages, brief = '', study, fetc
     const recap = (lost) => recapLines(earlier(), { brief: fs.existsSync(path.join(root, 'BRIEF.md')), lost });
     const goesOn = Boolean(sessionId) && (agent.holds?.({ sessionId, saved }) ?? true);
     const took = undone;
-    const promptWith = (recap) => command ?? editPrompt({ ...e, recap, undone: took, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers, kit, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], models: e.models ?? [], study: e.study ?? null, full: Boolean(agent.full), agents: team, called, whole: Boolean(e.whole), problem, notes: fs.existsSync(path.join(root, EDIT_NOTES)) });
+    const promptWith = (recap) => command ?? editPrompt({ ...e, recap, undone: took, recut: recut(), style: Boolean(e.look), look: Boolean(readLook(root)), layers, kit, piece, taste: taste.rules(), skillDir, footage: isVideo(root), links: pages ? given() : [], opened, known: pages?.known() ?? [], images: e.images ?? [], models: e.models ?? [], study: e.study ?? null, full: Boolean(agent.full), agents: team, called, whole: Boolean(e.whole), problem, notes: fs.existsSync(path.join(root, EDIT_NOTES)), brand: fs.existsSync(path.join(root, BRAND_FILE)) });
     if (!command) undone = [];
     let r = await run(promptWith(goesOn ? [] : recap(false)), sessionId);
     // an old session can be gone; start a new one, but only if nothing was written yet. One too long to get through is

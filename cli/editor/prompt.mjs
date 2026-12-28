@@ -149,7 +149,7 @@ export function recapLines(edits, { brief = false, lost = false } = {}) {
   ];
 }
 
-export function editPrompt({ recap = [], images = [], models: solids = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false, look = false, layers = false, kit = null, style = false, agents = [], called = null, whole = false, problem = null, notes = false }) {
+export function editPrompt({ recap = [], images = [], models: solids = [], study = null, request, film, frame, fps, selection, piece, taste, skillDir, footage = false, links = [], opened = [], known = [], full = false, undone = [], recut = false, look = false, layers = false, kit = null, style = false, agents = [], called = null, whole = false, problem = null, notes = false, brand = false }) {
   return [
     'You are editing a film written in React with Remotion. A person is watching it in the LaunchXd editor and wrote to you in its chat.',
     '',
@@ -170,6 +170,7 @@ export function editPrompt({ recap = [], images = [], models: solids = [], study
     ...(agents.length ? agentLines(agents, called, full) : []),
     ...(whole ? wholeLines({ agents, study, problem, full, layers }) : []),
     ...pageLines(links, opened, known, full),
+    ...(brand ? brandLines() : []),
     ...(style ? ['', "The editor has just written the values of one of their saved styles in src/films/main/look.ts. This film does not read that file yet. Make Film.tsx take its grade, captions, title looks, zoom strength and music level from LOOK, turn captions on or off as LOOK.captions.show says, and change nothing else. Do not change the values. If this film's kit has no gradeFilter or fontOf, work the filter and the font out from the values in Film.tsx."] : []),
     '',
     'How to work:',
@@ -187,6 +188,16 @@ export function editPrompt({ recap = [], images = [], models: solids = [], study
     whole ? 'Finish with three or four short plain sentences: what the edit does, what you took out, and what they should listen to or check themselves. No code, no file names.' : 'Finish with one short plain sentence saying what changed, or with your answer. No code, no file names unless they ask.',
   ].join('\n');
 }
+
+/** Their brand, as written into the film by brands.mjs. `making`: the film is still to be made. */
+export const brandLines = (making = false) => [
+  '',
+  "This film is for a brand this person saved. Read brand/BRAND.md before you choose a colour, a font or a look. The request comes first, then the brand, then their taste.",
+  "- src/films/main/brand.ts exports BRAND: its colours, its fonts (ready for fontFamily, an uploaded one is loaded there) and its logo for staticFile. Import it from './brand' and take them from there; do not copy the values or change that file.",
+  '- The logo is used as it is, never redrawn or recoloured.',
+  '- Pictures in refs/brand/ show the feel they like. Look at them, and never show one in the film.',
+  ...(making ? ['- What BRAND.md does not say is yours to decide, so that it fits what it does say.'] : []),
+];
 
 export function tasteLines(rules) {
   if (!rules.length) return [];
@@ -214,7 +225,7 @@ export function suggestPrompt({ edits, rules, dismissed }) {
 const quoted = (tag, text) => [`<${tag}>`, text, `</${tag}>`];
 
 /** The whole job of making a film, for an agent nobody can answer while it works. */
-export function makePrompt({ prompt, product, pages = [], images = [], models: solids = [], footage = null, study, shape, size, length, skill, inspire, taste, root }) {
+export function makePrompt({ prompt, product, pages = [], images = [], models: solids = [], footage = null, study, shape, size, length, skill, inspire, taste, root, brand = null }) {
   const rel = (f) => (f.startsWith(root) ? f.slice(root.length + 1) : f).split('\\').join('/');
   return [
     'Make a finished film in this folder. A person gave the brief below in the LaunchXd editor and is watching the film appear as you write it. They cannot answer questions: decide, and note what you assumed in BRIEF.md.',
@@ -225,6 +236,7 @@ export function makePrompt({ prompt, product, pages = [], images = [], models: s
     ...(footage ? (footage.file ? [...videoLines(footage, skill && `${skill}/references`), '- When the brief asks to edit this video, it is the film: it plays, moving and with its sound, and everything else is made round it. A still of it is not enough.'] : [`The video of ${footage.url} could not be downloaded: ${footage.problem} Say so at the end if the brief needed it.`]) : []),
     ...(images.length ? [`They gave these pictures, already in the film: ${images.map(rel).join(', ')}. Look at each. Show them with staticFile('brand/<file>'). A logo is used as it is, never redrawn.`] : []),
     ...(solids.length ? models(solids.map(rel)) : []),
+    ...(brand ? brandLines(true) : []),
     '',
     `Shape: ${shape}, ${size[0]} x ${size[1]}; it is already set in src/films.ts. Length: ${length === 'auto' ? 'what the story needs, within the skill\'s range for this kind of film' : `about ${length} seconds`}.`,
     '',

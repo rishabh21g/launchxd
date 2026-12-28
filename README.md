@@ -74,6 +74,16 @@ An agent cannot always know which parts to keep. Your own video also gets the us
 
 Press `?` in the editor for all of them. Films made by agents keep their scenes and are changed by asking.
 
+## Save your brand, and see what to post next
+
+Open the **Brand** tab on the start screen:
+
+- **Kit:** your colours, fonts, logo and the way you show things. *Fill from my website* does the first draft. Every new film can start from it.
+- **Competitors:** add their website, YouTube, X, LinkedIn or Instagram. LaunchXd looks once a day when it opens, or when you press *Check now*.
+- **Ideas:** what you could post next, each with the posts behind it. *Make this* writes the brief for you to change.
+
+Competitors and ideas are a preview of LaunchXd Pro, open to everyone for now. [How it works](docs/GUIDE.md#your-brand-and-your-competitors).
+
 ## The agents
 
 | | What it does |

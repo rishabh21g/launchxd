@@ -5,6 +5,7 @@ import { Button } from '@/components/wensity/button';
 import { Select } from '@/components/wensity/select';
 import { Textarea } from '@/components/wensity/text-area';
 import { post, send, upload } from './api';
+import { BrandSelect, useBrandChoice } from './BrandSelect';
 import { Chip } from './Chip';
 import { FileButton } from './FileButton';
 import { isLink, LinkField } from './LinkField';
@@ -32,6 +33,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
   const [error, setError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
   const [style, setStyle] = useState('none');
+  const [brand, setBrand] = useBrandChoice(server.brands);
   const [reference, setReference] = useState('');
   const [clip, setClip] = useState<{ id: string; name: string } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -82,7 +84,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
     setAsked(true);
     if (why || busy || (whole && server.problem)) return;
     setBusy(whole ? 'whole' : 'open');
-    const ok = await post('start/video', { video: video!.id, prompt: prompt.trim() || undefined, name: server.name || undefined, style: style === 'none' ? undefined : style, whole, reference: reference.trim() || undefined, clip: clip?.id });
+    const ok = await post('start/video', { video: video!.id, prompt: prompt.trim() || undefined, name: server.name || undefined, style: style === 'none' ? undefined : style, brand, whole, reference: reference.trim() || undefined, clip: clip?.id });
     if (ok) {
       // the server has taken the file
       setVideo(null);
@@ -168,7 +170,8 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
             </Button>
           ))}
         </div>
-        <div className="px-5 pb-5">
+        <div className={`grid items-start gap-3 px-5 pb-5 ${server.brands.brands.length ? 'sm:grid-cols-[14rem_1fr]' : ''}`}>
+          <BrandSelect brands={server.brands} value={brand} onChange={setBrand} />
           <LinkField icon={IconLink} label="Reference" hint={clip ? 'Its link, if you have it' : 'A post to take the feel of: YouTube, X, LinkedIn or Instagram'} value={reference} onChange={setReference} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t py-3 pr-3 pl-2.5">

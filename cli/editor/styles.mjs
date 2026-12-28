@@ -20,9 +20,9 @@ export const DEFAULT_LOOK = {
 
 // Each check gives back a good value, or undefined for one that cannot be used.
 export const number = (least, most) => (v) => (Number.isFinite(v) ? Math.round(Math.min(most, Math.max(least, v)) * 1000) / 1000 : undefined);
-const oneOf = (...names) => (v) => (names.includes(v) ? v : undefined);
+export const oneOf = (...names) => (v) => (names.includes(v) ? v : undefined);
 const orNull = (check) => (v) => (v === null ? null : check(v));
-const color = (v) => {
+export const color = (v) => {
   if (typeof v !== 'string' || !/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(v)) return undefined;
   // one spelling for one colour, so #FFF and #ffffff are the same choice
   return (v.length < 7 ? v.replace(/[^#]/g, '$&$&') : v).toLowerCase();
@@ -32,7 +32,7 @@ const fillers = (v) => {
   const words = v.filter((w) => typeof w === 'string').map((w) => w.replace(/\s+/g, ' ').trim().toLowerCase());
   return [...new Set(words)].filter((w) => w && w.length <= 24).slice(0, 40);
 };
-const font = oneOf('inter', 'geist', 'mono', 'serif', 'hand');
+export const font = oneOf('inter', 'geist', 'mono', 'serif', 'hand');
 const weight = number(100, 900);
 export const CHECKS = {
   colors: { brand: color, accent: color },

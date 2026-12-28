@@ -150,4 +150,35 @@ type Agents = { /** it works as in a terminal: commands, questions, choices */ f
 export type FilmServer = Agents & { mode: 'film'; online: boolean; make: Make | null; stage: string; project: string; root: string; film: string | null; /** the open film is the person's own video */ footage?: boolean; cut: Cut | null; layers: Layers | null; held?: Held; /** what the agent wrote down: what the film is, for whom, and why it is edited so */ plan?: string | null; /** only for a video cut on the timeline */ styles: Styles | null; build: Build; edits: Edit[]; taste: Taste; pieces: Piece[]; skills: Skill[]; export: Export };
 /** `title` is what it is shown as, and `video` whether there is one to show a picture of. */
 export type StartFilm = { path: string; name: string; title: string; at: number; video: boolean };
-export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: StartFilm[]; styles: { id: string; name: string }[]; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };
+export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make | null; cwd: string; name: string; films: StartFilm[]; styles: { id: string; name: string }[]; brands: Brands; skills: boolean; installing: boolean; /** refused over the findings on skills.sh, until the person decides */ blocked: boolean };
+
+export type KitFont = 'inter' | 'geist' | 'mono' | 'serif' | 'hand';
+export type BrandColors = Record<'brand' | 'accent' | 'ground' | 'ink', string | null>;
+export type Visual = 'product' | 'type' | 'three' | 'footage' | 'drawn';
+export type Channel = 'site' | 'youtube' | 'x' | 'linkedin' | 'instagram';
+export type Competitor = { id: string; name: string; links: Record<Channel, string | null> };
+/** A saved brand (cli/editor/brands.mjs). Files are names, shown from /api/brand/file. */
+export type Brand = {
+  id: string;
+  name: string;
+  website: string | null;
+  about: string;
+  audience: string;
+  colors: BrandColors;
+  fonts: Record<'heading' | 'body', { kit: KitFont; file: string | null }>;
+  logo: string | null;
+  visuals: Visual[];
+  pace: 'calm' | 'steady' | 'fast' | null;
+  notes: string;
+  mood: string[];
+  competitors: Competitor[];
+  /** competitors are looked at once a day by themselves */
+  daily: boolean;
+  /** and on the sites that need their own Chrome */
+  social: boolean;
+};
+export type Idea = { id: string; title: string; why: string; brief: string; place: string | null; shape: 'wide' | 'vertical' | 'square'; status: 'new' | 'saved'; because: { by: string; channel: Channel; url: string; title: string }[] };
+export type Watch = { /** what it is doing, null when it is not looking */ running: string | null; checkedAt: string | null; problem: string | null; sources: { competitor: string; channel: Channel; at: string; problem: string | null; found: number; fresh: number }[]; ideas: Idea[] };
+export type Brands = { brands: Brand[]; active: string | null; watch: Watch | null; /** they have LaunchXd Pro, which everyone does for now */ pro: boolean; problem: string | null };
+/** What an idea fills the form of a new film with. `n` tells one press from the next. */
+export type Draft = { n: number; prompt: string; shape: Idea['shape']; brand: string; /** a video behind the idea, offered as the reference */ video: string | null };

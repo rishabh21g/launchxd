@@ -1,0 +1,98 @@
+import { IconArrowUpRight, IconBookmark, IconBookmarkFilled, IconBulb, IconMovie, IconRefresh, IconUsers, IconX } from '@tabler/icons-react';
+import { Alert } from '@/components/wensity/alert';
+import { Badge } from '@/components/wensity/badge';
+import { Button } from '@/components/wensity/button';
+import { EmptyState } from '@/components/wensity/empty-state';
+import { post } from './api';
+import { CHANNELS } from './Competitors';
+import type { Brand, Draft, Idea, Watch } from './types';
+
+const when = (t: string) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+function IdeaCard({ idea, onMake }: { idea: Idea; onMake: () => void }) {
+  const saved = idea.status === 'saved';
+  return (
+    <li data-surface="panel" className="flex min-w-0 flex-col rounded-lg border p-4">
+      <div className="flex items-start gap-3">
+        <h3 className="min-w-0 flex-1 text-sm font-medium text-pretty">{idea.title}</h3>
+        {idea.place && (
+          <Badge size="sm" variant="neutral">
+            {idea.place}
+          </Badge>
+        )}
+      </div>
+      <p className="mt-1.5 text-sm leading-6 text-muted-foreground select-text">{idea.why}</p>
+      {idea.because.length > 0 && (
+        <ul aria-label="Posts behind it" className="mt-3 flex flex-col gap-1 text-xs">
+          {idea.because.map((b, i) => {
+            const At = CHANNELS.find((c) => c.id === b.channel)?.icon ?? IconArrowUpRight;
+            return (
+              <li key={i} className="min-w-0">
+                <a href={b.url} target="_blank" rel="noreferrer" title={b.title} className="flex items-center gap-1.5 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                  <At className="size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate">
+                    {b.by}: {b.title}
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="mt-auto flex items-center gap-1 pt-4">
+        <Button size="sm" onClick={onMake}>
+          <IconMovie /> Make this
+        </Button>
+        <Button size="sm" variant="ghost" aria-pressed={saved} onClick={() => post(saved ? 'idea/unsave' : 'idea/save', { id: idea.id })}>
+          {saved ? <IconBookmarkFilled /> : <IconBookmark />} {saved ? 'Saved' : 'Save'}
+        </Button>
+        <Button size="sm" variant="ghost" className="ml-auto w-8 px-0" aria-label={`Dismiss ${idea.title}`} title="Dismiss" onClick={() => post('idea/dismiss', { id: idea.id })}>
+          <IconX />
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+/** What the brand could post next, each idea with the posts it answers. */
+export function Ideas({ brand, watch, pro, onCompetitors, onMake }: { brand: Brand; watch: Watch | null; pro: boolean; onCompetitors: () => void; onMake: (draft: Omit<Draft, 'n'>) => void }) {
+  const ideas = [...(watch?.ideas ?? [])].sort((a, b) => Number(b.status === 'saved') - Number(a.status === 'saved'));
+  if (!brand.competitors.length && !ideas.length)
+    return (
+      <EmptyState
+        icon={<IconBulb className="size-8 text-muted-foreground" aria-hidden />}
+        title="No ideas yet"
+        description="They come from what your competitors post."
+        action={
+          <Button size="sm" onClick={onCompetitors}>
+            <IconUsers /> Add a competitor
+          </Button>
+        }
+      />
+    );
+  return (
+    <div className="grid gap-4 p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <p role="status" className="min-w-0 truncate text-xs text-muted-foreground">
+          {watch?.running ?? (watch?.checkedAt ? `Last looked ${when(watch.checkedAt)}` : 'Not looked yet')}
+        </p>
+        <Badge size="sm" variant="neutral">
+          Pro preview
+        </Badge>
+        <Button size="sm" variant="secondary" className="ml-auto" loading={Boolean(watch?.running)} disabled={!pro} onClick={() => post('watch/check')}>
+          {!watch?.running && <IconRefresh />} Check now
+        </Button>
+      </div>
+      {watch?.problem && <Alert variant="warning" title={watch.problem} />}
+      {ideas.length > 0 ? (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {ideas.map((i) => (
+            <IdeaCard key={i.id} idea={i} onMake={() => onMake({ prompt: i.brief, shape: i.shape, brand: brand.id, video: i.because.find((b) => b.channel === 'youtube')?.url ?? null })} />
+          ))}
+        </ul>
+      ) : (
+        !watch?.running && <p className="py-6 text-center text-sm text-muted-foreground">Check now to see what your competitors posted and what you could answer.</p>
+      )}
+    </div>
+  );
+}

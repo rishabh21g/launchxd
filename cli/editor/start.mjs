@@ -12,6 +12,7 @@ import { isFilm } from './project.mjs';
 const KINDS = {
   image: { types: /\.(png|jpe?g|webp|svg|gif|avif)$/i, max: 25e6, say: 'Pictures can be PNG, JPG, WebP, SVG, GIF or AVIF, up to 25 MB.' },
   model: { types: /\.glb$/i, max: 200e6, say: 'A 3D model has to be one GLB file, up to 200 MB. Most 3D programs can export it.' },
+  font: { types: /\.(woff2?|ttf|otf)$/i, max: 10e6, say: 'A font can be WOFF2, WOFF, TTF or OTF, up to 10 MB.' },
   clip: { types: /\.(mp4|mov|webm|m4v|mkv)$/i, max: 600e6, say: 'A clip can be MP4, MOV, WebM or MKV, up to 600 MB.' },
   video: { types: /\.(mp4|mov|webm|m4v|mkv)$/i, max: 4e9, say: 'A video can be MP4, MOV, WebM or MKV, up to 4 GB.' },
 };
@@ -71,6 +72,17 @@ export function createUploads() {
       held.set(id, { file: to, kind });
       return { id, name: safe };
     },
+    /** Holds a file the editor fetched itself, as if it was handed over. */
+    hold(name, kind, bytes) {
+      const id = randomUUID();
+      const to = path.join(base, id, name);
+      fs.mkdirSync(path.dirname(to));
+      fs.writeFileSync(to, bytes);
+      held.set(id, { file: to, kind });
+      return { id, name };
+    },
+    /** Whether a file is still here to be used. */
+    has: (id, kind) => held.get(id)?.kind === kind,
     /** The path of a file handed over earlier; each can be used once. */
     use(id, kind) {
       const f = held.get(id);

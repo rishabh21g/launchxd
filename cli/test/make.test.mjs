@@ -141,6 +141,23 @@ describe('making a film', () => {
     assert.ok(access.write.every((w) => !w.startsWith('scripts') && w !== '**'));
     assert.ok(access.run.every((r) => /^Bash\((node scripts\/\w+\.mjs \*|npx tsc --noEmit)\)$/.test(r)), access.run.join());
   });
+  test('a film for a saved brand has it before the agent starts, as it was then', async () => {
+    const { id } = await (await fetch(`${ed.origin}/api/start/upload?kind=image&name=mark.png`, { method: 'POST', headers: { cookie: ed.cookie, origin: ed.origin, ...raw }, body: 'png' })).json();
+    const { brand } = await ok('brand/save', { name: 'Acme', website: 'acme.com', colors: { brand: '#123456' }, logo: id });
+    steps = [
+      async (o) => {
+        assert.match(fs.readFileSync(path.join(o.cwd, 'src/films/main/brand.ts'), 'utf8'), /#123456/);
+        assert.equal(fs.readFileSync(path.join(o.cwd, 'public/brand/mark.png'), 'utf8'), 'png');
+        await ok('brand/save', { ...brand, colors: { brand: '#654321' } });
+        film()(o);
+      },
+    ];
+    await ok('start/create', { prompt: 'A film', brand: brand.id });
+    const { make } = await status('done');
+    assert.match(runs[0].prompt, /The product: https:\/\/acme\.com[\s\S]*brand\/BRAND\.md/);
+    assert.match(fs.readFileSync(path.join(cwd, make.name, 'src/films/main/brand.ts'), 'utf8'), /#123456/);
+  });
+
   test('the links in the brief are opened before the agent starts', async () => {
     steps = [film()];
     await ok('start/create', { prompt: 'A film about https://gone.example/a.', product: 'acme.com' });

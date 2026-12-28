@@ -1,5 +1,5 @@
 import { IconArrowUp, IconClock, IconCube, IconDeviceMobile, IconDeviceTv, IconLink, IconMovie, IconPhotoPlus, IconSquare, IconUpload, IconWorld, type Icon } from '@tabler/icons-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Alert } from '@/components/wensity/alert';
 import { Button } from '@/components/wensity/button';
@@ -11,7 +11,8 @@ import { post } from './api';
 import { Chip } from './Chip';
 import { FileButton } from './FileButton';
 import { isLink, LinkField } from './LinkField';
-import type { StartServer } from './types';
+import { BrandSelect, useBrandChoice } from './BrandSelect';
+import type { Draft, StartServer } from './types';
 import { shortPath } from './short-path';
 import { useAttachments } from './useAttachments';
 import { useFileDrop } from './useFileDrop';
@@ -32,7 +33,7 @@ const IDEAS = [
 ];
 
 /** A film from a brief, and whatever helps it. */
-export function MakeFilm({ server, active }: { server: StartServer; active: boolean }) {
+export function MakeFilm({ server, active, draft }: { server: StartServer; active: boolean; draft: Draft | null }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState('');
   const [product, setProduct] = useState('');
@@ -41,7 +42,17 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
   const { images, models, clip, adding, add } = held;
   const [shape, setShape] = useState('wide');
   const [length, setLength] = useState('auto');
+  const [brand, setBrand] = useBrandChoice(server.brands);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!draft) return;
+    setPrompt(draft.prompt);
+    setShape(draft.shape);
+    setBrand(draft.brand);
+    box.current?.focus();
+  }, [draft]);
+  // the brand's own site is read when no other is given
+  const site = server.brands.brands.find((b) => b.id === brand)?.website?.replace(/^https?:\/\/(www\.)?|\/$/g, '');
   const makes = canMake(server);
   const why = server.problem
     ? null // said above the form
@@ -61,7 +72,7 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
     setAsked(true);
     if (why || busy || server.problem || !makes) return;
     setBusy(true);
-    const ok = await post('start/create', { prompt, product, reference, shape, length, name: server.name, ...held.ids() });
+    const ok = await post('start/create', { prompt, product, reference, shape, length, brand, name: server.name, ...held.ids() });
     if (ok) held.clear(); // the server has taken the files
     setBusy(false);
   };
@@ -125,10 +136,18 @@ export function MakeFilm({ server, active }: { server: StartServer; active: bool
             {adding && <span className="py-1 text-xs text-muted-foreground">Adding</span>}
           </div>
         )}
-        <div className="grid items-start gap-3 px-5 pb-5 sm:grid-cols-2">
-          <LinkField icon={IconWorld} label="Product" hint="yourproduct.com" value={product} onChange={setProduct} />
+        <div className={`grid items-start gap-3 px-5 pb-5 ${server.brands.brands.length ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+          <BrandSelect brands={server.brands} value={brand} onChange={setBrand} />
+          <LinkField icon={IconWorld} label="Product" hint={site ?? 'yourproduct.com'} value={product} onChange={setProduct} />
           <LinkField icon={IconLink} label="Reference" hint={clip ? 'Its link, if you have it' : 'YouTube, X, LinkedIn or Instagram'} value={reference} onChange={setReference} />
         </div>
+        {draft?.video && !reference && !clip && (
+          <div className="px-5 pb-5">
+            <Button size="sm" variant="ghost" title="Takes its pace and look, never its material" onClick={() => setReference(draft.video!)}>
+              <IconLink /> Use the video behind this idea as the reference
+            </Button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2 border-t py-3 pr-3 pl-2.5">
           <FileButton size="sm" variant="ghost" accept="image/*" multiple onFiles={add}>
             <IconPhotoPlus /> Pictures

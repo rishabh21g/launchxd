@@ -165,6 +165,24 @@ python skills/launchxd-inspire/scripts/match.py study/x-1234567890/dna.json out/
 
 It needs Python 3.10+, NumPy and FFmpeg. `grab.py` uses yt-dlp, from PATH or through `uvx`. It never gets around a paywall, a private account or DRM.
 
+## Your brand and your competitors
+
+Brands are saved in `~/.launchxd/brands.json`, with their files in `~/.launchxd/brands/`, on your computer only.
+
+**In a film.** A film gets a copy of the brand when it is made, so changing the brand later leaves it as it was. `src/films/main/brand.ts` has its colours, fonts and logo, and `brand/BRAND.md` says the rest. A font you upload (WOFF2, WOFF, TTF or OTF) works in films made from a brief. Captions and titles on your own video use the font chosen in the list. Mood pictures are looked at and never shown.
+
+**What is read of a competitor.**
+
+| | How | Sign-in |
+| --- | --- | --- |
+| Website, blog | Its feed, or the posts it links to | No |
+| YouTube | The newest videos and Shorts, with yt-dlp | No |
+| X, LinkedIn, Instagram | The newest posts, in your own Chrome | Yours |
+
+The last three are off until you turn them on for a brand. They need Claude Code with its Chrome extension, open tabs in your Chrome and only read. These sites restrict automated reading and could limit your account, so decide for yourself. A site that turns LaunchXd away is shown as such, and never worked around.
+
+**What it costs.** Reading websites and YouTube costs nothing. Reading in Chrome, and writing ideas, use your agent's plan. By itself it writes ideas only when there is something new. *Look once a day* can be turned off.
+
 ## Tech stack
 
 <p>
