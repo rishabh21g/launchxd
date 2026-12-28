@@ -145,8 +145,14 @@ export type Make = {
 /** What the exported file is like. `film` keeps the film's own size or frame rate; another rate is the nearest the film can give, from below. */
 export type Choices = { size: 'film' | '1440p' | '4k'; fps: '60' | '120' | 'film'; quality: 'high' | 'best' | 'small'; blur: boolean; /** how much of the computer it uses: the video looks the same */ speed: 'auto' | 'fastest' | 'cool' };
 /** How far the whole export is. `left` is in seconds, null while nobody can say, and only a guess while it is `rough`. */
-export type ExportProgress = { step: 'prepare' | 'draw' | 'blur' | 'sound' | 'join'; percent: number; left: number | null; rough: boolean };
-export type Export = { job: { status: 'running' | 'done' | 'failed' | 'stopped'; film: string; file: string | null; error: string | null; at: number; /** null until the first news of it */ progress: ExportProgress | null } | null; folder: string; /** as they were for the last export */ choices: Choices; /** how many browsers draw at once for each speed here, when that is known */ speeds: Record<Choices['speed'], number> | null; browse: boolean };
+export type ExportProgress = { step: 'prepare' | 'draw' | 'blur' | 'shape' | 'sound' | 'join'; percent: number; left: number | null; rough: boolean };
+export type ShapeId = '16x9' | '9x16' | '1x1' | '4x5';
+export type FilmShape = { id: ShapeId; label: string; ratio: [number, number]; /** where it is usually posted */ sites: string };
+/** How a film lies in another shape: it fills it, with the part at `focus` (0 to 1) staying in, or lies whole on a backdrop. */
+export type Fits = Partial<Record<ShapeId, { how: 'fill' | 'backdrop'; focus: number }>>;
+/** One video of an export. `id` is `film` for the film's own shape; `shape` is null when that is none of the usual ones. */
+export type ExportFile = { id: 'film' | ShapeId; shape: ShapeId | null; status: 'waiting' | 'running' | 'done' | 'failed' | 'stopped'; file: string | null; error: string | null };
+export type Export = { shapes: { all: FilmShape[]; /** as they were for the last export */ last: string[]; /** for this film */ fits: Fits }; job: { files: ExportFile[];  status: 'running' | 'done' | 'failed' | 'stopped'; film: string; /** the first that is finished */ file: string | null; error: string | null; at: number; /** null until the first news of it */ progress: ExportProgress | null } | null; folder: string; /** as they were for the last export */ choices: Choices; /** how many browsers draw at once for each speed here, when that is known */ speeds: Record<Choices['speed'], number> | null; browse: boolean };
 /** An agent that can be chosen. `makes` is false when it can edit but not make a film from a brief. */
 export type Agent = { id: string; name: string; makes: boolean };
 type Agents = { /** it works as in a terminal: commands, questions, choices */ full?: boolean; options?: Options | null; menu?: Menu | null; agent: string; agents?: Agent[]; agentId?: string; /** the Claude accounts there are, by folder, and the one in use */ accounts?: { dir: string; name: string }[]; account?: string; problem: Problem | null };

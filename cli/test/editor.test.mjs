@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, afterEach, describe, test } from 'node:test';
 import { chooseAgent, claudeAnswers, claudeArgs, claudeReader, loginCommand } from '../editor/agent.mjs';
-import { choiceFlags, exportRequest, place, readChoices, readFolder, readName, speedsOf } from '../editor/export.mjs';
+import { choiceFlags, exportRequest, overall, place, readChoices, readFolder, readName, speedsOf } from '../editor/export.mjs';
 import { countLines } from '../editor/files.mjs';
 import { plain } from '../editor/plain.mjs';
 import { claudeCommand, runner } from '../editor/proc.mjs';
@@ -581,6 +581,89 @@ describe('exporting', () => {
     assert.deepEqual(exportRequest('export the video at 120 fps'), { ...none, fps: '120' });
     assert.deepEqual(exportRequest('export the video without motion blur.'), { ...none, blur: false });
     for (const t of ['make the title 4k', 'show the logo in 4k', 'render the logo without blur']) assert.equal(exportRequest(t), null, t);
+  });
+  const outsOf = (args) => args.flatMap((a, i) => (a === '--out' ? [args[i + 1]] : a === '--also' ? [args[i + 1].replace(/^\d+x\d+:/, '')] : []));
+  const makeAll = async (args) => outsOf(args).forEach((f) => fs.writeFileSync(path.join(root, f), 'video'));
+  const wide = { film: 'main', name: 'x', width: 1920, height: 1080 };
+  test('several shapes: the film is drawn once for itself and every backdrop, and each file says its shape', async () => {
+    await begin();
+    render = makeAll;
+    const to = temp();
+    fs.writeFileSync(path.join(to, 'x-9x16.mp4'), 'mine');
+    assert.equal((await post('export/start', { ...wide, folder: to, size: '4k', shapes: ['9x16', '16x9', { id: '4x5' }, '9x16'] })).status, 200);
+    const job = await ended();
+    assert.equal(ran.length, 1);
+    assert.deepEqual(ran[0].slice(4), ['--quality', 'high', '--scale', '2', '--also', '1080x1920:out/.export-main-9x16.mp4', '--also', '1080x1350:out/.export-main-4x5.mp4', '--progress', '--out', 'out/.export-main.mp4']);
+    assert.deepEqual(job.files.map((f) => [f.shape, f.status, path.basename(f.file)]), [['16x9', 'done', 'x-16x9.mp4'], ['9x16', 'done', 'x-9x16-2.mp4'], ['4x5', 'done', 'x-4x5.mp4']]);
+    assert.equal(fs.readFileSync(path.join(to, 'x-9x16.mp4'), 'utf8'), 'mine');
+    assert.deepEqual(fs.readdirSync(path.join(root, 'out')), []);
+    assert.deepEqual((await hello()).export.shapes.last, ['film', '9x16', '4x5']);
+    // without its own shape, only the others are made
+    await post('export/start', { ...wide, folder: temp(), shapes: ['1x1'] });
+    assert.deepEqual((await ended()).files.map((f) => path.basename(f.file)), ['x-1x1.mp4']);
+    assert.ok(!ran[1].includes('--out'));
+  });
+  test('only a video of the person’s own can fill a shape: each is drawn by itself, and its crop is kept', async () => {
+    await begin();
+    render = makeAll;
+    const fill = { ...wide, folder: temp(), shapes: ['film', { id: '9x16', how: 'fill', focus: 0.25 }, { id: '1x1', how: 'backdrop' }] };
+    assert.match((await post('export/start', fill)).text, /Only a video of your own/);
+    const cut = path.join(root, 'src', 'films', 'main', 'cut.ts');
+    fs.mkdirSync(path.dirname(cut), { recursive: true });
+    fs.writeFileSync(cut, '');
+    try {
+      await post('export/start', fill);
+      assert.equal((await ended()).status, 'done');
+      assert.equal(ran.length, 2);
+      assert.deepEqual(ran[1].slice(-7), ['--frame', '1080x1920', '--focus', '0.25', '--progress', '--out', 'out/.export-main-9x16.mp4']);
+      assert.deepEqual((await hello()).export.shapes.fits['9x16'], { how: 'fill', focus: 0.25 });
+      // asked for by name alone, as in the chat, it is as it was
+      await post('export/start', { ...wide, folder: temp(), shapes: ['9x16'] });
+      await ended();
+      assert.equal(ran[2][ran[2].indexOf('--focus') + 1], '0.25');
+      // one that fails leaves the others
+      render = async (args) => (args.includes('--frame') ? { ok: false, out: 'Out of memory' } : makeAll(args));
+      await post('export/start', fill);
+      const job = await ended();
+      assert.deepEqual([job.status, job.error, job.files.map((f) => f.status)], ['done', 'Out of memory', ['done', 'failed', 'done']]);
+      // stopped halfway, what is finished stays and nothing more is drawn
+      const before = ran.length;
+      render = async (args) => (args.includes('--frame') ? void (await post('export/stop')) : makeAll(args));
+      await post('export/start', { ...fill, shapes: [...fill.shapes, { id: '4x5', how: 'fill' }] });
+      const half = await ended();
+      assert.equal(half.status, 'stopped');
+      assert.deepEqual(Object.fromEntries(half.files.map((f) => [f.id, f.status])), { film: 'done', '9x16': 'stopped', '1x1': 'done', '4x5': 'stopped' });
+      assert.ok(fs.existsSync(half.file));
+      assert.equal(ran.length, before + 2);
+    } finally {
+      fs.rmSync(cut, { force: true });
+    }
+  });
+  test('refuses shapes it cannot make', async () => {
+    await begin();
+    const b = { ...wide, folder: temp() };
+    for (const [bad, re] of [[{ shapes: [] }, /at least one/], [{ shapes: ['3x2'] }, /not known/], [{ shapes: ['--props'] }, /not known/], [{ shapes: ['1x1'], width: '9;x' }, /size of the film/], [{ shapes: [{ id: '1x1', how: 'stretch' }] }, /filled, or/]]) {
+      const r = await post('export/start', { ...b, ...bad });
+      assert.equal(r.status, 400);
+      assert.match(r.text, re);
+    }
+    assert.equal(ran.length, 0);
+  });
+  test('one percent and one time for all renders, never going back', () => {
+    const renders = [{ weight: 1 }, { weight: 1 }, { weight: 2 }];
+    const at = (i, percent, left) => overall(renders, i, { step: 'draw', percent, left, rough: false }, 10);
+    assert.deepEqual([at(0, 0, null), at(0, 100, 0), at(1, 0, 10), at(2, 100, 0)].map((p) => p.percent), [0, 25, 25, 100]);
+    assert.deepEqual([at(0, 50, 10).left, at(0, 50, 10).rough, at(2, 50, 10).left, at(2, 50, 10).rough], [70, true, 10, false]);
+  });
+  test('shapes can be said in the chat, by name or by site', () => {
+    const none = { folder: null, name: null };
+    assert.deepEqual(exportRequest('export in 9:16 and 1:1'), { ...none, shapes: ['9x16', '1x1'] });
+    assert.deepEqual(exportRequest('Export the video for YouTube and Instagram to ~/Desktop as launch'), { folder: '~/Desktop', name: 'launch', shapes: ['16x9', '9x16'] });
+    assert.deepEqual(exportRequest('export it for Instagram feed, X and TikTok in 4K'), { ...none, size: '4k', shapes: ['16x9', '9x16', '4x5'] });
+    assert.deepEqual(exportRequest('export the video in all shapes, please'), { ...none, shapes: ['16x9', '9x16', '1x1', '4x5'] });
+    assert.deepEqual(exportRequest('export in the 4:5 aspect ratio'), { ...none, shapes: ['4x5'] });
+    assert.deepEqual(exportRequest('export to ~/clips/reels as Launch'), { folder: '~/clips/reels', name: 'Launch' });
+    for (const t of ['make the title square', 'render the logo in 1:1', 'render the logo bigger for instagram', 'export the video for my boss', 'render it in square brackets']) assert.equal(exportRequest(t), null, t);
   });
   test('names and folders', () => {
     const d = temp();

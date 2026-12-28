@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { needFfmpeg } from './ffmpeg.mjs';
 import { runner } from './proc.mjs';
+import { OWN, saidShapes, shapeOfFilm, SHAPES, sizeOf } from './shapes.mjs';
 import { writeJson } from './taste.mjs';
 
 /**
@@ -61,7 +62,7 @@ export function choiceFlags({ size, fps, quality, blur, speed }, short) {
 const SPEEDS = await speedsOf(MASTER);
 
 const MARK = '@progress ';
-const STEPS = ['prepare', 'draw', 'blur', 'sound', 'join'];
+const STEPS = ['prepare', 'draw', 'blur', 'shape', 'sound', 'join'];
 /** What a line of the master's says about how far it is, or null when the line is broken. */
 export function readProgress(text) {
   try {
@@ -81,7 +82,8 @@ function saidChoices(text) {
   take(/,? (?:in|at|with|and) (30|60|120) ?fps(?=[\s,.!?]|$)/i, (v) => ({ fps: v === '30' ? 'film' : v }));
   take(/,? (?:in|at|with|and) (?:the )?(best|highest|max(?:imum)?|high) quality(?=[\s,.!?]|$)/i, (v) => ({ quality: v === 'high' ? 'high' : 'best' }));
   take(/,? (?:without|with no) (motion blur|blur)(?=[\s,.!?]|$)/i, () => ({ blur: false }));
-  return { text, found };
+  const said = saidShapes(text);
+  return { text: said.text, found: said.shapes ? { ...found, shapes: said.shapes } : found };
 }
 
 const PLACES = /^(?:my |the )?(desktop|downloads|documents|movies|videos)(?: folder)?$/i;
@@ -115,7 +117,60 @@ export function place(from, folder, name, ext = '.mp4') {
   }
 }
 
-/** @param hooks { emit, busy(): throws when the film is being changed, ended() } */
+const isSize = (n) => Number.isInteger(n) && n >= 16 && n <= 8192;
+/**
+ * What was asked for as a list of { id, how, focus, size, tag }: each shape once, the film's own first. `kept` is how each was
+ * done the last time, and `video` whether the film is the person's own video: only that can fill a frame of another shape.
+ */
+export function readShapes(b, { kept = {}, video = false } = {}) {
+  const film = { width: Number(b.width), height: Number(b.height) };
+  const known = isSize(film.width) && isSize(film.height);
+  const own = known ? shapeOfFilm(film) : null;
+  const asked = b.shapes === undefined ? [{ id: OWN }] : b.shapes;
+  if (!Array.isArray(asked) || !asked.length) throw new Error('Pick at least one shape.');
+  const list = new Map();
+  for (const a of asked) {
+    const said = typeof a === 'string' ? { id: a } : a;
+    const id = said?.id === own ? OWN : said?.id;
+    if (list.has(id)) continue;
+    if (id === OWN) {
+      list.set(id, { id, how: 'own', tag: own });
+      continue;
+    }
+    if (!SHAPES.some((s) => s.id === id)) throw new Error('That shape is not known.');
+    if (!known) throw new Error('The size of the film is not known yet. Wait until it has loaded.');
+    const how = said.how ?? (video ? kept[id]?.how : null) ?? (video ? 'fill' : 'backdrop');
+    if (how !== 'fill' && how !== 'backdrop') throw new Error('A shape is filled, or has a backdrop.');
+    if (how === 'fill' && !video) throw new Error('Only a video of your own can fill another shape.');
+    const focus = Number(said.focus ?? kept[id]?.focus ?? 0.5);
+    list.set(id, { id, how, focus: Number.isFinite(focus) ? Math.max(0, Math.min(1, focus)) : 0.5, size: sizeOf(id, film), tag: id });
+  }
+  return [...list.values()].sort((x, y) => (y.id === OWN) - (x.id === OWN));
+}
+
+const px = ({ width, height }) => `${width}x${height}`;
+/** The fewest renders for these shapes: the film's own picture once, for itself and every backdrop, then one for each that is filled. */
+export function rendersFor(shapes, raw, film) {
+  const drawn = shapes.filter((s) => s.how !== 'fill');
+  const behind = drawn.filter((s) => s.how === 'backdrop');
+  const renders = [];
+  if (drawn.length) {
+    const own = drawn.find((s) => s.how === 'own');
+    renders.push({ shapes: drawn, weight: 1 + behind.length * 0.15, flags: behind.flatMap((s) => ['--also', `${px(s.size)}:${raw(s)}`]), out: own ? ['--out', raw(own)] : [] });
+  }
+  for (const s of shapes.filter((x) => x.how === 'fill')) renders.push({ shapes: [s], weight: (s.size.width * s.size.height) / (film.width * film.height), flags: ['--frame', px(s.size), '--focus', String(s.focus)], out: ['--out', raw(s)] });
+  return renders;
+}
+/** How far all renders are, from how far render `i` is after `seconds` of it. */
+export function overall(renders, i, progress, seconds) {
+  if (renders.length === 1) return progress;
+  const sum = (list) => list.reduce((n, r) => n + r.weight, 0);
+  const after = sum(renders.slice(i + 1)) / renders[i].weight;
+  const percent = (100 * sum(renders.slice(0, i)) + renders[i].weight * progress.percent) / sum(renders);
+  return { step: progress.step, percent: Math.floor(percent), left: progress.left === null ? null : Math.round(progress.left + (seconds + progress.left) * after), rough: progress.rough || after > 0 };
+}
+
+/** @param hooks { emit, video(film): it is the person's own video, busy(): throws when the film is being changed, ended() } */
 export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.join(os.homedir(), '.launchxd'), hooks, tools = {}, platform = process.platform }) {
   const saved = path.join(home, 'export.json');
   let job = null;
@@ -134,38 +189,85 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
     const usual = path.join(os.homedir(), platform === 'darwin' ? 'Movies' : 'Videos');
     return [last, usual].find((d) => typeof d === 'string' && isFolder(d)) ?? os.homedir();
   };
-  const state = () => ({ job, folder: folder(), choices: readChoices(kept()), speeds: SPEEDS, browse: platform === 'darwin' });
+  // how each shape was done for this film: a crop fits one video only
+  const own = path.join(root, '.launchxd', 'export.json');
+  const fits = () => {
+    try {
+      const read = JSON.parse(fs.readFileSync(own, 'utf8'))?.fits ?? {};
+      return Object.fromEntries(SHAPES.flatMap(({ id }) => (/^(fill|backdrop)$/.test(read[id]?.how) && Number.isFinite(read[id].focus) ? [[id, { how: read[id].how, focus: read[id].focus }]] : [])));
+    } catch {
+      return {}; // no other shape was made of this film
+    }
+  };
+  const lastShapes = () => {
+    const last = kept()?.shapes;
+    const good = Array.isArray(last) ? last.filter((id) => id === OWN || SHAPES.some((s) => s.id === id)) : [];
+    return good.length ? good : [OWN];
+  };
+  const state = () => ({ job, folder: folder(), choices: readChoices(kept()), shapes: { all: SHAPES, last: lastShapes(), fits: fits() }, speeds: SPEEDS, browse: platform === 'darwin' });
   const put = (next) => {
     job = next;
     hooks.emit('export', state());
   };
+  /** Changes the rows of these shapes; the first finished video is the one that is shown. */
+  const mark = (shapes, change) => {
+    const files = job.files.map((f) => (shapes.some((s) => s.id === f.id) ? { ...f, ...change(f) } : f));
+    put({ ...job, files, file: files.find((f) => f.file)?.file ?? null });
+  };
 
-  const render = async (film, to, name, flags) => {
+  const render = async (film, size, shapes, to, name, flags) => {
     const { signal } = ctl;
     const run = tools.run ?? runner(signal, root);
     // not out/<film>.mp4, which may be a video the person or an agent made
-    const raw = path.join('out', `.export-${film}.mp4`);
-    const full = path.join(root, raw);
-    let over = false;
-    const line = (text) => {
-      if (!text.startsWith(MARK)) return false;
-      // a line can still come after the end or a stop: it must not change what the job is by then
-      const progress = over || signal.aborted ? null : readProgress(text);
-      if (progress) put({ ...job, progress });
-      return true;
+    const raw = (s) => path.join('out', `.export-${film}${s.id === OWN ? '' : `-${s.id}`}.mp4`);
+    const full = (s) => path.join(root, raw(s));
+    // one video of the film's own shape is called what the person typed; of several, each says its shape
+    const called = (s) => (s.tag && (shapes.length > 1 || s.id !== OWN) ? `${name}-${s.tag}` : name);
+    const renders = rendersFor(shapes, raw, size);
+    const one = async (r, i) => {
+      let over = false;
+      const begun = Date.now();
+      const line = (text) => {
+        if (!text.startsWith(MARK)) return false;
+        // a line can still come after the end or a stop: it must not change what the job is by then
+        const progress = over || signal.aborted ? null : readProgress(text);
+        if (progress) put({ ...job, progress: overall(renders, i, progress, (Date.now() - begun) / 1000) });
+        return true;
+      };
+      mark(r.shapes, () => ({ status: 'running' }));
+      try {
+        const made = await run(process.execPath, [MASTER, '--film', film, ...flags, ...r.flags, '--progress', ...r.out], { line, tidy: true }); // its browsers are in groups of their own, which only it can end
+        over = true;
+        if (signal.aborted) return;
+        if (!made.ok || !r.shapes.some((s) => fs.existsSync(full(s)))) throw new Error(made.out || 'The film could not be rendered.');
+        for (const s of r.shapes) {
+          try {
+            if (!fs.existsSync(full(s))) throw new Error('The film could not be rendered.');
+            const file = place(full(s), to, called(s));
+            mark([s], () => ({ status: 'done', file }));
+          } catch (e) {
+            mark([s], () => ({ status: 'failed', error: e.message }));
+          }
+        }
+      } catch (e) {
+        if (!signal.aborted) mark(r.shapes, () => ({ status: 'failed', error: e.message }));
+      } finally {
+        over = true;
+        for (const s of r.shapes) fs.rmSync(full(s), { force: true });
+      }
     };
     try {
       await (tools.ffmpeg ?? needFfmpeg)(run);
-      const r = await run(process.execPath, [MASTER, '--film', film, ...flags, '--progress', '--out', raw], { line, tidy: true }); // its browsers are in groups of their own, which only it can end
-      over = true;
-      if (signal.aborted) return put({ ...job, status: 'stopped' });
-      if (!r.ok || !fs.existsSync(full)) throw new Error(r.out || 'The film could not be rendered.');
-      put({ ...job, status: 'done', file: place(full, to, name) });
+      for (const [i, r] of renders.entries()) if (!signal.aborted) await one(r, i);
+      if (signal.aborted) {
+        mark(shapes, (f) => (f.status === 'done' || f.status === 'failed' ? {} : { status: 'stopped' }));
+        return put({ ...job, status: 'stopped' });
+      }
+      put({ ...job, status: job.file ? 'done' : 'failed', error: job.files.find((f) => f.error)?.error ?? null });
     } catch (e) {
-      put(signal.aborted ? { ...job, status: 'stopped' } : { ...job, status: 'failed', error: e.message });
-    } finally {
-      over = true;
-      fs.rmSync(full, { force: true });
+      const status = signal.aborted ? 'stopped' : 'failed';
+      mark(shapes, () => ({ status }));
+      put({ ...job, status, error: signal.aborted ? null : e.message });
     }
   };
 
@@ -180,13 +282,22 @@ export function createExporter({ root, home = process.env.LAUNCHXD_HOME || path.
       const to = readFolder(b.folder);
       const name = readName(b.name);
       const choices = readChoices({ ...kept(), ...b });
-      writeJson(saved, { folder: to, ...choices });
+      const last = fits();
+      const shapes = readShapes(b, { kept: last, video: hooks.video?.(film) ?? false });
+      writeJson(saved, { folder: to, ...choices, shapes: b.shapes === undefined ? lastShapes() : shapes.map((s) => s.id) });
+      const chosen = shapes.filter((s) => s.id !== OWN);
+      if (chosen.length) {
+        fs.mkdirSync(path.dirname(own), { recursive: true });
+        writeJson(own, { fits: { ...last, ...Object.fromEntries(chosen.map(({ id, how, focus }) => [id, { how, focus }])) } });
+      }
+      const size = { width: Number(b.width), height: Number(b.height) };
+      const short = Number(b.short ?? Math.min(size.width, size.height));
       ctl = new AbortController();
-      going = Promise.resolve().then(() => render(film, to, name, choiceFlags(choices, Number(b.short)))).finally(() => {
+      going = Promise.resolve().then(() => render(film, size, shapes, to, name, choiceFlags(choices, short))).finally(() => {
         going = null;
         hooks.ended();
       });
-      put({ status: 'running', film, file: null, error: null, at: Date.now(), progress: null });
+      put({ status: 'running', film, file: null, files: shapes.map((s) => ({ id: s.id, shape: s.tag, status: 'waiting', file: null, error: null })), error: null, at: Date.now(), progress: null });
     },
     stop: () => ctl?.abort(),
     /** The Mac's own folder window. The browser cannot tell a page where a folder is. */

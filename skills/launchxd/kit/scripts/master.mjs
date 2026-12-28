@@ -4,6 +4,7 @@
 //   node scripts/master.mjs [--film main] [--out out/main.mp4] [--range 0-199] [--muted] [--fast]
 //                          [--scale 2] [--fps 120 | --own-fps] [--quality small|high|best]
 //                          [--speed auto|fastest|cool] [--progress]
+//                          [--also 1080x1920:out/tall.mp4 ...] [--frame 1080x1920 [--focus 0.5]]
 //
 // Smooth motion: 60 pictures a second from a 30 fps film, drawn and not guessed (see master.tsx), and a camera's shutter
 // blur on every picture where something moves: 8 moments of it averaged. --fast leaves the blur out. So does a film that
@@ -13,6 +14,9 @@
 // that is not over the aim: 24 and 30 give 120, 25 gives 100 (and 50 for 60). It is never under the film's own.
 // --speed says how much of the computer to use, never how good the video is: auto draws in two browsers at once where there
 // is room, fastest in up to four, cool in one. --progress prints how far the export is, for a program to read.
+// --also makes one more video in another shape from the same pictures: the whole film over a blurred copy of itself. It can
+// be given several times; without --out only those are made. --frame lays the film out in another frame instead, which only
+// a person's own video is made for: it fills the frame, and --focus (0 to 1) says which part of it stays in.
 // Uses only Node and FFmpeg beside the film's own Remotion, so the editor can run its copy on a film with an older kit.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -118,11 +122,11 @@ export function evenlySpaced(times, count) {
 }
 
 /** What each piece of work takes, in the time of drawing one picture (measured on a 14 s film at 1080p). */
-const COST = { prepare: 100, blend: 0.4, sound: 0.4, join: 0.05 };
+const COST = { prepare: 100, blend: 0.4, sound: 0.4, join: 0.05, shape: 0.6 };
 /**
  * How far an export is. `at` counts what is known and done: `pictures` in the video, `moving` of them (null until that is
  * known: three quarters are assumed, as a wait that turns out shorter is the better surprise), `blur` and `sound` wanted or not, and the work so far: `prepared`, `drawn`, `moments`, `blended`,
- * `heard` (0 to 1). `seconds` is how long the work after the preparation has taken. `before` is the last answer: only what is
+ * `heard` (0 to 1), `shaped` of the `shapes` that are encoded once more. `seconds` is how long the work after the preparation has taken. `before` is the last answer: only what is
  * left of the percent is shared out over what is left of the work, so new knowledge or a second try never takes it back.
  */
 export function estimate(at, seconds = 0, before = { percent: 0, done: 0 }) {
@@ -130,8 +134,8 @@ export function estimate(at, seconds = 0, before = { percent: 0, done: 0 }) {
   const { pictures } = at;
   if (!pictures) return { ...before, left: null, rough };
   const moving = at.blur ? (at.moving ?? pictures * 0.75) : 0;
-  const all = pictures + moving * SAMPLES + (moving ? pictures * COST.blend : 0) + (at.sound ? pictures * COST.sound : 0) + pictures * COST.join;
-  const made = at.drawn + at.moments + at.blended * COST.blend + at.heard * pictures * COST.sound;
+  const all = pictures + moving * SAMPLES + (moving ? pictures * COST.blend : 0) + (at.sound ? pictures * COST.sound : 0) + pictures * COST.join + (at.shapes ?? 0) * pictures * COST.shape;
+  const made = at.drawn + at.moments + at.blended * COST.blend + at.heard * pictures * COST.sound + (at.shaped ?? 0) * COST.shape;
   const total = all + COST.prepare;
   const done = Math.min(total, made + (at.prepared ? COST.prepare : 0));
   const step = Math.max(0, done - before.done);
@@ -217,8 +221,7 @@ export async function changesIn(file) {
 async function blend(plain, moments, runs, out, crf, count) {
   const { width, height, r_frame_rate: rate } = streamOf(plain);
   const size = (width * height * 3) / 2;
-  const colour = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
-  const enc = start('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${width}x${height}`, '-r', rate, ...colour, '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), '-pix_fmt', 'yuv420p', ...colour, out], ['pipe', 'ignore', 'inherit']);
+  const enc = start('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${width}x${height}`, '-r', rate, ...COLOUR, '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), '-pix_fmt', 'yuv420p', ...COLOUR, out], ['pipe', 'ignore', 'inherit']);
   enc.stdin.on('error', () => {}); // its exit code says why
   const blurred = pictures(moments, `tmix=frames=${SAMPLES},select='eq(mod(n,${SAMPLES}),${SAMPLES - 1})'`, 'yuv420p', size);
   let i = 0, r = 0;
@@ -232,6 +235,28 @@ async function blend(plain, moments, runs, out, crf, count) {
   }
   enc.stdin.end();
   if ((await enc.ended) !== 0) fail('the video could not be encoded');
+}
+
+const COLOUR = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
+/**
+ * `video` encoded once more. With a `size` of another shape the whole picture is kept, in the middle of a soft and slightly
+ * darker copy of itself that fills the frame. The copy is blurred small: it is quicker, and cannot be told apart.
+ */
+export async function reshape(video, out, { size, crf = 14, count = () => {} } = {}) {
+  let filter = 'null';
+  if (size) {
+    const { width: W, height: H } = size;
+    const [w, h] = [W, H].map((n) => Math.max(2, Math.round(n / 16) * 2));
+    const back = `scale=${w}:${h}:force_original_aspect_ratio=increase:flags=area,crop=${w}:${h},gblur=sigma=${(Math.min(w, h) * 0.05).toFixed(2)}:steps=3,lutyuv=y='16+(val-16)*0.82',scale=${W}:${H}:flags=bicubic,setsar=1`;
+    filter = `split[a][b];[b]${back}[back];[a]scale=${W}:${H}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1[film];[back][film]overlay=(W-w)/2:(H-h)/2`;
+  }
+  const line = (l) => {
+    const n = /^frame=\s*(\d+)/.exec(l);
+    if (n) count(Number(n[1]));
+    return /^\w+=/.test(l);
+  };
+  await run('ffmpeg', ['-v', 'error', '-y', '-progress', 'pipe:1', '-i', video, '-an', '-filter_complex', `[0:v]${filter},format=yuv420p[v]`, '-map', '[v]', '-fps_mode', 'passthrough', '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), ...COLOUR, '-video_track_timescale', '90000', out], { line });
+  return out;
 }
 
 /** Picture from `video`, sound from `audioSrc` laid on the picture's own start time, loudness -16 LUFS / -1.5 dBTP. */
@@ -317,9 +342,10 @@ export function smoothJoins(wav, seconds, ms = 4) {
 }
 
 /** Renders a film of the project in this folder to `out`. `range` is in the film's own frames, "0-199". */
-export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, range, muted = false, fast = false, scale = 1, fps = 60, ownFps = false, quality = 'high', speed = 'auto', progress }) {
+export async function renderMaster({ film = 'main', also = [], frame, focus = 0.5, out = also.length ? null : `out/${film}.mp4`, range, muted = false, fast = false, scale = 1, fps = 60, ownFps = false, quality = 'high', speed = 'auto', progress }) {
   if (!(scale >= 1 && scale <= 4)) fail('--scale needs a number from 1 to 4');
   if (!(fps >= 1 && fps <= 120)) fail('--fps needs a number from 1 to 120');
+  if (!(focus >= 0 && focus <= 1)) fail('--focus needs a number from 0 to 1');
   const { crf, jpeg } = QUALITY[quality] ?? fail(`--quality is one of ${Object.keys(QUALITY).join(', ')}`);
   if (!SPEEDS.includes(speed)) fail(`--speed is one of ${SPEEDS.join(', ')}`);
   const m = range === undefined ? null : (/^(\d+)-(\d+)$/.exec(range) ?? fail('--range needs the first and last frame, such as 0-199'));
@@ -333,16 +359,16 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
     fail('Remotion is not installed here: run npm install in the film project first.');
   }
   fs.mkdirSync('out', { recursive: true });
-  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+  for (const o of [...(out ? [out] : []), ...also.map((a) => a.out)]) fs.mkdirSync(path.dirname(path.resolve(o)), { recursive: true });
   const work = path.join('out', `.master-${process.pid}`);
   const entry = `${work}.tsx`; // beside src/, as scripts/ is: its import of ../src/films holds
-  const clean = () => {
+  const tidy = () => {
     fs.rmSync(work, { recursive: true, force: true });
     fs.rmSync(entry, { force: true });
   };
   process.once('exit', () => {
     live.forEach((c) => signal(c, 'SIGINT'));
-    clean();
+    tidy();
   });
   // stopped from outside, alone or with its group: what it started ends first, so nothing is written after the cleaning
   for (const [name, code] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]]) process.on(name, () => (stopping ??= end(live).then(() => process.exit(code))));
@@ -353,7 +379,7 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
   const flags = remotionFlags();
   // tabs asked for by number are tabs of one browser, whatever the speed
   const browsers = process.env.LAUNCHXD_CONCURRENCY ? 1 : browsersFor(speed, { scale });
-  const at = { pictures: 0, moving: null, blur: !fast, sound: !muted, prepared: false, drawn: 0, moments: 0, blended: 0, heard: 0 };
+  const at = { pictures: 0, moving: null, blur: !fast, sound: !muted, prepared: false, drawn: 0, moments: 0, blended: 0, heard: 0, shapes: also.length && also.length + (out ? 1 : 0), shaped: 0 };
   const { show, finish } = reporter(progress, at);
   /** Reads Remotion's count of the pictures it has drawn. */
   const counting = (each) => (l) => {
@@ -361,7 +387,7 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
     if (c) each(Number(c[1]), Number(c[2]));
     return Boolean(c);
   };
-  const base = { film, own: ownFps, aim: fps, ...(m ? { range: [Number(m[1]), Number(m[2])] } : {}) };
+  const base = { film, own: ownFps, aim: fps, ...(frame ? { frame, focus } : {}), ...(m ? { range: [Number(m[1]), Number(m[2])] } : {}) };
   const props = (name, extra) => {
     fs.writeFileSync(file(name), JSON.stringify({ ...base, ...extra }));
     return `--props=${file(name)}`;
@@ -409,7 +435,8 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
     at.prepared = true;
     show('draw');
     // what is encoded again starts from a cleaner copy
-    let silent = await picture('plain', fast ? crf : Math.min(8, crf), plain, at.pictures, 1, (n, total) => {
+    const clean = Math.min(8, crf);
+    let silent = await picture('plain', fast && !also.length ? crf : clean, plain, at.pictures, 1, (n, total) => {
       Object.assign(at, { drawn: n, pictures: total });
       show();
     });
@@ -421,15 +448,27 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
         at.moments = n;
         show();
       });
-      await blend(silent, moments, runs, file('blended.mp4'), crf, (n) => {
+      await blend(silent, moments, runs, file('blended.mp4'), also.length ? clean : crf, (n) => {
         at.blended = n;
         show();
       });
       silent = file('blended.mp4');
     }
+    let outs = [{ video: silent, out }];
+    if (also.length) {
+      show('shape');
+      const jobs = [...(out ? [{ out }] : []), ...also];
+      outs = [];
+      for (const [i, { out: to, size }] of jobs.entries()) {
+        // a film drawn larger has larger shapes too
+        const large = size && { width: Math.round((size.width * scale) / 2) * 2, height: Math.round((size.height * scale) / 2) * 2 };
+        const video = await reshape(silent, file(`shape-${i}.mp4`), { size: large, crf, count: (n) => ((at.shaped = i * at.pictures + Math.min(n, at.pictures)), show()) });
+        outs.push({ video, out: to });
+      }
+    }
     if (muted) {
       show('join');
-      await run('ffmpeg', ['-v', 'error', '-y', '-i', silent, '-c', 'copy', '-movflags', '+faststart', out]);
+      for (const o of outs) await run('ffmpeg', ['-v', 'error', '-y', '-i', o.video, '-c', 'copy', '-movflags', '+faststart', o.out]);
     } else {
       show('sound');
       const line = counting((n, total) => {
@@ -446,11 +485,11 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
         }
       }
       show('join');
-      await loudMux(silent, file('sound.wav'), out);
+      for (const o of outs) await loudMux(o.video, file('sound.wav'), o.out);
     }
   } finally {
     await stopping; // it ends this program, with the right code and no error to read
-    clean();
+    tidy();
   }
   finish();
   return out;
@@ -459,8 +498,17 @@ export async function renderMaster({ film = 'main', out = `out/${film}.mp4`, ran
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const opt = (name) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
+  const size = (text) => {
+    const [, width, height] = /^(\d+)x(\d+)$/.exec(text ?? '') ?? fail('a size is written as 1080x1920');
+    return { width: Number(width), height: Number(height) };
+  };
   try {
-    await renderMaster({ film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast'), scale: Number(opt('scale') ?? 1), fps: Number(opt('fps') ?? 60), ownFps: args.includes('--own-fps'), quality: opt('quality'), speed: opt('speed'), progress: args.includes('--progress') ? (p) => console.log(`@progress ${JSON.stringify(p)}`) : undefined });
+    const also = args.flatMap((a, i) => {
+      if (a !== '--also') return [];
+      const [, wanted, to] = /^(\d+x\d+):(.+)$/.exec(args[i + 1] ?? '') ?? fail('--also needs a size and a file, such as 1080x1920:out/tall.mp4');
+      return [{ size: size(wanted), out: to }];
+    });
+    await renderMaster({ also, frame: args.includes('--frame') ? size(opt('frame')) : undefined, focus: Number(opt('focus') ?? 0.5), film: opt('film'), out: opt('out'), range: opt('range'), muted: args.includes('--muted'), fast: args.includes('--fast'), scale: Number(opt('scale') ?? 1), fps: Number(opt('fps') ?? 60), ownFps: args.includes('--own-fps'), quality: opt('quality'), speed: opt('speed'), progress: args.includes('--progress') ? (p) => console.log(`@progress ${JSON.stringify(p)}`) : undefined });
   } catch (e) {
     console.error(e.message);
     process.exit(1);

@@ -58,6 +58,15 @@ const presence = (frame: number, spans: readonly Span[], inF: number, outF: numb
 };
 
 /**
+ * A point of the film's own frame (0..1) as a transform-origin. An export that lays the film out in another frame cuts
+ * the picture's sides off, and says how in these variables; without them this is the point itself.
+ */
+const pointAt = (x: number, y: number) => {
+  const side = (n: number, size: string, off: string) => `clamp(0%, ${n * 100}% * var(--film-${size}, 1) - var(--film-${off}, 0%), 100%)`;
+  return `${side(x, 'wide', 'left')} ${side(y, 'high', 'top')}`;
+};
+
+/**
  * A push into the picture between two source seconds: it eases in over `into` seconds, holds, and eases back out over
  * the last `out` seconds. Wrap the footage; nest one in another for several. `x`, `y` (0..1 of the frame) is the point
  * the push goes to: it stays where it is, so an edge never shows. `out={0}` ends in a cut.
@@ -78,7 +87,7 @@ export const Zoom: React.FC<{
   const { p } = presence(frame, filmSpans(cut, from, to, fps), into * fps, out * fps, ease.glide, ease.glide);
   return (
     <AbsoluteFill style={{ overflow: 'hidden' }}>
-      <AbsoluteFill style={{ transform: `scale(${logScale(1, scale, p)})`, transformOrigin: `${x * 100}% ${y * 100}%` }}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{ transform: `scale(${logScale(1, scale, p)})`, transformOrigin: pointAt(x, y) }}>{children}</AbsoluteFill>
     </AbsoluteFill>
   );
 };

@@ -7,15 +7,17 @@ import { Input } from '@/components/wensity/input';
 import { Select } from '@/components/wensity/select';
 import { Switch } from '@/components/wensity/switch';
 import { post } from './api';
-import { longer, since } from './export-words';
+import { ended, longer, since, videos } from './export-words';
 import { Exporting } from './Exporting';
-import type { Choices, Film, FilmServer } from './types';
+import { ExportShapes } from './ExportShapes';
+import { rowsFor, type ShapeRow, ticked } from './shapes';
+import type { Choices, Film, FilmServer, Fits, ShapeId } from './types';
 
 /** What a message in the chat already said about the export. */
-export type Asked = ({ folder: string | null; name: string | null } & Partial<Choices>) | null;
+export type Asked = ({ folder: string | null; name: string | null; shapes?: ShapeId[] } & Partial<Choices>) | null;
 export const videoName = (project: string, film: string) => (film === 'main' ? project : `${project}-${film}`);
 
-type Props = { asked: Asked; server: FilmServer; film: Film | null; blocked: boolean; /** an edit is running: the choices can be made, and it can start after it */ editing: boolean; open: boolean; onOpen: (open: boolean) => void; /** opens the thumbnails instead */ onThumbnails: () => void };
+type Props = { asked: Asked; server: FilmServer; film: Film | null; /** where the film is now: that picture is shown in each shape */ frame: number; blocked: boolean; /** an edit is running: the choices can be made, and it can start after it */ editing: boolean; open: boolean; onOpen: (open: boolean) => void; /** opens the thumbnails instead */ onThumbnails: () => void };
 
 const LARGER = [{ value: '1440p', label: '1440p', short: 1440 }, { value: '4k', label: '4K', short: 2160 }];
 const QUALITY = [
@@ -25,15 +27,26 @@ const QUALITY = [
 ];
 
 /** Asks what the video is like and where it goes, then renders it. It goes on when the window is closed. */
-export function ExportButton({ server, film, blocked, editing, open, onOpen, onThumbnails, asked }: Props) {
+export function ExportButton({ server, film, frame, blocked, editing, open, onOpen, onThumbnails, asked }: Props) {
   const { job, folder: usual, choices: last, speeds, browse } = server.export;
+  const { all, last: lastShapes, fits: lastFits } = server.export.shapes;
   const running = job?.status === 'running';
   const [folder, setFolder] = useState(usual);
   const [name, setName] = useState('');
   const [choices, setChoices] = useState(last);
   const choose = (patch: object) => setChoices((c) => ({ ...c, ...patch }));
+  const rows = film ? rowsFor(all, film) : [];
+  const [on, setOn] = useState<ShapeRow['id'][]>(['film']);
+  const [fits, setFits] = useState<Fits>({});
+  const [shown, setShown] = useState<ShapeRow['id']>('film');
+  const [still, setStill] = useState(0);
+  const fills = Boolean(server.footage && film?.film === 'main');
+  const others = on.filter((id): id is ShapeId => id !== 'film');
+  const howOf = (id: ShapeId) => (fills ? (fits[id] ?? { how: 'fill' as const, focus: 0.5 }) : { how: 'backdrop' as const, focus: 0.5 });
+  // each shape that is filled is drawn by itself; the others share one drawing
+  const drawings = others.filter((id) => howOf(id).how === 'fill').length + (on.includes('film') || others.some((id) => howOf(id).how === 'backdrop') ? 1 : 0);
   // a camera has blurred the person's own video already, and took only so many pictures of it: more of them move only what is on top
-  const blurs = !(server.footage && film?.film === 'main');
+  const blurs = !fills;
   const short = film ? Math.min(film.width, film.height) : 1080;
   const sizes = [{ value: 'film', label: `${short}p` }, ...LARGER.filter((s) => s.short > short)];
   const own = film?.fps ?? 30;
@@ -68,25 +81,30 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, onT
     openedAt.current = performance.now();
     setFolder(asked?.folder ?? usual);
     setName(asked?.name ?? videoName(server.project, film.film));
-    const { folder: _, name: __, ...said } = asked ?? {};
+    const { folder: _, name: __, shapes, ...said } = asked ?? {};
+    const start = ticked(rows, all, shapes ?? lastShapes, film);
+    setOn(start.length ? start : ['film']);
+    setShown(start.find((id) => id !== 'film') ?? 'film');
+    setFits(lastFits);
+    setStill(frame);
     setChoices({ ...last, ...said });
   }, [open, film?.film]);
 
   const was = useRef(running);
   useEffect(() => {
-    if (was.current && job?.status === 'done') {
-      toast.success('Your video is ready.', { description: job.file, duration: 15_000, action: { label: 'Show file', onClick: () => void post('export/reveal') }, cancel: { label: 'Thumbnail', onClick: onThumbnails } });
-      onOpen(false);
-    }
-    if (was.current && job?.status === 'failed') toast.error('The video could not be exported.', { description: job.error?.slice(-300), duration: 15_000 });
+    const end = was.current && job && !running ? ended(job.status, job.files.filter((f) => f.file).length, job.files.length) : null;
+    if (end && job?.file) {
+      (end.good ? toast.success : toast.warning)(end.text, { description: end.good ? job.file : job.error?.slice(-300), duration: 15_000, action: { label: 'Show file', onClick: () => void post('export/reveal') }, cancel: { label: 'Thumbnail', onClick: onThumbnails } });
+      if (job.status === 'done') onOpen(false);
+    } else if (end) toast.error(end.text, { description: job?.error?.slice(-300), duration: 15_000 });
     was.current = running;
   }, [job?.status]);
 
   const start = async () => {
     // the Enter that sent “export the video” from the chat is not an answer to where it should go
-    if (busy || running || blocked || editing || performance.now() - openedAt.current < 500) return;
+    if (busy || running || !on.length || blocked || editing || performance.now() - openedAt.current < 500) return;
     setBusy(true);
-    await post('export/start', { film: film?.film, short, folder, name, ...choices });
+    await post('export/start', { film: film?.film, width: film?.width, height: film?.height, folder, name, ...choices, shapes: on.map((id) => (id === 'film' ? { id } : { id, ...howOf(id) })) });
     setBusy(false);
   };
   const pick = async () => {
@@ -105,7 +123,7 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, onT
       <Dialog open={open && Boolean(film)} onOpenChange={onOpen}>
         <DialogContent variant="scrollable">
           <DialogHeader>
-            <DialogTitle>{running ? 'Exporting your video' : 'Export the video'}</DialogTitle>
+            <DialogTitle>{running ? job.files.length > 1 ? 'Exporting your videos' : 'Exporting your video' : 'Export the video'}</DialogTitle>
             <DialogDescription>{running ? 'You can close this and keep looking around. Edits wait until it is done.' : blocked ? 'The film is not ready to export yet.' : editing ? 'It can start when the edit that is running is done.' : 'A long film can take many minutes, and 4K or 120 fps much longer.'}</DialogDescription>
           </DialogHeader>
           <form
@@ -117,7 +135,7 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, onT
           >
             {running ? (
               <DialogScrollBody>
-                <Exporting job={job} />
+                <Exporting job={job} all={all} />
               </DialogScrollBody>
             ) : (
               <DialogScrollBody className="flex flex-col gap-4">
@@ -130,6 +148,8 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, onT
                   )}
                 </div>
                 <Input label="Name" leftIcon={<IconMovie />} rightIcon={<span className="text-xs">.mp4</span>} autoComplete="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
+                {film && <ExportShapes rows={rows} film={film} fills={fills} on={on} onChange={setOn} fits={fits} onFit={(id, fit) => setFits((f) => ({ ...f, [id]: fit }))} shown={shown} onShow={setShown} stage={server.stage} build={server.build.id} frame={still} />}
+                {drawings > 1 && <p className="text-xs text-muted-foreground">Each shape that is filled is drawn by itself, so this takes up to {drawings} times as long as one.</p>}
                 <div className="grid grid-cols-2 gap-x-2 gap-y-4">
                   <Select label="Size" options={sizes} value={has(sizes, choices.size)} onValueChange={(size) => choose({ size })} />
                   <Select label="Frame rate" contentClassName="min-w-[18rem]" options={rates} value={rate} onValueChange={(fps) => choose({ fps })} />
@@ -153,8 +173,8 @@ export function ExportButton({ server, film, blocked, editing, open, onOpen, onT
                   <IconPlayerStopFilled /> Stop
                 </Button>
               ) : (
-                <Button type="submit" loading={busy} disabled={blocked || editing || !folder.trim() || !name.trim()}>
-                  {!busy && <IconUpload />} Export
+                <Button type="submit" loading={busy} disabled={blocked || editing || !on.length || !folder.trim() || !name.trim()}>
+                  {!busy && <IconUpload />} Export{on.length > 1 && ` ${videos(on.length)}`}
                 </Button>
               )}
             </DialogFooter>

@@ -45,7 +45,7 @@ That is all. It installs the eight agents, then opens the start screen in your b
 
 **Have a video already?** Choose *Edit a video*, drop it in, and say what to do: "cut the pauses", "add captions", "zoom in when I say the price". Your file is copied and never changed.
 
-When it is ready, press Export, or type "export the video", and choose where to save it. Films are 60 fps with motion blur, so a long one can take many minutes.
+When it is ready, press Export, or type "export the video", and choose where to save it. Films are 60 fps with motion blur, so a long one can take many minutes. Tick more shapes (16:9, 9:16, 1:1, 4:5) to get a file for each in one export.
 
 You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org) (`brew install ffmpeg` on a Mac) and [Claude Code](https://claude.com/claude-code), signed in. If you only want to edit, [Codex](https://developers.openai.com/codex/cli) works too: switch at the top of the editor. It runs on your machine and uses your own account. [More than one account?](cli/README.md#more-than-one-claude-account)
 

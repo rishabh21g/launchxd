@@ -150,7 +150,7 @@ export function Editor({ server }: { server: FilmServer }) {
       // asked for the video in words: with a folder it starts at once, without one the window asks
       const { folder, name, ...choices } = ok.export as NonNullable<Asked>;
       const said = { ...choices, folder, name: name ?? videoName(server.project, film.film) };
-      if (folder && !making && (await post('export/start', { film: film.film, short: Math.min(film.width, film.height), ...said }))) return true;
+      if (folder && !making && (await post('export/start', { film: film.film, width: film.width, height: film.height, ...said }))) return true;
       setAsked(said);
       setExporting(true);
       return true;
@@ -184,7 +184,7 @@ export function Editor({ server }: { server: FilmServer }) {
         </Button>
         <AgentPicker server={server} />
         <IconAction label="Keyboard shortcuts" keys={['?']} onClick={() => setHelp(true)}><IconKeyboard /></IconAction>
-        <ExportButton server={server} film={film} blocked={Boolean(making) || !server.build.ok} editing={editing} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} onThumbnails={() => (setExporting(false), setThumbs(true))} asked={asked} />
+        <ExportButton server={server} film={film} frame={stage.frame} blocked={Boolean(making) || !server.build.ok} editing={editing} open={exporting} onOpen={(o) => (setAsked(null), setExporting(o))} onThumbnails={() => (setExporting(false), setThumbs(true))} asked={asked} />
         <IconAction label={open.side ? 'Hide the controls' : 'Show the controls'} keys={[']']} pressed={open.side} onClick={() => toggle(side)}><IconLayoutSidebarRight /></IconAction>
       </header>
       <Thumbnails server={server} film={film} busy={locked ?? (editing ? 'New ones can be made when the edit that is running is done.' : null)} open={thumbs} onOpen={setThumbs} onAsk={(t) => send(t, null)} />

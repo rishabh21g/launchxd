@@ -201,6 +201,7 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     tools: exporting,
     hooks: {
       emit,
+      video: (id) => id === 'main' && isVideo(root),
       busy: () => {
         if (making()) throw new Error('The film is still being made. Export it when it is done.');
         if (edits.busy()) throw new Error('An edit is running. Wait for it, or stop it first.');

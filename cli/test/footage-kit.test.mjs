@@ -261,6 +261,17 @@ test('layers are drawn over joins, not when hidden or cut out, and zooms that me
   // two at once multiply: never smaller than the frame, and gone when both are over
   const two = [zoom('a', 1, 4), zoom('b', 3, 6, { x: 0.1 })];
   assert.deepEqual([45, 105, 150, 180].map((f) => scales(film(two, all, f))), [[2], [2, 2], [2], []]);
+  // it goes to its own point; in a frame that cuts the sides off, to where that point is now, and never outside it
+  const goesTo = (x, vars = {}) => {
+    const [, origin] = /transform-origin:(clamp\(.*?100%\) clamp\(.*?100%\))/.exec(film([zoom('a', 1, 4, { x, y: 0.5 })], all, 45));
+    return origin.split(/(?<=100%\)) /).map((side) => {
+      const [, point, size, plain, off, none] = /^clamp\(0%, ([\d.]+)% \* var\((--[\w-]+), ([\d.]+)\) - var\((--[\w-]+), ([\d.]+)%\), 100%\)$/.exec(side);
+      return Math.round(Math.max(0, Math.min(100, point * (vars[size] ?? plain) - (vars[off] ?? none))));
+    });
+  };
+  assert.deepEqual(goesTo(0.3), [30, 50]);
+  const middle = { '--film-wide': 2, '--film-left': 50 };
+  assert.deepEqual([0.5, 0.6, 0.1].map((x) => goesTo(x, middle)), [[50, 50], [70, 50], [0, 50]]);
   // the part that is moved in front plays its layer again from its start
   const moved = [{ from: 4, to: 6 }, { from: 0, to: 4 }];
   assert.match(film([clock], moved, 10), /<i>at 10 10 60<\/i>/);

@@ -4,8 +4,8 @@ import React from 'react';
 import { Composition, getInputProps, Internals, registerRoot, Sequence, useCurrentFrame } from 'remotion';
 import { FILMS } from '../src/films';
 
-type Props = { film?: string; range?: [number, number]; /** runs of pictures to draw, first and last */ runs?: [number, number][]; samples?: number; /** pictures a second to come as near to as the film can, from below */ aim?: number; /** the film's own frame rate instead */ own?: boolean };
-const { film: id = 'main', range, runs, samples = 1, aim = 60, own } = getInputProps() as Props;
+type Props = { film?: string; range?: [number, number]; /** runs of pictures to draw, first and last */ runs?: [number, number][]; samples?: number; /** pictures a second to come as near to as the film can, from below */ aim?: number; /** the film's own frame rate instead */ own?: boolean; /** another frame to lay the film out in, which its footage fills */ frame?: { width: number; height: number }; /** which part of the footage stays in, 0 to 1 along the side that is cut off */ focus?: number };
+const { film: id = 'main', range, runs, samples = 1, aim = 60, own, frame, focus = 0.5 } = getInputProps() as Props;
 const film = FILMS[id];
 if (!film) throw new Error(`no film named ${id} in src/films.ts`);
 
@@ -15,6 +15,14 @@ const times = own ? 1 : Math.max(1, Math.floor(aim / film.fps));
 const SHUTTER = 0.5;
 const [first, last] = range ?? [0, film.duration - 1];
 const pictures = (runs ?? [[0, (last - first + 1) * times - 1]]).flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i));
+
+const its = { width: film.width ?? 1920, height: film.height ?? 1080 };
+const size = frame ?? its;
+/** How the footage lies in another frame: moved to the focus, and told to the kit's Zoom. The editor's preview does the same (stage/entry.js). */
+const cover = Math.max(size.width / its.width, size.height / its.height);
+const [wide, high] = [(its.width * cover) / size.width, (its.height * cover) / size.height];
+const placed = `:root{--film-wide:${wide};--film-high:${high};--film-left:${focus * (wide - 1) * 100}%;--film-top:${focus * (high - 1) * 100}%}
+img[style*="object-fit: cover"],video[style*="object-fit: cover"]{object-position:${focus * 100}% ${focus * 100}%}`;
 
 const I = Internals as any;
 const Master: React.FC = () => {
@@ -33,6 +41,7 @@ const Master: React.FC = () => {
         <I.TimelineContext.Provider value={clock}>
           <I.AbsoluteTimeContext.Provider value={clock}>
             <Sequence layout="none" durationInFrames={film.duration}>
+              {frame && <style>{placed}</style>}
               <Film />
             </Sequence>
           </I.AbsoluteTimeContext.Provider>
@@ -42,7 +51,6 @@ const Master: React.FC = () => {
   );
 };
 
-const size = { width: film.width ?? 1920, height: film.height ?? 1080 };
 registerRoot(() => (
   <>
     <Composition id="Master" component={Master} durationInFrames={pictures.length * samples} fps={film.fps * times} {...size} />

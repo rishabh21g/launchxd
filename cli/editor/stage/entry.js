@@ -231,4 +231,41 @@ const Preview = () => {
     errorFallback: () => null,
   });
 };
-createRoot(root).render(h(params.has('preview') ? Preview : App));
+
+/**
+ * One picture of the film in the frame of another shape, as the export makes it: `fill` lays the film out in that frame,
+ * else the whole picture lies on a soft copy of itself. The page sends the shape, the frame and the focus.
+ */
+const Still = () => {
+  const [m, setM] = React.useState(null);
+  React.useEffect(() => {
+    const on = (e) => e.origin === page && e.data?.type === 'still' && setM(e.data);
+    addEventListener('message', on);
+    send('still-ready');
+    return () => removeEventListener('message', on);
+  }, []);
+  if (!m) return null;
+  const at = Math.max(0, Math.min(film.duration - 1, m.frame));
+  const picture = (frame, style) => h('div', { style: { position: 'absolute', ...style } }, h(Player, {
+    key: `${at}-${frame.width}x${frame.height}`,
+    component: film.component, durationInFrames: film.duration, fps: film.fps, compositionWidth: frame.width, compositionHeight: frame.height,
+    initialFrame: at, initiallyMuted: true, numberOfSharedAudioTags: 0, style: { width: '100%', height: '100%', pointerEvents: 'none' }, errorFallback: () => null,
+  }));
+  if (m.fill) {
+    // the same as in the export: see master.tsx
+    const cover = Math.max(m.width / size.width, m.height / size.height);
+    const [wide, high] = [(size.width * cover) / m.width, (size.height * cover) / m.height];
+    const css = `:root{--film-wide:${wide};--film-high:${high};--film-left:${m.focus * (wide - 1) * 100}%;--film-top:${m.focus * (high - 1) * 100}%}
+img[style*="object-fit: cover"],video[style*="object-fit: cover"]{object-position:${m.focus * 100}% ${m.focus * 100}%}`;
+    return h(React.Fragment, null, h('style', null, css), picture(m, { inset: 0 }));
+  }
+  // the parts of the frame the film takes, whole inside it and covering it, in percent
+  const place = (pickSide) => {
+    const k = pickSide(m.width / size.width, m.height / size.height);
+    const [w, t] = [(100 * size.width * k) / m.width, (100 * size.height * k) / m.height];
+    return { width: `${w}%`, height: `${t}%`, left: `${(100 - w) / 2}%`, top: `${(100 - t) / 2}%` };
+  };
+  const own = Math.abs((m.width * size.height) / (m.height * size.width) - 1) < 0.01;
+  return h(React.Fragment, null, !own && picture(size, { ...place(Math.max), filter: 'blur(5vmin) brightness(0.82)' }), picture(size, place(Math.min)));
+};
+createRoot(root).render(h(params.has('still') ? Still : params.has('preview') ? Preview : App));
