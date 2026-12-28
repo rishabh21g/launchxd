@@ -6,7 +6,8 @@ import { Input } from '@/components/wensity/input';
 import { Switch } from '@/components/wensity/switch';
 import { post } from './api';
 import { isLink, LinkField } from './LinkField';
-import type { Brand, Channel, Competitor, Watch } from './types';
+import { Sources } from './Source';
+import type { Brand, Channel, Competitor, Research, Watch } from './types';
 
 export const CHANNELS: { id: Channel; label: string; hint: string; icon: Icon; own?: boolean }[] = [
   { id: 'site', label: 'Website or blog', hint: 'competitor.com/blog', icon: IconWorld },
@@ -96,11 +97,109 @@ function Row({ brand, competitor, watch, onEdit }: { brand: Brand; competitor: C
   );
 }
 
+/** Those the research found. None is watched before the person adds it. */
+function Suggested({ brand, found }: { brand: Brand; found: Research['suggested'] }) {
+  const [adding, setAdding] = useState<string | null>(null);
+  const add = async (c: Research['suggested'][number]) => {
+    setAdding(c.name);
+    await post('competitor/save', { brand: brand.id, name: c.name, links: c.links });
+    setAdding(null);
+  };
+  return (
+    <section aria-label="Suggested competitors" className="border-b p-5">
+      <h3 className="text-sm font-medium">Found for you</h3>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        {found.map((c) => (
+          <li key={c.name} data-surface="panel" className="flex min-w-0 flex-col gap-2 rounded-lg border p-4">
+            <div className="flex items-center gap-2">
+              <h4 className="min-w-0 flex-1 truncate text-sm font-medium">{c.name}</h4>
+              {CHANNELS.map(({ id, label, icon: At }) => {
+                const link = c.links[id];
+                return (
+                  link && (
+                    <a key={id} href={link} target="_blank" rel="noreferrer" aria-label={`${c.name}, ${label}`} title={label} className="text-muted-foreground hover:text-foreground">
+                      <At className="size-4" aria-hidden />
+                    </a>
+                  )
+                );
+              })}
+            </div>
+            <p className="text-sm leading-6 text-muted-foreground select-text">{c.why}</p>
+            <div>
+              <Sources sources={c.sources} />
+            </div>
+            <div className="mt-auto flex gap-1 pt-2">
+              <Button size="sm" loading={adding === c.name} disabled={Boolean(adding)} onClick={() => add(c)}>
+                {adding !== c.name && <IconPlus />} Add
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => post('research/dismiss', { id: brand.id, site: c.links.site })}>
+                Not a competitor
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const count = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+
+/** How the brand and the others post: what was counted, and what the agent makes of it. */
+function Posting({ posting }: { posting: NonNullable<Research['posting']> }) {
+  return (
+    <section aria-label="How you all post" className="grid gap-4 border-t p-5">
+      <h3 className="text-sm font-medium">How you all post</h3>
+      <ul className="grid gap-2 text-xs">
+        {posting.sources.map((s) => {
+          const channel = CHANNELS.find((c) => c.id === s.channel)!;
+          const At = channel.icon;
+          return (
+            <li key={`${s.name} ${s.url}`} className="flex items-start gap-2">
+              <At className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-label={channel.label} />
+              <a href={s.url} target="_blank" rel="noreferrer" className="w-32 shrink-0 truncate underline-offset-4 hover:underline">
+                {s.own ? `${s.name} (you)` : s.name}
+              </a>
+              <span className="min-w-0 text-muted-foreground tabular-nums select-text">
+                {s.problem ?? (s.posts ? [s.perWeek !== null && (s.perWeek < 1 ? 'less than one a week' : `about ${s.perWeek} a week`), s.usualViews !== null && `usually ${count.format(s.usualViews)} views`, s.last && `last on ${new Date(s.last).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`].filter(Boolean).join(', ') || `${s.posts} posts read` : 'No posts found')}
+                {s.best.map((b) => (
+                  <a key={b.url} href={b.url} target="_blank" rel="noreferrer" className="block truncate underline-offset-4 hover:text-foreground hover:underline">
+                    Did well: {b.title} ({count.format(b.views ?? 0)})
+                  </a>
+                ))}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {posting.others.map((o) => (
+        <div key={o.name} className="text-sm leading-6">
+          <h4 className="font-medium">{o.name}</h4>
+          <p className="text-muted-foreground select-text">
+            {o.how} {o.works}
+          </p>
+        </div>
+      ))}
+      {posting.gaps.length > 0 && (
+        <div className="text-sm leading-6">
+          <h4 className="font-medium">Where there is room</h4>
+          <ul className="grid list-disc gap-1 pl-4 text-muted-foreground select-text">
+            {posting.gaps.map((g) => (
+              <li key={g}>{g}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Whom the brand competes with, and what the last look found at each. */
-export function Competitors({ brand, watch }: { brand: Brand; watch: Watch | null }) {
+export function Competitors({ brand, watch, research }: { brand: Brand; watch: Watch | null; research: Research | null }) {
   const [open, setOpen] = useState<string | null>(null);
   const done = () => setOpen(null);
-  if (!brand.competitors.length && !open)
+  const found = research?.suggested ?? [];
+  if (!brand.competitors.length && !open && !found.length && !research?.posting)
     return (
       <EmptyState
         icon={<IconUsers className="size-8 text-muted-foreground" aria-hidden />}
@@ -115,6 +214,7 @@ export function Competitors({ brand, watch }: { brand: Brand; watch: Watch | nul
     );
   return (
     <div>
+      {found.length > 0 && <Suggested brand={brand} found={found} />}
       <ul className="divide-y">
         {brand.competitors.map((c) => (
           <li key={c.id}>{open === c.id ? <Form brand={brand.id} competitor={c} onDone={done} /> : <Row brand={brand} competitor={c} watch={watch} onEdit={() => setOpen(c.id)} />}</li>
@@ -132,6 +232,7 @@ export function Competitors({ brand, watch }: { brand: Brand; watch: Watch | nul
           </Button>
         </div>
       )}
+      {research?.posting && <Posting posting={research.posting} />}
       <div className="grid gap-4 border-t p-5">
         <Switch label="Look once a day" description="When LaunchXd opens. New posts use a little of your agent’s plan." checked={brand.daily} onCheckedChange={(daily) => post('brand/watching', { id: brand.id, daily })} />
         <Switch

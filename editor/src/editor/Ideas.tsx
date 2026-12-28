@@ -1,10 +1,13 @@
-import { IconArrowUpRight, IconBookmark, IconBookmarkFilled, IconBulb, IconMovie, IconRefresh, IconUsers, IconX } from '@tabler/icons-react';
+import { IconBookmark, IconBookmarkFilled, IconBulb, IconCopy, IconMovie, IconRefresh, IconUsers, IconWorld, IconX } from '@tabler/icons-react';
+import { toast } from 'sonner';
 import { Alert } from '@/components/wensity/alert';
 import { Badge } from '@/components/wensity/badge';
 import { Button } from '@/components/wensity/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/wensity/collapsible';
 import { EmptyState } from '@/components/wensity/empty-state';
 import { post } from './api';
 import { CHANNELS } from './Competitors';
+import { IconAction } from './IconAction';
 import type { Brand, Draft, Idea, Watch } from './types';
 
 const when = (t: string) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -21,11 +24,31 @@ function IdeaCard({ idea, onMake }: { idea: Idea; onMake: () => void }) {
           </Badge>
         )}
       </div>
+      {idea.format && <p className="mt-0.5 text-xs text-muted-foreground">{idea.format}</p>}
       <p className="mt-1.5 text-sm leading-6 text-muted-foreground select-text">{idea.why}</p>
+      {idea.hook && (
+        <p className="mt-3 border-l-2 border-primary pl-3 text-sm leading-6 select-text">
+          <span className="sr-only">Opens with: </span>
+          {idea.hook}
+        </p>
+      )}
+      {idea.caption && (
+        <Collapsible className="mt-3">
+          <CollapsibleTrigger>
+            <span className="text-xs">Text to post with it</span>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="flex items-start gap-1 pt-2">
+              <p className="min-w-0 flex-1 text-sm leading-6 whitespace-pre-line text-muted-foreground select-text">{idea.caption}</p>
+              <IconAction label="Copy the text" onClick={() => navigator.clipboard.writeText(idea.caption!).then(() => toast.success('Copied.'), () => toast.error('It could not be copied.'))}><IconCopy /></IconAction>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
       {idea.because.length > 0 && (
-        <ul aria-label="Posts behind it" className="mt-3 flex flex-col gap-1 text-xs">
+        <ul aria-label="What is behind it" className="mt-3 flex flex-col gap-1 text-xs">
           {idea.because.map((b, i) => {
-            const At = CHANNELS.find((c) => c.id === b.channel)?.icon ?? IconArrowUpRight;
+            const At = CHANNELS.find((c) => c.id === b.channel)?.icon ?? IconWorld;
             return (
               <li key={i} className="min-w-0">
                 <a href={b.url} target="_blank" rel="noreferrer" title={b.title} className="flex items-center gap-1.5 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
@@ -62,7 +85,7 @@ export function Ideas({ brand, watch, pro, onCompetitors, onMake }: { brand: Bra
       <EmptyState
         icon={<IconBulb className="size-8 text-muted-foreground" aria-hidden />}
         title="No ideas yet"
-        description="They come from what your competitors post."
+        description="Research your brand, or add a competitor and see what they post."
         action={
           <Button size="sm" onClick={onCompetitors}>
             <IconUsers /> Add a competitor

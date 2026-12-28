@@ -5,25 +5,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CHANNELS } from './brands.mjs';
 import { ideasPrompt, readIdeas } from './ideas.mjs';
+import { each, takeLock } from './lock.mjs';
+import { profileLines } from './brand-profile.mjs';
 import { allowed, needPro } from './pro.mjs';
 import { readSource, SOCIAL } from './sources.mjs';
 import { writeJson } from './taste.mjs';
 
 const DAY = 864e5;
-const STALE = 15 * 60_000; // a lock is touched after every source; one this old was left by an editor that ended
 const AT_ONCE = 4;
 const [MOST_ITEMS, MOST_IDEAS, TO_AGENT] = [300, 60, 60];
 
 const idOf = (competitor, channel, p) => createHash('sha256').update([competitor, channel, p.url, ...(p.page ? [p.title, p.text] : [])].join('\n')).digest('hex').slice(0, 12);
 const sources = (brand) => brand.competitors.flatMap((c) => Object.keys(CHANNELS).filter((k) => c.links[k]).map((channel) => ({ competitor: c.id, by: c.name, channel, url: c.links[channel] })));
-
-/** Does `work` on every one of `list`, at most `n` at once. */
-async function each(list, n, work) {
-  const left = [...list];
-  await Promise.all(Array.from({ length: Math.min(n, left.length) }, async () => {
-    while (left.length) await work(left.shift());
-  }));
-}
 
 /**
  * @param quiet says whether a look may start by itself now
@@ -59,30 +52,8 @@ export function createWatch({ home, brands, agent, emit, quiet, films, signal, t
     return !triedAt || Date.now() - Date.parse(triedAt) >= DAY;
   };
 
-  /** One look at a time for a brand, also when two editors are open. Null when another has it. */
-  const lock = (id) => {
-    const at = path.join(brands.folder(id), 'watch.lock');
-    const mine = `${process.pid} ${Math.random()}`;
-    fs.mkdirSync(path.dirname(at), { recursive: true });
-    try {
-      if (Date.now() - fs.statSync(at).mtimeMs > STALE) fs.rmSync(at, { force: true });
-    } catch {
-      // there is none
-    }
-    try {
-      fs.writeFileSync(at, mine, { flag: 'wx' });
-    } catch {
-      return null;
-    }
-    const held = () => {
-      try {
-        return fs.readFileSync(at, 'utf8') === mine;
-      } catch {
-        return false;
-      }
-    };
-    return { touch: () => held() && fs.utimesSync(at, new Date(), new Date()), free: () => held() && fs.rmSync(at, { force: true }) };
-  };
+  /** One look at a time for a brand, and none beside a research of it (research.mjs). */
+  const lock = (id) => takeLock(path.join(brands.folder(id), 'watch.lock'));
 
   const say = (activity) => {
     if (!now || now.activity === activity) return;
@@ -90,6 +61,12 @@ export function createWatch({ home, brands, agent, emit, quiet, films, signal, t
     emit();
   };
 
+  const withIdeas = (fresh, ideas) => {
+    const all = [...fresh, ...ideas];
+    // the oldest go first, and what they saved never goes
+    let room = MOST_IDEAS - all.filter((i) => i.status === 'saved').length;
+    return all.filter((i) => i.status === 'saved' || room-- > 0);
+  };
   const think = async (id) => {
     const brand = brands.get(id);
     if (!brand) return;
@@ -100,16 +77,11 @@ export function createWatch({ home, brands, agent, emit, quiet, films, signal, t
     say('Thinking of what you could post');
     const problem = await agent.problem?.();
     if (problem) throw new Error(problem.say);
-    const r = await agent.run({ prompt: ideasPrompt({ brand, items, films: films(), past: d.ideas.map((i) => i.title) }), cwd: brands.folder(id), tools: false, signal });
+    const r = await agent.run({ prompt: ideasPrompt({ brand, profile: profileLines(brand.profile), items, films: films(), past: d.ideas.map((i) => i.title) }), cwd: brands.folder(id), tools: false, signal });
     if (signal.aborted) return;
     if (!r.ok) throw new Error(r.error ?? 'The agent gave no answer.');
     const fresh = readIdeas(r.text, items);
-    update(id, (x) => {
-      const all = [...fresh, ...x.ideas];
-      // the oldest go first, and what they saved never goes
-      let room = MOST_IDEAS - all.filter((i) => i.status === 'saved').length;
-      Object.assign(x, { ideas: all.filter((i) => i.status === 'saved' || room-- > 0), pending: false, items: x.items.map(({ fresh: _, ...i }) => i) });
-    });
+    update(id, (x) => Object.assign(x, { ideas: withIdeas(fresh, x.ideas), pending: false, items: x.items.map(({ fresh: _, ...i }) => i) }));
   };
 
   const look = async (brand, asked, held) => {
@@ -150,7 +122,7 @@ export function createWatch({ home, brands, agent, emit, quiet, films, signal, t
   const start = (brand, asked) => {
     const held = lock(brand.id);
     if (!held) {
-      if (asked) throw new Error('Another LaunchXd window is looking already.');
+      if (asked) throw new Error('Another LaunchXd window, or a research of this brand, is looking already.');
       return;
     }
     // the other window may have looked just before
@@ -189,7 +161,7 @@ export function createWatch({ home, brands, agent, emit, quiet, films, signal, t
         checkedAt: d.checkedAt,
         problem: d.problem,
         sources: d.sources.map(({ competitor, channel, at, problem, found, fresh }) => ({ competitor, channel, at, problem, found, fresh })),
-        ideas: d.ideas.filter((i) => i.status !== 'dismissed').map((i) => ({ ...i, because: i.because.flatMap((x) => (items.has(x) ? [items.get(x)] : [])).map(({ by, channel, url, title }) => ({ by, channel, url, title })) })),
+        ideas: d.ideas.filter((i) => i.status !== 'dismissed').map((i) => ({ ...i, because: [...i.because.flatMap((x) => (items.has(x) ? [items.get(x)] : [])).map(({ by, channel, url, title }) => ({ by, channel, url, title })), ...(i.sources ?? [])] })),
       };
     },
     /** The person asked for one now. */
@@ -211,6 +183,11 @@ export function createWatch({ home, brands, agent, emit, quiet, films, signal, t
         return; // a broken file is told where brands are shown
       }
       if (brand?.daily && sources(brand).some((s) => brand.social || !SOCIAL.includes(s.channel)) && due(brand)) start(brand, false);
+    },
+    /** Puts ideas of another making with the rest, and gives all there are. */
+    add(id, ideas = []) {
+      if (ideas.length) update(id, (d) => (d.ideas = withIdeas(ideas, d.ideas)));
+      return read(id).ideas;
     },
     save: (id) => change(id, 'saved'),
     unsave: (id) => change(id, 'new'),

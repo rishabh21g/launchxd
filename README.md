@@ -78,9 +78,13 @@ Press `?` in the editor for all of them. Films made by agents keep their scenes 
 
 Open the **Brand** tab on the start screen:
 
-- **Kit:** your colours, fonts, logo and the way you show things. *Fill from my website* does the first draft. Every new film can start from it.
-- **Competitors:** add their website, YouTube, X, LinkedIn or Instagram. LaunchXd looks once a day when it opens, or when you press *Check now*.
-- **Ideas:** what you could post next, each with the posts behind it. *Make this* writes the brief for you to change.
+- **Research my brand:** give your website, and LaunchXd reads it in a hidden browser and searches the web for the rest. It takes a few minutes and uses your Claude plan. What you change by hand is kept when you run it again.
+- **Kit:** your colours and what each is for, borders, corners, shadows, type, logos, pictures and share card. Every new film can start from it.
+- **Audience:** the problem you solve, your ideal customers, where you stand and how you speak. Each part shows its sources, or says it is a guess.
+- **Competitors:** those the research found, for you to add, and how you all post. Add your own with their website, YouTube, X, LinkedIn or Instagram. LaunchXd looks once a day when it opens, or when you press *Check now*.
+- **Ideas:** what you could post next, each with an opening line, the text to post and what is behind it. *Make this* writes the brief for you to change.
+
+Editing a video you recorded? Pick one of your brand's **themes** in *Controls* to change its colours, fonts, words and grade in one click.
 
 Competitors and ideas are a preview of LaunchXd Pro, open to everyone for now. [How it works](docs/GUIDE.md#your-brand-and-your-competitors).
 

@@ -1,5 +1,5 @@
-import { IconDeviceFloppy, IconEye, IconInfoCircle, IconPalette, IconPhotoPlus, IconTrash, IconTypography, IconUpload, IconWand, IconWorld, type Icon } from '@tabler/icons-react';
-import { type ReactNode, useState } from 'react';
+import { IconDeviceFloppy, IconEye, IconInfoCircle, IconPalette, IconPhotoPlus, IconTrash, IconTypography, IconTelescope, IconUpload, IconWorld, type Icon } from '@tabler/icons-react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/wensity/button';
 import { ColorPicker } from '@/components/wensity/color-picker';
@@ -10,6 +10,7 @@ import { post, upload } from './api';
 import { Chip } from './Chip';
 import { FileButton } from './FileButton';
 import { isLink, LinkField } from './LinkField';
+import { fileOf, SiteDesign } from './SiteDesign';
 import type { Brand, BrandColors, KitFont, Visual } from './types';
 
 const FONTS: { value: KitFont; label: string }[] = [
@@ -57,7 +58,12 @@ const formOf = (b: Brand | null): Form => ({
   notes: b?.notes ?? '',
   mood: b?.mood.map((m) => ({ id: m, name: m })) ?? [],
 });
-type Filled = Pick<Brand, 'name' | 'about' | 'audience' | 'colors' | 'visuals' | 'notes'> & { fonts: Record<'heading' | 'body', KitFont>; siteFonts: string[]; logo: Held | null };
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The form with what is new in the brand, and with what the person typed since it was saved left as it is. */
+const merged = (form: Form, was: Form, next: Form): Form => {
+  const one = <T extends object>(f: T, w: T, n: T) => Object.fromEntries(Object.keys(f).map((k) => [k, same(f[k as keyof T], w[k as keyof T]) ? n[k as keyof T] : f[k as keyof T]])) as T;
+  return { ...one(form, was, next), colors: one(form.colors, was.colors, next.colors), kit: one(form.kit, was.kit, next.kit), files: one(form.files, was.files, next.files) };
+};
 
 const Part = ({ icon: At, title, children }: { icon: Icon; title: string; children: ReactNode }) => (
   <section aria-label={title} className="grid gap-4 border-b p-5">
@@ -69,13 +75,20 @@ const Part = ({ icon: At, title, children }: { icon: Icon; title: string; childr
 );
 
 /** How a brand looks and speaks. Films made for it start from this. */
-export function BrandKit({ brand, canFill, onSaved, onCancel }: { brand: Brand | null; canFill: boolean; onSaved: () => void; onCancel?: () => void }) {
+export function BrandKit({ brand, canResearch, onSaved, onCancel }: { brand: Brand | null; canResearch: boolean; onSaved: () => void; onCancel?: () => void }) {
   const [form, setForm] = useState(() => formOf(brand));
   const [saved, setSaved] = useState(() => JSON.stringify(formOf(brand)));
-  const [busy, setBusy] = useState<'save' | 'fill' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'research' | null>(null);
   const [adding, setAdding] = useState(0);
   const [sure, setSure] = useState(false);
-  const [siteFonts, setSiteFonts] = useState<string[]>([]);
+  // a research fills in the brand while this is open
+  const news = JSON.stringify(formOf(brand));
+  useEffect(() => {
+    if (!brand || news === saved) return;
+    setForm((f) => merged(f, JSON.parse(saved), JSON.parse(news)));
+    setSaved(news);
+  }, [news]);
+  const siteFonts = [...new Set([brand?.design?.type.heading?.font, brand?.design?.type.text?.font])].filter((f): f is string => Boolean(f) && !FONTS.some((k) => f!.startsWith(k.label)));
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
   const setFile = (which: keyof Form['files'], file: Held | null) => setForm((f) => ({ ...f, files: { ...f.files, [which]: file } }));
 
@@ -87,25 +100,13 @@ export function BrandKit({ brand, canFill, onSaved, onCancel }: { brand: Brand |
       if (got) put(got);
     }
   };
-  const fill = async () => {
-    setBusy('fill');
-    const got = (await post('brand/fill', { website: form.website })) as Filled | false;
+  /** A new brand is begun from its website alone; what was typed already is saved first, and stays as it is. */
+  const research = async () => {
+    setBusy('research');
+    const id = form.name.trim() ? await save() : null;
+    const ok = (id || !form.name.trim()) && (await post('research/start', id ? { id } : { website: form.website }));
     setBusy(null);
-    if (!got) return;
-    // what the site does not say leaves what is there
-    setForm((f) => ({
-      ...f,
-      name: f.name || got.name,
-      about: got.about || f.about,
-      audience: got.audience || f.audience,
-      notes: f.notes || got.notes,
-      visuals: f.visuals.length ? f.visuals : got.visuals,
-      colors: Object.fromEntries(COLORS.map(({ key }) => [key, got.colors[key] ?? f.colors[key]])) as BrandColors,
-      kit: got.fonts,
-      files: { ...f.files, logo: f.files.logo ?? got.logo },
-    }));
-    setSiteFonts(got.siteFonts);
-    toast('Filled in from your website. Look it over, then save.');
+    if (ok) onSaved();
   };
   const save = async () => {
     setBusy('save');
@@ -113,21 +114,21 @@ export function BrandKit({ brand, canFill, onSaved, onCancel }: { brand: Brand |
     const face = (k: 'heading' | 'body') => ({ kit: kit[k], file: files[k]?.id ?? null });
     const done = await post('brand/save', { ...words, id: brand?.id, fonts: { heading: face('heading'), body: face('body') }, logo: files.logo?.id ?? null, mood: mood.map((m) => m.id) });
     setBusy(null);
-    if (!done) return;
+    if (!done) return null;
     toast.success(`${form.name.trim()} is saved. New films can use it.`);
     // an upload is known by the name it was kept under from here
     const now = formOf(done.brand as Brand);
     setForm(now);
     setSaved(JSON.stringify(now));
-    onSaved();
+    return (done.brand as Brand).id;
   };
   const changed = JSON.stringify(form) !== saved;
-  const picture = (h: Held) => brand && [brand.logo, ...brand.mood].includes(h.id) && `/api/brand/file?${new URLSearchParams({ brand: brand.id, name: h.id })}`;
+  const picture = (h: Held) => brand && [brand.logo, ...brand.mood, ...(brand.design?.logos.map((l) => l.file) ?? [])].includes(h.id) && fileOf(brand.id, h.id);
   const shown = (file: Held, onRemove: () => void) => {
     const src = picture(file);
     return (
       <span key={file.id} className="flex items-center gap-2">
-        {src && <img src={src} alt="" className="size-10 rounded-md border object-contain p-1" />}
+        {src && <img src={src} alt="" className="size-10 rounded-md border object-contain p-1" style={file.id === form.files.logo?.id ? { backgroundColor: form.colors.ground || undefined } : undefined} />}
         <Chip icon={IconPhotoPlus} name={file.name} onRemove={onRemove} />
       </span>
     );
@@ -140,11 +141,14 @@ export function BrandKit({ brand, canFill, onSaved, onCancel }: { brand: Brand |
           <Input label="Name" maxLength={60} autoComplete="off" value={form.name} onChange={(e) => set({ name: e.target.value })} />
           <LinkField icon={IconWorld} label="Website" hint="yourproduct.com" value={form.website} onChange={(website) => set({ website })} />
         </div>
-        <div>
-          <Button size="sm" variant="secondary" loading={busy === 'fill'} disabled={!canFill || Boolean(busy) || !form.website.trim() || !isLink(form.website)} onClick={fill}>
-            {busy !== 'fill' && <IconWand />} Fill from my website
-          </Button>
-        </div>
+        {!brand && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" loading={busy === 'research'} disabled={!canResearch || Boolean(busy) || !form.website.trim() || !isLink(form.website)} onClick={research}>
+              {busy !== 'research' && <IconTelescope />} Research my brand
+            </Button>
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">Give your website, and this fills itself in: design, customers, competitors and ideas. A few minutes, on your agent’s plan.</p>
+          </div>
+        )}
         <Textarea label="What it does" minRows={2} maxRows={6} autoResize resize="none" maxLength={600} value={form.about} onChange={(e) => set({ about: e.target.value })} />
         <Input label="Who it is for" maxLength={240} autoComplete="off" value={form.audience} onChange={(e) => set({ audience: e.target.value })} />
       </Part>
@@ -176,6 +180,12 @@ export function BrandKit({ brand, canFill, onSaved, onCancel }: { brand: Brand |
           )}
         </div>
       </Part>
+
+      {brand?.design && (
+        <Part icon={IconWorld} title="From your site">
+          <SiteDesign brand={brand} design={brand.design} logo={form.files.logo?.id ?? null} onLogo={(file) => setFile('logo', { id: file, name: file })} />
+        </Part>
+      )}
 
       <Part icon={IconTypography} title="Fonts">
         <div className="grid items-start gap-3 sm:grid-cols-2">
@@ -242,7 +252,7 @@ export function BrandKit({ brand, canFill, onSaved, onCancel }: { brand: Brand |
             Cancel
           </Button>
         )}
-        <Button className="ml-auto" loading={busy === 'save'} disabled={!form.name.trim() || !changed || !isLink(form.website) || Boolean(busy) || adding > 0} onClick={save}>
+        <Button className="ml-auto" loading={busy === 'save'} disabled={!form.name.trim() || !changed || !isLink(form.website) || Boolean(busy) || adding > 0} onClick={async () => (await save()) && onSaved()}>
           {busy !== 'save' && <IconDeviceFloppy />} Save brand
         </Button>
       </div>

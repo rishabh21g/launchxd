@@ -103,14 +103,14 @@ function landCut(now, { was, to, source }) {
 
 // ---- the look
 
-function landLook(now, { set }) {
+function landLook(now, { set, theme }) {
   const names = [...new Set(set.map((s) => nameOf(s.path)))];
   if (!now?.wired) return { kept: false, notes: names.map((name) => `The look can no longer be changed here, so your change to the ${name} was left out.`) };
   const is = (s) => valueAt(now.look, s.path);
   const notes = set.filter((s) => is(s) !== s.was && is(s) !== s.to).map((s) => both(nameOf(s.path)));
   // `was` is what it replaces in the film, as for a change made directly
   const fresh = set.filter((s) => is(s) !== s.to).map((s) => ({ ...s, was: is(s) }));
-  return { kept: true, notes, ...(fresh.length && { set: fresh, plays: true, next: { ...now, look: fresh.reduce((look, s) => withValue(look, s.path, s.to), now.look) } }) };
+  return { kept: true, notes, ...(fresh.length && { ...(!theme && { set: fresh }), plays: true, next: { ...now, look: fresh.reduce((look, s) => withValue(look, s.path, s.to), now.look) } }) };
 }
 
 // ---- the layers
@@ -218,7 +218,7 @@ const FILES = {
     take(film, change) {
       if (!film.cut) throw new Error('This film has no video of yours to change the look of.');
       const set = newLook(film.look, film.look?.rev, change);
-      return set.length ? { set } : null;
+      return set.length ? { set, ...(change.theme === true && { theme: true }) } : null;
     },
     land: landLook,
   },

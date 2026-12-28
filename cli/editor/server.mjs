@@ -6,11 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mayShow } from './board.mjs';
-import { fillFromSite } from './brand-site.mjs';
+import { anyBrowser } from './browser.mjs';
+import { createResearch } from './research.mjs';
+import { themesOf } from './themes.mjs';
 import { createBrands } from './brands.mjs';
 import { createPictures, videoOf } from './films.mjs';
 import { createMaker, loadMake, readBrief, readVideo } from './make.mjs';
-import { webLink } from './pages.mjs';
 import { allowed } from './pro.mjs';
 import { runner } from './proc.mjs';
 import { inside, loadTools } from './project.mjs';
@@ -81,14 +82,16 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
   const brands = createBrands(home);
   const brandState = () => {
     try {
-      return { ...brands.state(), watch: watch.view(), pro: allowed('watch'), problem: null };
+      const { brands: all, active } = brands.state();
+      return { brands: all.map((b) => ({ ...b, themes: themesOf(b) })), active, watch: watch.view(), research: research.view(), pro: allowed('watch'), problem: null };
     } catch (e) {
-      return { brands: [], active: null, watch: null, pro: allowed('watch'), problem: e.message };
+      return { brands: [], active: null, watch: null, research: null, pro: allowed('watch'), problem: e.message };
     }
   };
   const tellBrands = () => emit('brands', brandState());
   // it starts by itself on the start screen only, never beside a film being made or edited
   const watch = createWatch({ home, brands, agent, signal: closing.signal, tools: watching, emit: tellBrands, quiet: () => !session && !underWay(), films: () => listFilms(cwd).map((f) => f.title) });
+  const research = createResearch({ home, brands, agent, signal: closing.signal, tools: watching, emit: tellBrands, films: () => listFilms(cwd).map((f) => f.title), addIdeas: (id, ideas) => watch.add(id, ideas), browser: () => anyBrowser(listFilms(cwd).map((f) => f.path)) });
   /** The brand a new film is for. */
   const brandOf = (b) => (b.brand ? brands.snapshot(b.brand) : null);
   // what can be typed after a slash and which models there are: asked once for each folder and agent
@@ -224,7 +227,7 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
       const brand = brandOf(b);
       const video = uploads.use(b.video, 'video');
       const brief = readVideo(b, path.basename(video), cwd);
-      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video, clip: b.clip ? uploads.use(b.clip, 'clip') : null, look: style?.look ?? null, ...(brand ? { brand } : {}) });
+      maker = makerFor({ ...brief, root: path.join(cwd, brief.name), video, clip: b.clip ? uploads.use(b.clip, 'clip') : null, look: style?.look ?? null, ...(brand ? { brand } : {}), ...(brand && b.theme ? { theme: String(b.theme) } : {}) });
       void maker.start();
     },
     'start/open': async (b) => {
@@ -275,12 +278,12 @@ export async function startEditor({ root = null, cwd = root ? path.dirname(root)
     },
     'brand/remove': (b) => (brands.remove(b.id), tellBrands()),
     'brand/watching': (b) => (brands.watching(b.id, b), tellBrands()),
-    'brand/fill': async (b) => {
-      const url = webLink(b.website);
-      if (!url) throw new Error('Add the website first.');
-      fs.mkdirSync(home, { recursive: true });
-      return fillFromSite({ url, agent, cwd: home, hold: uploads.hold, signal: closing.signal, get: watching.get });
-    },
+    'brand/profile': (b) => (brands.profile(b.id, String(b.part), b.value), tellBrands()),
+    'brand/picture': (b) => (brands.picture(b.id, b.file, b.keep), tellBrands()),
+    'research/start': (b) => research.start({ id: b.id ?? null, website: b.website }),
+    'research/stop': () => research.stop(),
+    'research/undo': (b) => research.undo(b.id),
+    'research/dismiss': (b) => research.dismiss(b.id, b.site),
     'competitor/save': (b) => (brands.competitor(b.brand, b), tellBrands()),
     'competitor/remove': (b) => (brands.dropCompetitor(b.brand, b.id), tellBrands()),
     'watch/check': () => watch.check(),

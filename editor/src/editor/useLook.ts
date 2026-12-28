@@ -24,20 +24,23 @@ export const DEFAULTS: Omit<Look, 'cutting'> = {
   music: { volume: 0.12 },
 };
 
+/** `theme` says that these values came as one choice, so none of them is learned as a liking. */
+type Change = { values: Values; theme?: true };
+
 /** Setting the film's look by hand. A value shows at once and is saved behind it, one after another: each is one step to undo. */
 export function useLook({ look, rev }: Styles, locked: string | null) {
-  const { mine, add } = useAhead<Values>(rev, {
+  const { mine, add } = useAhead<Change>(rev, {
     path: 'look/set',
-    body: (values) => ({ values }),
+    body: (change) => change,
     // a newer value of the same thing
-    replaces: (last, next) => Object.keys(last).join() === Object.keys(next).join(),
+    replaces: (last, next) => Object.keys(last.values).join() === Object.keys(next.values).join(),
   });
   const now = useRef(locked);
   now.current = locked;
-  const set = useCallback((values: Values) => {
+  const set = useCallback((values: Values, theme?: true) => {
     if (now.current) return void toast(now.current);
-    void add(values);
+    void add({ values, theme });
   }, []);
-  const own: Values = Object.assign({}, ...mine);
+  const own: Values = Object.assign({}, ...mine.map((c) => c.values));
   return { valueOf: (path: Path): Value => own[path] ?? (path in own ? null : valueAt(look, path)), set };
 }

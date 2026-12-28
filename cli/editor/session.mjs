@@ -16,7 +16,9 @@ import { createPages } from './pages.mjs';
 import { runner } from './proc.mjs';
 import { readReference } from './reference.mjs';
 import { createCompare } from './report.mjs';
+import { createBrands } from './brands.mjs';
 import { cleanLook, createStyles, DEFAULT_LOOK, learnChosen, readLook, setLook } from './styles.mjs';
+import { themesOf } from './themes.mjs';
 import { readStrip, savedStrip } from './strip.mjs';
 import { readPlan } from './board.mjs';
 import { createTaste, writeJson } from './taste.mjs';
@@ -145,10 +147,21 @@ export async function openSession({ root, tools, agent, home, film = null, emit,
     },
     back: (text) => !fs.existsSync(habitsFile) && fs.writeFileSync(habitsFile, text),
   };
+  const brands = createBrands(home);
+  /** The saved brands with their themes, the one this film is for first. */
+  const themed = () => {
+    try {
+      const { brands: all, active } = brands.state();
+      const own = [made?.brand?.id, active].find((id) => all.some((b) => b.id === id));
+      return all.map((b) => ({ id: b.id, name: b.name, themes: themesOf(b) })).filter((b) => b.themes.length).sort((a, b) => Number(b.id === own) - Number(a.id === own));
+    } catch {
+      return []; // a broken file is told where brands are shown
+    }
+  };
   const styleState = () => {
     if (!cuts.state()) return null;
     const { look } = waiting.view();
-    const mine = { habits: habits(), look: lookNow(), rev: look && look.rev, wired: Boolean(look?.wired) };
+    const mine = { brands: themed(), habits: habits(), look: lookNow(), rev: look && look.rev, wired: Boolean(look?.wired) };
     try {
       return { ...mine, ...styles.state(), problem: null };
     } catch (e) {

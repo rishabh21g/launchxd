@@ -72,15 +72,6 @@ export function createUploads() {
       held.set(id, { file: to, kind });
       return { id, name: safe };
     },
-    /** Holds a file the editor fetched itself, as if it was handed over. */
-    hold(name, kind, bytes) {
-      const id = randomUUID();
-      const to = path.join(base, id, name);
-      fs.mkdirSync(path.dirname(to));
-      fs.writeFileSync(to, bytes);
-      held.set(id, { file: to, kind });
-      return { id, name };
-    },
     /** Whether a file is still here to be used. */
     has: (id, kind) => held.get(id)?.kind === kind,
     /** The path of a file handed over earlier; each can be used once. */

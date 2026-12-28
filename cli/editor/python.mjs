@@ -21,8 +21,17 @@ async function makeOwn(home, run, what) {
   return own;
 }
 
-/** A Python with NumPy and yt-dlp. `run(cmd, args)` resolves to { ok, out }. Nothing is installed into the system. */
-export async function findPython(home, run, onStep) {
+let before = Promise.resolve();
+/**
+ * A Python with NumPy and yt-dlp. `run(cmd, args)` resolves to { ok, out }. Nothing is installed into the system. Asked for
+ * twice at once, the second waits: two that set up the same folder would break each other's.
+ */
+export function findPython(home, run, onStep) {
+  const mine = before.then(() => lookFor(home, run, onStep));
+  before = mine.catch(() => {});
+  return mine;
+}
+async function lookFor(home, run, onStep) {
   for (const n of names) if ((await run(n, ['-c', READY])).ok) return n;
   const own = ownPython(home);
   const stamp = path.join(home, 'python', 'updated');

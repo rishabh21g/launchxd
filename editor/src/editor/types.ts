@@ -98,12 +98,15 @@ export type Look = {
   music: { volume: number };
   cutting: { pause: number; breath: number; fillers: string[] };
 };
+/** A ready look worked out from a brand (cli/editor/themes.mjs): the values it sets, by path. */
+export type Theme = { id: string; name: string; values: Record<string, string | number | boolean | null> };
+export type ThemedBrand = { id: string; name: string; themes: Theme[] };
 export type Style = { id: string; name: string; look: Look; savedAt: string | null };
 /**
  * `wired` is whether the film reads its look from look.ts, `habits` how this film is cut. `rev` is the version of look.ts:
  * `look/set { base: rev, values: { 'captions.size': 64 } }` changes values by hand, as one step, and answers `{ rev }`.
  */
-export type Styles = { styles: Style[]; suggestions: { id: string; say: string }[]; look: Look; rev: string | null; habits: Look['cutting']; wired: boolean; problem: string | null };
+export type Styles = { styles: Style[]; /** the saved brands that have themes, this film's own first */ brands: ThemedBrand[]; suggestions: { id: string; say: string }[]; look: Look; rev: string | null; habits: Look['cutting']; wired: boolean; problem: string | null };
 /** One of the bundle's agents. */
 export type Skill = { name: string; title: string; about: string; builtIn?: boolean; ask?: string; installed: boolean };
 /** One size of a thumbnail (cli/editor/thumbs.mjs). The sizes of one idea share an `id`. */
@@ -171,14 +174,52 @@ export type Brand = {
   pace: 'calm' | 'steady' | 'fast' | null;
   notes: string;
   mood: string[];
+  themes: Theme[];
   competitors: Competitor[];
   /** competitors are looked at once a day by themselves */
   daily: boolean;
   /** and on the sites that need their own Chrome */
   social: boolean;
+  /** what the research measured on the site, and found out; null until there was one */
+  design: Design | null;
+  profile: Profile | null;
+  /** what the person set by hand, such as 'profile.problem' */
+  edited: string[];
 };
-export type Idea = { id: string; title: string; why: string; brief: string; place: string | null; shape: 'wide' | 'vertical' | 'square'; status: 'new' | 'saved'; because: { by: string; channel: Channel; url: string; title: string }[] };
+export type Shape = { background: string | null; radius: number; border: { width: number; color: string | null } | null; shadow: string | null };
+type Face = { font: string; size: number; weight: number; spacing: number | null };
+/** A brand's design as measured on its site (cli/editor/brand-design.mjs). */
+export type Design = {
+  colors: BrandColors;
+  palette: { hex: string; uses: string[] }[];
+  dark: boolean;
+  other: { ground: string; ink: string | null } | null;
+  shapes: Record<'button' | 'card' | 'input', Shape | null>;
+  gradients: string[];
+  type: Record<'heading' | 'text', Face | null>;
+  logos: { file: string; where: string; on: string | null }[];
+  pictures: { file: string; url: string; what: string; w: number; h: number; keep: boolean }[];
+  share: { title: string; about: string; site: string; card: string; file: string | null } | null;
+};
+/** Something the research says. Without sources it is a guess. */
+export type Claim = { text: string; sources: string[] };
+export type Customer = { role: string; company: string; pains: string[]; triggers: string[]; words: string[]; sources: string[] };
+export type Profile = Record<'problem' | 'solution' | 'positioning' | 'voice' | 'posting', Claim | null> & { features: Claim[]; customers: Customer[] };
+/** How one account posts, as counted from its latest posts. */
+export type PostsOf = { name: string; channel: Channel; url: string; own: boolean; problem: string | null; posts: number; perWeek: number | null; last: string | null; usualViews: number | null; best: { title: string; url: string; views: number | null }[] };
+export type Research = {
+  running: boolean;
+  /** one is going on, of this brand or another */
+  busy: boolean;
+  at: string | null;
+  limited: boolean;
+  undo: boolean;
+  steps: { id: string; label: string; state: 'done' | 'now' | 'next' | 'failed'; note: string | null }[];
+  suggested: { name: string; why: string; links: Record<Channel, string | null>; sources: string[] }[];
+  posting: { others: { name: string; how: string; works: string }[]; gaps: string[]; sources: PostsOf[] } | null;
+};
+export type Idea = { id: string; title: string; why: string; brief: string; place: string | null; shape: 'wide' | 'vertical' | 'square'; status: 'new' | 'saved'; /** the opening line, what kind of post it is, and the text to post with it */ hook?: string; format?: string; caption?: string; because: { by: string; channel: Channel | 'web'; url: string; title: string }[] };
 export type Watch = { /** what it is doing, null when it is not looking */ running: string | null; checkedAt: string | null; problem: string | null; sources: { competitor: string; channel: Channel; at: string; problem: string | null; found: number; fresh: number }[]; ideas: Idea[] };
-export type Brands = { brands: Brand[]; active: string | null; watch: Watch | null; /** they have LaunchXd Pro, which everyone does for now */ pro: boolean; problem: string | null };
+export type Brands = { brands: Brand[]; active: string | null; watch: Watch | null; research: Research | null; /** they have LaunchXd Pro, which everyone does for now */ pro: boolean; problem: string | null };
 /** What an idea fills the form of a new film with. `n` tells one press from the next. */
 export type Draft = { n: number; prompt: string; shape: Idea['shape']; brand: string; /** a video behind the idea, offered as the reference */ video: string | null };

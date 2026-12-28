@@ -73,12 +73,40 @@ const READ = `(() => {
 })()`;
 const CHECK = /just a moment|verify (that )?you are (a )?human|are you a robot|unusual traffic|enable javascript and cookies|attention required|access denied/i;
 
-/** What a page shows: { title, text, images, screens } with the pictures of it in `dir`, or { refused: true }. */
-export async function openPage({ browser, url, dir, signal }) {
+const INSTALLED = {
+  darwin: ['Google Chrome', 'Brave Browser', 'Microsoft Edge', 'Chromium'].map((n) => `/Applications/${n}.app/Contents/MacOS/${n}`),
+  win32: [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean).flatMap((d) => ['Google\\Chrome\\Application\\chrome.exe', 'BraveSoftware\\Brave-Browser\\Application\\brave.exe', 'Microsoft\\Edge\\Application\\msedge.exe'].map((f) => path.join(d, f))),
+};
+const LINUX = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'brave-browser', 'microsoft-edge'];
+
+/**
+ * A browser for when no film is open: one a film here was rendered with, else one that is installed. That one runs hidden
+ * and in an empty profile too, never the person's own. Null when there is none.
+ */
+export function anyBrowser(films = []) {
+  if (process.env.LAUNCHXD_BROWSER) return process.env.LAUNCHXD_BROWSER;
+  for (const root of films) {
+    const own = find(root);
+    if (own) return own;
+  }
+  const there = INSTALLED[process.platform] ?? (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).flatMap((d) => LINUX.map((n) => path.join(d, n)));
+  return there.find((f) => fs.existsSync(f)) ?? null;
+}
+
+const HIDDEN = ['--headless=new', '--no-default-browser-check', '--use-mock-keychain', '--password-store=basic', '--disable-sync', '--disable-extensions', '--disable-background-networking', '--disable-component-update', '--disable-breakpad', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'];
+
+/**
+ * Starts the browser and does `work` with it, then ends it and throws its profile away. `work` gets a function that opens
+ * a page of its own: { page(method, params), read(expression), go(url), close() }. `blocked` is replaced in tests.
+ */
+export async function withBrowser({ browser, signal, blocked = PRIVATE }, work) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'launchxd-page-'));
-  const child = launch(browser, ['--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${WIDTH},${HEIGHT}`, '--hide-scrollbars', '--mute-audio', '--no-first-run', `--host-resolver-rules=${PRIVATE}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = launch(browser, ['--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${WIDTH},${HEIGHT}`, '--hide-scrollbars', '--mute-audio', '--no-first-run', ...(/headless[-_]shell/.test(browser) ? [] : HIDDEN), ...(blocked ? [`--host-resolver-rules=${blocked}`] : []), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const stop = () => end(child);
   signal?.addEventListener('abort', stop, { once: true });
+  // helpers of a browser (its crash reporter, its updater) can outlive it and hold on to what it writes to: it is over when
+  // the browser is
+  child.on('exit', () => child.stderr.destroy());
   const closed = new Promise((r) => child.on('close', r).on('error', r));
   let link = null;
   try {
@@ -92,42 +120,35 @@ export async function openPage({ browser, url, dir, signal }) {
       closed.then(() => (clearTimeout(late), reject(new Error('The browser did not start.'))));
     });
     link = await connect(address);
-    const { targetId } = await link.send('Target.createTarget', { url: 'about:blank' });
-    const { sessionId } = await link.send('Target.attachToTarget', { targetId, flatten: true });
-    const page = (method, params) => link.send(method, params, sessionId);
-    const read = async (expression) => (await page('Runtime.evaluate', { expression, returnByValue: true })).result.value;
-    let status = 0;
-    const { frameTree } = await page('Page.getFrameTree');
-    link.on((m) => m.method === 'Network.responseReceived' && m.params.type === 'Document' && m.params.frameId === frameTree.frame.id && (status = m.params.response.status));
-    await page('Page.enable');
-    await page('Network.enable');
-    const went = await page('Page.navigate', { url });
-    if (went.errorText) throw new Error(`The page did not open (${went.errorText.replace(/^net::/, '')}).`);
-    // it is ready once its words and pictures have stopped arriving
-    let last = '';
-    let same = 0;
-    for (const until = Date.now() + SETTLE; Date.now() < until && same < 4; ) {
-      if ([401, 403, 407, 429, 451, 999].includes(status)) return { refused: true };
-      await new Promise((r) => setTimeout(r, 400));
-      const now = await read('document.readyState + (document.body?.innerText.length ?? 0) + "/" + [...document.images].filter((i) => i.complete && i.naturalWidth).length');
-      same = now === last && !now.startsWith('loading') ? same + 1 : 0;
-      last = now;
-    }
-    if (status >= 400) throw new Error(`The page is not there (it answered ${status}).`);
-    const got = await read(READ);
-    if (got.text.trim().length < 40 && !got.images.length) return { refused: true };
-    if (CHECK.test(got.title) || (got.text.length < 1500 && CHECK.test(got.text))) return { refused: true };
-    fs.mkdirSync(dir, { recursive: true });
-    const screens = [];
-    for (let n = 0; n < 3; n++) {
-      const more = await read(`(() => { const y = ${n * (HEIGHT - 100)}; if (y && document.documentElement.scrollHeight < y + 300) return false; scrollTo(0, y); return true; })()`);
-      if (!more) break;
-      if (n) await new Promise((r) => setTimeout(r, 700));
-      const { data } = await page('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
-      screens.push(path.join(dir, `screen-${n + 1}.jpg`));
-      fs.writeFileSync(screens.at(-1), Buffer.from(data, 'base64'));
-    }
-    return { ...got, screens };
+    return await work(async () => {
+      const { targetId } = await link.send('Target.createTarget', { url: 'about:blank' });
+      const { sessionId } = await link.send('Target.attachToTarget', { targetId, flatten: true });
+      const page = (method, params) => link.send(method, params, sessionId);
+      const read = async (expression) => (await page('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+      let status = 0;
+      const { frameTree } = await page('Page.getFrameTree');
+      link.on((m) => m.sessionId === sessionId && m.method === 'Network.responseReceived' && m.params.type === 'Document' && m.params.frameId === frameTree.frame.id && (status = m.params.response.status));
+      await page('Page.enable');
+      await page('Network.enable');
+      /** Goes there and waits until it is ready. False when the site turns it away. */
+      const go = async (url, settle = SETTLE) => {
+        const went = await page('Page.navigate', { url });
+        if (went.errorText) throw new Error(`The page did not open (${went.errorText.replace(/^net::/, '')}).`);
+        // it is ready once its words and pictures have stopped arriving
+        let last = '';
+        let same = 0;
+        for (const until = Date.now() + settle; Date.now() < until && same < 4; ) {
+          if ([401, 403, 407, 429, 451, 999].includes(status)) return false;
+          await new Promise((r) => setTimeout(r, 400));
+          const now = await read('document.readyState + (document.body?.innerText.length ?? 0) + "/" + [...document.images].filter((i) => i.complete && i.naturalWidth).length');
+          same = now === last && !now.startsWith('loading') ? same + 1 : 0;
+          last = now;
+        }
+        if (status >= 400) throw new Error(`The page is not there (it answered ${status}).`);
+        return true;
+      };
+      return { page, read, go, close: () => link.send('Target.closeTarget', { targetId }).catch(() => {}) };
+    });
   } finally {
     signal?.removeEventListener('abort', stop);
     link?.close();
@@ -136,3 +157,31 @@ export async function openPage({ browser, url, dir, signal }) {
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
   }
 }
+
+/** Pictures of an open page from its top down, at most `most`, as files in `dir`. */
+export async function takeScreens({ page, read }, dir, most = 3, name = 'screen') {
+  fs.mkdirSync(dir, { recursive: true });
+  const screens = [];
+  for (let n = 0; n < most; n++) {
+    const more = await read(`(() => { const y = ${n * (HEIGHT - 100)}; if (y && document.documentElement.scrollHeight < y + 300) return false; scrollTo(0, y); return true; })()`);
+    if (!more) break;
+    if (n) await new Promise((r) => setTimeout(r, 700));
+    const { data } = await page('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
+    screens.push(path.join(dir, `${name}-${n + 1}.jpg`));
+    fs.writeFileSync(screens.at(-1), Buffer.from(data, 'base64'));
+  }
+  return screens;
+}
+
+/** Whether what a page shows is a check for people instead of the page. */
+export const turnedAway = ({ title, text, images }) => (text.trim().length < 40 && !images.length) || CHECK.test(title) || (text.length < 1500 && CHECK.test(text));
+
+/** What a page shows: { title, text, images, screens } with the pictures of it in `dir`, or { refused: true }. */
+export const openPage = ({ browser, url, dir, signal }) =>
+  withBrowser({ browser, signal }, async (open) => {
+    const tab = await open();
+    if (!(await tab.go(url))) return { refused: true };
+    const got = await tab.read(READ);
+    if (turnedAway(got)) return { refused: true };
+    return { ...got, screens: await takeScreens(tab, dir) };
+  });

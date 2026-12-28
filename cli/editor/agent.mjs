@@ -1,13 +1,17 @@
 // The agents that make the edits, and which of them is in use. An adapter has a name, says whether it `makes` films as
 // well as editing them, what the `problem()` is when it cannot work, and one function that does the work:
 //   run({ prompt, cwd, sessionId, readDirs, tools, access, system, options, ask, onStep, onSession, signal }) -> { ok, text, sessionId, touched, error }
-// `tools: false` asks for words only. `access` ({ run, write, web, helpers }) is what making a film needs beyond editing src/.
+// `tools: false` asks for words only. One that `researches` can be given one kind of tool beside that: `only: 'web'` to search
+// and read public pages, `only: 'pictures'` to look at the files in `cwd`. Then `schema` is the shape of its `answer`, and
+// `seen` lists the addresses it really came across.
+// `access` ({ run, write, web, helpers }) is what making a film needs beyond editing src/.
 // `full` says that it can run commands and use the web, as in a terminal: then `system` is added to its own instructions,
 // `options` ({ model, effort, mode }) are the person's choices, `ask(request)` puts its questions and permission prompts to
 // them, and `menu(cwd)` lists its commands and models. `touched` lists the absolute paths the agent wrote.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { listAccounts } from './accounts.mjs';
 import { codex } from './codex.mjs';
 import { differing, readSrc } from './files.mjs';
@@ -39,12 +43,15 @@ const launchxdHome = () => process.env.LAUNCHXD_HOME || path.join(os.homedir(), 
 /** The person's PATH, then LaunchXd's own Python, so that its yt-dlp is found where they have none. */
 const withTools = (env = process.env) => [env.PATH ?? env.Path ?? '', path.join(launchxdHome(), 'python', process.platform === 'win32' ? 'Scripts' : 'bin')].join(path.delimiter);
 
+const GUARD = fileURLToPath(new URL('./research-guard.mjs', import.meta.url));
+const ONLY = { web: ['WebSearch', 'WebFetch'], pictures: ['Read'] };
+
 /**
  * The arguments of one run. With tools it is Claude Code as in a terminal: every tool, and the person's own settings,
  * skills and MCP servers. In auto mode a check looks at each action in the person's place; what still needs a yes is put
  * to them in the chat. What is allowed by name goes on working for an account without auto mode. Words only stays shut in.
  */
-export function claudeArgs({ tools = true, access, readDirs = [], sessionId, system, options = {} } = {}) {
+export function claudeArgs({ tools = true, only, schema, access, readDirs = [], sessionId, system, options = {} } = {}) {
   const args = ['-p', '--output-format', 'stream-json', '--verbose'];
   if (options.model && options.model !== 'default') args.push('--model', options.model);
   if (options.effort && options.effort !== 'default') args.push('--effort', options.effort);
@@ -61,7 +68,13 @@ export function claudeArgs({ tools = true, access, readDirs = [], sessionId, sys
     // the film's scripts run unasked: they have to stay what they are
     args.push('--disallowedTools', 'Edit(scripts/**)', 'Write(scripts/**)', ...(access ? ['AskUserQuestion'] : []));
     if (readDirs.length) args.push('--add-dir', ...readDirs);
-  } else args.push('--restricted', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--tools', '');
+  } else {
+    const use = ONLY[only] ?? [];
+    args.push('--restricted', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--tools', use.join(','));
+    if (use.length) args.push('--allowedTools', ...use);
+    if (only === 'web') args.push('--settings', JSON.stringify({ hooks: { PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: `"${process.execPath}" "${GUARD}"` }] }] } }));
+    if (schema) args.push('--json-schema', JSON.stringify(schema));
+  }
   if (sessionId) args.push('--resume', sessionId);
   return args;
 }
@@ -76,7 +89,8 @@ const DROPS = 3; // in a row, before a long conversation is given up for a new o
  * and `onDrop` hears of each. Exported for the tests.
  */
 export function claudeReader({ cwd, onStep, onSession, onDrop }) {
-  const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null, drops: 0 };
+  const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null, drops: 0, answer: null, seen: new Set() };
+  const opened = new Map(); // the pages it asked for, until they came
   return {
     out,
     line(raw) {
@@ -107,12 +121,19 @@ export function claudeReader({ cwd, onStep, onSession, onDrop }) {
           if (c.name === 'Skill') onStep?.(`Using the ${c.input?.skill ?? ''} skill`);
           if (/^mcp__/.test(c.name)) onStep?.(`Using ${c.name.split('__').slice(1).join(': ').replaceAll('_', ' ')}`);
           if (c.name === 'Agent') onStep?.(`Starting an agent: ${String(c.input?.description ?? 'one scene').slice(0, 60)}`);
+          if (c.name === 'WebFetch') opened.set(c.id, String(c.input?.url ?? ''));
           if (c.name === 'WebFetch') onStep?.('Reading a website');
           if (c.name === 'WebSearch') onStep?.('Searching the web');
           if (STEP[c.name]) onStep?.(file ? `${STEP[c.name]} ${path.basename(file)}` : `${STEP[c.name]} the film`);
         }
       }
+      if (m.type === 'user' && m.tool_use_result && typeof m.tool_use_result === 'object') {
+        const r = m.tool_use_result;
+        for (const x of Array.isArray(r.results) ? r.results : []) for (const l of Array.isArray(x?.content) ? x.content : []) if (typeof l?.url === 'string') out.seen.add(l.url);
+        for (const c of Array.isArray(m.message?.content) ? m.message.content : []) if (r.code === 200 && opened.has(c.tool_use_id)) out.seen.add(opened.get(c.tool_use_id));
+      }
       if (m.type === 'result') {
+        out.answer = m.structured_output ?? null;
         out.ok = m.subtype === 'success' && !m.is_error;
         out.text = m.result ?? '';
         if (!out.ok) out.error = m.result || (m.errors ?? []).join('\n') || `Claude Code stopped (${m.subtype}).`;
@@ -149,6 +170,7 @@ export const claude = {
   name: 'Claude Code',
   makes: true,
   full: true,
+  researches: true,
   accounts: listAccounts,
   command: claudeCommand,
   /** null when it can work; otherwise what the person has to do first. */
@@ -160,7 +182,7 @@ export const claude = {
     // only a clear "no" counts: an older version may not know the question
     return !ok && /"loggedIn":\s*false/.test(all) ? { say: 'Claude Code is signed out. Sign in, then come back here.', link: null, command: loginCommand() } : null;
   },
-  async run({ prompt, cwd, sessionId, readDirs = [], tools = true, access, system, options, ask, onStep, onSession, signal }) {
+  async run({ prompt, cwd, sessionId, readDirs = [], tools = true, only, schema, access, system, options, ask, onStep, onSession, signal }) {
     // a chat's long conversation that cannot get through is left; the editor goes on in a new one
     const leave = new AbortController();
     const mayLeave = Boolean(tools && sessionId && !access);
@@ -168,7 +190,7 @@ export const claude = {
     const answers = claudeAnswers({ ask });
     const before = tools ? readSrc(cwd) : null;
     // the film's scripts read LAUNCHXD_FILM and refuse paths outside it (scripts/safe.mjs)
-    const { code, err, missing } = await converse(claudeCommand(), claudeArgs({ tools, access, readDirs, sessionId, system, options }), {
+    const { code, err, missing } = await converse(claudeCommand(), claudeArgs({ tools, only, schema, access, readDirs, sessionId, system, options }), {
       cwd,
       prompt: tools ? `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null, session_id: '' })}\n` : prompt,
       open: tools,
@@ -183,7 +205,7 @@ export const claude = {
     else if (code !== 0 && !out.ok && !out.error) error = err || `Claude Code ended with code ${code}.`;
     const lost = leave.signal.aborted && !signal?.aborted;
     if (!out.ok && !missing && out.drops) error = 'The connection to Claude kept dropping. Check your internet, then send it again.';
-    return { ...out, touched: [...out.touched], ok: out.ok && !error, error: error ?? out.error, lost };
+    return { ...out, touched: [...out.touched], seen: [...out.seen], ok: out.ok && !error, error: error ?? out.error, lost };
   },
   /** Its slash commands, skills included, and the models of this account. Asks Claude Code itself; no model is run. */
   async menu(cwd) {
@@ -287,6 +309,9 @@ export async function chooseAgent({ pick, home = process.env.LAUNCHXD_HOME || pa
     },
     get full() {
       return Boolean(now.full);
+    },
+    get researches() {
+      return Boolean(now.researches);
     },
     get options() {
       return { ...options };

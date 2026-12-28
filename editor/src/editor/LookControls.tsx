@@ -1,13 +1,14 @@
-import { IconBadgeCc, IconColorSwatch, type Icon as IconType, IconMusic, IconRotate2, IconSunHigh, IconWand } from '@tabler/icons-react';
-import { useId, useRef } from 'react';
+import { IconBadgeCc, IconBrush, IconColorSwatch, type Icon as IconType, IconMusic, IconRotate2, IconSunHigh, IconWand } from '@tabler/icons-react';
+import { useId, useRef, useState } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/wensity/collapsible';
 import { Select } from '@/components/wensity/select';
 import { GRADES, gradeOf } from './grades';
 import { IconAction } from './IconAction';
 import { LAYERS } from './icons';
 import { type Field, LookField } from './LookField';
+import { ThemePicker, themeOf } from './ThemePicker';
 import type { Film, Look, Styles } from './types';
-import { DEFAULTS, type Path, useLook, valueAt } from './useLook';
+import { DEFAULTS, type Path, useLook, type Values, valueAt } from './useLook';
 
 const numbers = (options: Intl.NumberFormatOptions) => {
   const { format } = new Intl.NumberFormat('en', options);
@@ -102,7 +103,9 @@ function GradePreset({ value, disabled, onPick }: { value: string | null; disabl
 /** The film's look, one row for each value. How it is cut is set in the Transcript. */
 export function LookControls({ styles, film, locked, onAutoGrade }: { styles: Styles; film: Film; locked: string | null; /** asks the agent to look at the picture; null while it cannot */ onAutoGrade: (() => void) | null }) {
   const { valueOf, set } = useLook(styles, locked);
-  return groups(film.height > film.width, String(valueOf('colors.accent'))).map(({ title, icon, fields }) => {
+  const [chosen, choose] = useState<string | null>(null);
+  const brand = styles.brands.find((b) => b.id === chosen) ?? styles.brands[0];
+  const parts = groups(film.height > film.width, String(valueOf('colors.accent'))).map(({ title, icon, fields }) => {
     const shown = title === 'Captions' && !valueOf('captions.show') ? fields.slice(0, 1) : fields;
     // the switch is its own way back: a reset of the font must not take the captions away
     const changed = shown.filter((f) => f.kind !== 'switch' && valueOf(f.path) !== valueAt(DEFAULTS, f.path));
@@ -127,4 +130,14 @@ export function LookControls({ styles, film, locked, onAutoGrade }: { styles: St
       </Group>
     );
   });
+  if (!brand) return parts;
+  return (
+    <>
+      <Group title="Theme" icon={IconBrush}>
+        {styles.brands.length > 1 && <Select aria-label="Brand" selectSize="sm" containerClassName="mb-3" options={styles.brands.map((b) => ({ value: b.id, label: b.name }))} value={brand.id} onValueChange={choose} />}
+        <ThemePicker themes={brand.themes} value={themeOf(brand.themes, (path) => valueOf(path as Path))} disabled={Boolean(locked)} onPick={(t) => set(t.values as Values, true)} />
+      </Group>
+      {parts}
+    </>
+  );
 }

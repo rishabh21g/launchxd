@@ -159,12 +159,15 @@ export function newLook(found, rev, { base, values }) {
   return set.filter((s) => s.to !== s.was);
 }
 
-/** Changes values of the film's look by hand, all in one step or none, and says whether that changed anything. */
+/**
+ * Changes values of the film's look by hand, all in one step or none, and says whether that changed anything. A `theme` is
+ * one choice, not a liking for each value in it: nothing is learned from those.
+ */
 export function setLook(root, history, change) {
   const found = readLook(root);
   const fresh = newLook(found, history.rev('look.ts'), change);
   if (!fresh.length) return false;
-  history.add('look.ts', () => writeLook(root, fresh.reduce((look, s) => withValue(look, s.path, s.to), found.look)), fresh);
+  history.add('look.ts', () => writeLook(root, fresh.reduce((look, s) => withValue(look, s.path, s.to), found.look)), change.theme === true ? undefined : fresh);
   return true;
 }
 

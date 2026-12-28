@@ -169,7 +169,22 @@ It needs Python 3.10+, NumPy and FFmpeg. `grab.py` uses yt-dlp, from PATH or thr
 
 Brands are saved in `~/.launchxd/brands.json`, with their files in `~/.launchxd/brands/`, on your computer only.
 
-**In a film.** A film gets a copy of the brand when it is made, so changing the brand later leaves it as it was. `src/films/main/brand.ts` has its colours, fonts and logo, and `brand/BRAND.md` says the rest. A font you upload (WOFF2, WOFF, TTF or OTF) works in films made from a brief. Captions and titles on your own video use the font chosen in the list. Mood pictures are looked at and never shown.
+**The research.** *Research my brand* goes through six steps, and can be stopped and continued:
+
+| Step | What it does | With |
+| --- | --- | --- |
+| Your site | Opens up to 8 pages and measures colours, borders, corners, shadows, type, logos, pictures and the share card | A hidden, signed-out browser on your computer |
+| Design | Looks at pictures of the pages and describes the style | Your agent |
+| Customers | Problem, solution, ideal customers, position and voice | Your agent, searching the web |
+| Competitors | Finds up to 6, for you to add or turn down | Your agent, searching the web |
+| Posts | Counts how often each of you posts and what does well | Websites and YouTube. X, LinkedIn and Instagram only when you turned them on |
+| Ideas | Writes what to post next | Your agent, searching the web |
+
+It needs Chrome, Brave or Edge, or a film made before, which brings its own browser. The browser starts with an empty profile, never yours. For the web the agent has two tools only, to search and to read public pages. A source it did not really see is taken out, and what it said is marked **Our guess**. With Codex the research goes by your site alone and finds no competitors. *Undo* puts back the kit from before the research.
+
+**Themes.** Every brand gets up to four, made from its colours and fonts, with words that stay readable on a picture. In a video of your own, a theme sets the colours, the font, size and weight of captions and titles, and a gentle grade. Cuts, zooms, music and whether captions show stay as they are. It is one step to undo, and you can change any value after it.
+
+**In a film.** A film gets a copy of the brand when it is made, so changing the brand later leaves it as it was. `src/films/main/brand.ts` has its colours, fonts and logo, and `brand/BRAND.md` says the rest. A font you upload (WOFF2, WOFF, TTF or OTF) works in films made from a brief. Captions and titles on your own video use the font chosen in the list. Mood pictures are looked at and never shown. Pictures from your site can be shown, except the ones you leave out.
 
 **What is read of a competitor.**
 
@@ -181,7 +196,7 @@ Brands are saved in `~/.launchxd/brands.json`, with their files in `~/.launchxd/
 
 The last three are off until you turn them on for a brand. They need Claude Code with its Chrome extension, open tabs in your Chrome and only read. These sites restrict automated reading and could limit your account, so decide for yourself. A site that turns LaunchXd away is shown as such, and never worked around.
 
-**What it costs.** Reading websites and YouTube costs nothing. Reading in Chrome, and writing ideas, use your agent's plan. By itself it writes ideas only when there is something new. *Look once a day* can be turned off.
+**What it costs.** Reading websites and YouTube costs nothing. Research, reading in Chrome, and writing ideas use your agent's plan. By itself it writes ideas only when there is something new. *Look once a day* can be turned off.
 
 ## Tech stack
 

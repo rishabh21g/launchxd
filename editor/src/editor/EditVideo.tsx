@@ -1,4 +1,4 @@
-import { IconLink, IconMovie, IconPalette, IconPlus, IconSparkles, IconUpload, IconVideoPlus, IconX } from '@tabler/icons-react';
+import { IconBrush, IconLink, IconMovie, IconPalette, IconPlus, IconSparkles, IconUpload, IconVideoPlus, IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import { BorderBeam } from '@/components/magicui/border-beam';
 import { Button } from '@/components/wensity/button';
@@ -34,6 +34,9 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
   const [prompt, setPrompt] = useState('');
   const [style, setStyle] = useState('none');
   const [brand, setBrand] = useBrandChoice(server.brands);
+  const [theme, setTheme] = useState('none');
+  const themes = server.brands.brands.find((b) => b.id === brand)?.themes ?? [];
+  const themed = style === 'none' && themes.some((t) => t.id === theme) ? theme : 'none'; // a saved style says how it all looks
   const [reference, setReference] = useState('');
   const [clip, setClip] = useState<{ id: string; name: string } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -84,7 +87,7 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
     setAsked(true);
     if (why || busy || (whole && server.problem)) return;
     setBusy(whole ? 'whole' : 'open');
-    const ok = await post('start/video', { video: video!.id, prompt: prompt.trim() || undefined, name: server.name || undefined, style: style === 'none' ? undefined : style, brand, whole, reference: reference.trim() || undefined, clip: clip?.id });
+    const ok = await post('start/video', { video: video!.id, prompt: prompt.trim() || undefined, name: server.name || undefined, style: style === 'none' ? undefined : style, brand, theme: themed === 'none' ? undefined : themed, whole, reference: reference.trim() || undefined, clip: clip?.id });
     if (ok) {
       // the server has taken the file
       setVideo(null);
@@ -170,8 +173,9 @@ export function EditVideo({ server, active }: { server: StartServer; active: boo
             </Button>
           ))}
         </div>
-        <div className={`grid items-start gap-3 px-5 pb-5 ${server.brands.brands.length ? 'sm:grid-cols-[14rem_1fr]' : ''}`}>
+        <div className={`grid items-start gap-3 px-5 pb-5 ${themes.length ? 'sm:grid-cols-[11rem_11rem_1fr]' : server.brands.brands.length ? 'sm:grid-cols-[14rem_1fr]' : ''}`}>
           <BrandSelect brands={server.brands} value={brand} onChange={setBrand} />
+          {themes.length > 0 && <Select label="Theme" leadingIcon={<IconBrush />} disabled={style !== 'none'} options={[{ value: 'none', label: 'Brand colours' }, ...themes.map((t) => ({ value: t.id, label: t.name }))]} value={themed} onValueChange={setTheme} />}
           <LinkField icon={IconLink} label="Reference" hint={clip ? 'Its link, if you have it' : 'A post to take the feel of: YouTube, X, LinkedIn or Instagram'} value={reference} onChange={setReference} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t py-3 pr-3 pl-2.5">

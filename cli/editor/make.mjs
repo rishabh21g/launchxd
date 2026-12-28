@@ -17,7 +17,8 @@ import { makePrompt, repairPrompt } from './prompt.mjs';
 import { runner } from './proc.mjs';
 import { loadTools } from './project.mjs';
 import { readReference, wantsVideo } from './reference.mjs';
-import { readLook, writeLook } from './styles.mjs';
+import { readLook, withValue, writeLook } from './styles.mjs';
+import { themesOf } from './themes.mjs';
 import { writeJson } from './taste.mjs';
 
 export const SHAPES = { wide: [1920, 1080], vertical: [1080, 1920], square: [1080, 1080] };
@@ -185,7 +186,9 @@ export function createMaker({ state, agent, home = path.join(os.homedir(), '.lau
       const { problem } = await (tools.footage ?? readFootage)({ root, original, home, run, say, signal, transcriber: tools.transcriber });
       // an older kit's film has no look.ts: a style can still be used on it once it is open
       const own = (m.look || m.brand) && readLook(root);
-      if (own) writeLook(root, brandLook(m.look ?? own.look, m.brand, { type: !m.look }));
+      // a saved style says how it all looks, so a theme is for a video without one
+      const themed = m.look ? null : themesOf(m.brand ?? { colors: {} }).find((t) => t.id === m.theme);
+      if (own) writeLook(root, themed ? Object.entries(themed.values).reduce((l, [where, v]) => withValue(l, where, v), own.look) : brandLook(m.look ?? own.look, m.brand, { type: !m.look }));
       put({ activity: 'Opening your video' });
       const b = await hooks.session().build();
       if (!b.ok) throw new Error(b.errors.map((e) => `${e.file ?? ''}${e.line ? `:${e.line}` : ''} ${e.text}`.trim()).join('\n'));
