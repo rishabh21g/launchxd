@@ -74,21 +74,13 @@ An agent cannot always know which parts to keep. Your own video also gets the us
 
 Press `?` in the editor for all of them. Films made by agents keep their scenes and are changed by asking.
 
-## Save your brand, and see what to post next
+## Save your brand
 
-Open the **Brand** tab on the start screen:
+Open the **Brand** tab on the start screen, give your website and press **Read my website**. LaunchXd opens it in a hidden browser and fills in your colours, borders, corners, shadows, type, logos and pictures. It takes a minute or two and uses your Claude plan. What you change by hand is kept when you run it again. Every new film can start from it.
 
-- **Research my brand:** give your website, and LaunchXd reads it in a hidden browser and searches the web for the rest. It takes a few minutes and uses your Claude plan. What you change by hand is kept when you run it again.
-- **Kit:** your colours and what each is for, borders, corners, shadows, type, logos, pictures and share card. Every new film can start from it.
-- **Audience:** the problem you solve, your ideal customers, where you stand and how you speak. Each part shows its sources, or says it is a guess.
-- **Competitors:** those the research found, for you to add, and how you all post. Add your own with their website, YouTube, X, LinkedIn or Instagram. LaunchXd looks once a day when it opens, or when you press *Check now*.
-- **Ideas:** what you could post next, each with an opening line, the text to post and what is behind it. *Make this* writes the brief for you to change.
+Editing a video you recorded? Pick one of your brand's **themes** in *Controls* to change its colours, fonts, words and grade in one click. [How it works](docs/GUIDE.md#your-brand).
 
-**Posts for X and LinkedIn:** in *Posts*, pick one of three styles made from your brand, then say what the post is about. You get the images, the PDF for a LinkedIn carousel and the text. LaunchXd copies the text and opens the site; you press Post.
-
-Editing a video you recorded? Pick one of your brand's **themes** in *Controls* to change its colours, fonts, words and grade in one click.
-
-Competitors and ideas are a preview of LaunchXd Pro, open to everyone for now. [How it works](docs/GUIDE.md#your-brand-and-your-competitors).
+Posts, carousels, competitor research and ideas for what to post are coming in LaunchXd Pro, a separate app.
 
 ## The agents
 
@@ -101,7 +93,6 @@ Competitors and ideas are a preview of LaunchXd Pro, open to everyone for now. [
 | **[Sound](skills/launchxd-sound/SKILL.md)** | Decides what gets a sound, keeps music under the voice, and checks the levels of any video. |
 | **[Colour](skills/launchxd-color/SKILL.md)** | Corrects and grades footage that needs it, and leaves good footage alone. |
 | **[Thumbnail](skills/launchxd-thumbnail/SKILL.md)** | Makes three thumbnail ideas in the video's own shape, then the other sizes of the one you pick. |
-| **[Posts](skills/launchxd-posts/SKILL.md)** | Designs carousels and images for X and LinkedIn in one style made from your brand. |
 | **[Scout](skills/launchxd-assets/SKILL.md)** | Finds open-licence music, sounds, fonts, icons and photos, with credits. |
 
 Every film comes with its source, so any line, colour or move can be changed later. Setup for each agent and sample briefs are in the [guide](docs/GUIDE.md).

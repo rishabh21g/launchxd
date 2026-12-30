@@ -1,4 +1,4 @@
-// The research of a brand: what is read from its site, what the agent may do for it, and what becomes of what it says. The
+// Filling in a brand from its site: what is read there, what the agent may do for it, and what becomes of what it says. The
 // web and the agent are stood in for; a page is read with a real browser where there is one.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,13 +9,10 @@ import { after, beforeEach, describe, test } from 'node:test';
 import { claudeArgs, claudeReader } from '../editor/agent.mjs';
 import { channelsIn, crawlSite, pagesWorth } from '../editor/brand-crawl.mjs';
 import { cleanDesign, designOf, realShadow } from '../editor/brand-design.mjs';
-import { onlySeen } from '../editor/brand-profile.mjs';
 import { createBrands, putBrand } from '../editor/brands.mjs';
 import { anyBrowser, withBrowser } from '../editor/browser.mjs';
 import { findPython } from '../editor/python.mjs';
-import { mayResearch } from '../editor/research-guard.mjs';
-import { countPosts, createResearch } from '../editor/research.mjs';
-import { createWatch } from '../editor/watch.mjs';
+import { createResearch } from '../editor/research.mjs';
 
 const made = [];
 const temp = () => {
@@ -92,51 +89,27 @@ describe('reading a site', () => {
 });
 
 describe('what the agent may do', () => {
-  test('a research has the two web tools and nothing else, behind the guard', () => {
-    const args = claudeArgs({ tools: false, only: 'web', schema: { type: 'object' } });
-    assert.equal(args[args.indexOf('--tools') + 1], 'WebSearch,WebFetch');
+  test('looking at pictures has one tool, and words only has none', () => {
+    const args = claudeArgs({ tools: false, only: 'pictures', schema: { type: 'object' } });
+    assert.equal(args[args.indexOf('--tools') + 1], 'Read');
     for (const a of ['--restricted', '--strict-mcp-config', '--json-schema']) assert.ok(args.includes(a), a);
-    assert.match(args[args.indexOf('--settings') + 1], /research-guard\.mjs/);
     assert.equal(args[args.indexOf('--permission-mode') + 1], 'dontAsk');
-    // words only stays without any
     const plain = claudeArgs({ tools: false });
     assert.equal(plain[plain.indexOf('--tools') + 1], '');
     assert.ok(!plain.includes('--allowedTools') && !plain.includes('--settings'));
   });
-  test('the guard refuses this machine, its network and any other tool', async () => {
-    for (const [tool, input, ok] of [['WebSearch', {}, true], ['WebFetch', { url: 'https://1.1.1.1/' }, true], ['WebFetch', { url: 'http://127.0.0.1:3000' }, false], ['WebFetch', { url: 'http://192.168.1.1/' }, false], ['WebFetch', { url: 'file:///etc/passwd' }, false], ['WebFetch', {}, false], ['Bash', { command: 'ls' }, false], ['Read', { file_path: '/x' }, false]]) assert.equal(await mayResearch(tool, input), ok, `${tool} ${JSON.stringify(input)}`);
-  });
-  test('only addresses that really came back count as seen', () => {
+  test('an answer in the shape that was asked for is read', () => {
     const r = claudeReader({ cwd: '/' });
-    const say = (o) => r.line(JSON.stringify(o));
-    say({ type: 'assistant', message: { content: ['a', 'b'].map((id) => ({ type: 'tool_use', id, name: 'WebFetch', input: { url: `https://${id}.com/` } })) } });
-    say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a' }] }, tool_use_result: { code: 200, result: 'see https://c.com/' } });
-    say({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'b' }] }, tool_use_result: { code: 404 } });
-    say({ type: 'user', message: { content: [] }, tool_use_result: { results: [{ content: [{ title: 'D', url: 'https://d.com/x' }] }, 'words'] } });
-    say({ type: 'result', subtype: 'success', result: '{}', structured_output: { ok: 1 } });
-    assert.deepEqual([[...r.out.seen], r.out.answer], [['https://a.com/', 'https://d.com/x'], { ok: 1 }]);
-    assert.deepEqual(onlySeen({ a: [{ sources: ['http://www.d.com/x/', 'https://made.up/'] }] }, [...r.out.seen]), { a: [{ sources: ['http://www.d.com/x/'] }] });
+    r.line(JSON.stringify({ type: 'result', subtype: 'success', result: '{}', structured_output: { ok: 1 } }));
+    assert.deepEqual([r.out.ok, r.out.answer], [true, { ok: 1 }]);
   });
 });
 
-describe('a research', () => {
+describe('reading a brand’s site', () => {
   const site = { url: 'https://acme.com/', title: 'Acme', share: {}, data: [], channels: { youtube: null, x: 'https://x.com/acme', linkedin: null, instagram: null }, blog: 'https://acme.com/blog', other: null, screens: ['found-screen-1.jpg'], logos: [{ file: 'found-logo-1.svg', where: 'header', on: '#ffffff' }], pictures: [{ file: 'found-picture-1.png', url: 'https://acme.com/a.png', what: '', w: 800, h: 600 }], pages: [{ url: 'https://acme.com/', title: 'Acme', text: 'Rockets', headings: [], named: [{ name: '--x', color: '#00aa00' }], gradients: [], styles: {}, uses: { '#ffffff': { background: 100 }, '#111111': { text: 900 }, '#ff0000': { button: 9 } } }] };
-  const ANSWERS = {
-    pictures: () => ({ name: 'Acme', colors: { brand: '#00aa00', accent: '#123456', ground: '#ffffff', ink: '#111111' }, heading: 'serif', body: 'geist', visuals: ['type'], pace: 'fast', notes: 'Calm.', pictures: [{ file: 'found-picture-1.png', what: 'A rocket', use: true }] }),
-    whom: () => ({ about: 'Makes rockets', audience: 'pilots', problem: { text: 'Falling', sources: ['https://acme.com', 'https://made.up/'] }, solution: { text: 'Landing', sources: ['https://made.up/'] }, positioning: { text: 'P', sources: [] }, voice: { text: 'V', sources: [] }, features: [], customers: [{ role: 'Pilot', company: '', pains: ['a'], triggers: [], words: [], sources: [] }] }),
-    rivals: () => ({ competitors: [{ name: 'Bolt', site: 'bolt.com', why: 'Same', sources: ['https://seen.com/'] }, { name: 'Ghost', site: 'https://ghost.example/', why: 'Made up', sources: [] }] }),
-    posts: () => ({ own: 'Rarely', others: [{ name: 'Bolt', how: 'Often', works: 'Demos' }, { name: 'Nobody', how: '', works: '' }], gaps: ['Stories'] }),
-    ideas: () => ({ ideas: [{ title: 'Land it', why: 'w', brief: 'Show a landing', hook: 'It fell', format: 'demo', caption: 'See evil.com/x now', because: ['p0-0', 'zz'], sources: [{ title: 'S', url: 'https://seen.com/' }, { title: 'M', url: 'https://made.up/' }] }] }),
-  };
-  const kind = (p) => (/^Say how a company's brand looks/.test(p) ? 'pictures' : /^Find out whom/.test(p) ? 'whom' : /^Find whom/.test(p) ? 'rivals' : /^Say how a brand/.test(p) ? 'posts' : 'ideas');
-  let home, brands, asked, fails, chrome, research, watch, agent;
+  const LOOKS = { name: 'Acme', about: 'Makes rockets', audience: 'pilots', colors: { brand: '#00aa00', accent: '#123456', ground: '#ffffff', ink: '#111111' }, heading: 'serif', body: 'geist', visuals: ['type'], pace: 'fast', notes: 'Calm.', pictures: [{ file: 'found-picture-1.png', what: 'A rocket', use: true }] };
+  let home, brands, asked, fails, research, agent;
   const open = () => {
-    const signal = new AbortController().signal;
-    const web = { 'https://bolt.com': '<a href="https://x.com/bolt">X</a><h1>Bolt</h1><a href="/blog/one-long-post">One long post</a>', 'https://acme.com/blog': '<a href="/blog/first-rocket">Our first rocket flies</a>' };
-    const get = async (url) => {
-      if (!web[url]) throw new Error('gone');
-      return { url, type: 'text/html', bytes: Buffer.from(web[url]) };
-    };
     const crawl = async ({ dir }) => {
       if (fails.has('site')) throw new Error('It is down.');
       fs.mkdirSync(dir, { recursive: true });
@@ -144,18 +117,13 @@ describe('a research', () => {
       return structuredClone(site);
     };
     agent = {
-      researches: true,
+      sees: true,
       run: async (o) => {
-        const k = kind(o.prompt);
-        asked.push([k, o]);
-        if (fails.has(k)) return { ok: false, error: `No ${k}.` };
-        return { ok: true, text: '', answer: ANSWERS[k](), seen: ['https://seen.com/'] };
+        asked.push(o);
+        return fails.has('design') ? { ok: false, error: 'No design.' } : { ok: true, text: '', answer: structuredClone(LOOKS) };
       },
     };
-    const tools = { get, crawl, chrome: async (o) => (chrome.push(o.url), [{ text: 'A post' }]) };
-    const emit = () => {};
-    watch = createWatch({ home, brands, agent, emit, quiet: () => true, films: () => [], signal, tools });
-    research = createResearch({ home, brands, agent, emit, films: () => [], addIdeas: (id, i) => watch.add(id, i), browser: () => null, signal, tools });
+    research = createResearch({ brands, agent, emit: () => {}, browser: () => null, signal: new AbortController().signal, tools: { crawl } });
   };
   const go = async (o) => {
     const { id } = await research.start(o);
@@ -163,51 +131,45 @@ describe('a research', () => {
     return brands.get(id);
   };
   beforeEach(() => {
-    [home, asked, fails, chrome] = [temp(), [], new Set(), []];
+    [home, asked, fails] = [temp(), [], new Set()];
     brands = createBrands(home);
     open();
   });
+  const file = () => path.join(home, 'brands.json');
+  const change = (f) => {
+    const d = JSON.parse(fs.readFileSync(file(), 'utf8'));
+    f(d.brands[0]);
+    fs.writeFileSync(file(), JSON.stringify(d));
+  };
 
   test('begins from a website alone and fills in the brand, with only what was really there', async () => {
     const b = await go({ website: 'acme.com' });
-    assert.deepEqual([b.name, b.about, b.colors, b.fonts.heading.kit, b.pace, b.logo], ['Acme', 'Makes rockets', { brand: '#00aa00', accent: null, ground: '#ffffff', ink: '#111111' }, 'serif', 'fast', 'logo.svg']);
-    assert.deepEqual([b.profile.problem.sources, b.profile.solution.sources], [['https://acme.com'], []]);
-    assert.equal(b.profile.posting.text, 'Rarely');
-    const v = research.view();
-    assert.deepEqual(v.steps.map((s) => s.state), Array(6).fill('done'));
-    assert.deepEqual(v.suggested.map((c) => [c.name, c.links.site, c.links.x]), [['Bolt', 'https://bolt.com', 'https://x.com/bolt']]);
-    assert.deepEqual(v.posting.others.map((o) => o.name), ['Bolt']);
-    assert.equal(b.competitors.length, 0); // nobody is watched before they say so
-    const [idea] = watch.view().ideas;
-    assert.deepEqual([idea.hook, idea.because.map((x) => x.url)], ['It fell', ['https://bolt.com/blog/one-long-post', 'https://seen.com/']]);
-    assert.doesNotMatch(idea.caption, /evil/);
-    assert.deepEqual(asked.map(([k, o]) => [k, o.only, o.tools]).sort(), [['ideas', 'web', false], ['pictures', 'pictures', false], ['posts', undefined, false], ['rivals', 'web', false], ['whom', 'web', false]]);
+    assert.deepEqual([b.name, b.about, b.audience, b.colors, b.fonts.heading.kit, b.pace, b.logo], ['Acme', 'Makes rockets', 'pilots', { brand: '#00aa00', accent: null, ground: '#ffffff', ink: '#111111' }, 'serif', 'fast', 'logo.svg']);
+    assert.deepEqual(research.view().steps.map((s) => [s.id, s.state]), [['site', 'done'], ['design', 'done']]);
+    assert.deepEqual(asked.map((o) => [o.only, o.tools]), [['pictures', false]]); // it never gets to the web
     assert.ok(brands.file(b.id, 'found-picture-1.png'));
     assert.equal(brands.file(b.id, 'research.json'), null);
   });
 
-  test('what the person set stays through another research, a turned down picture too', async () => {
+  test('what the person set stays through another reading, a turned down picture too', async () => {
     let b = await go({ website: 'acme.com' });
     b = brands.save({ ...b, colors: { ...b.colors, brand: '#abcdef' }, notes: 'Mine' }, none);
-    brands.profile(b.id, 'problem', { text: 'My words' });
     brands.picture(b.id, 'found-picture-1.png', false);
     brands.save({ ...brands.get(b.id), logo: null }, none);
     b = await go({ id: b.id });
-    assert.deepEqual([b.colors.brand, b.colors.ink, b.notes, b.profile.problem.text, b.profile.solution.text, b.design.pictures[0].keep, b.logo], ['#abcdef', '#111111', 'Mine', 'My words', 'Landing', false, null]);
-    assert.equal(asked.length, 10);
+    assert.deepEqual([b.colors.brand, b.colors.ink, b.notes, b.design.pictures[0].keep, b.logo], ['#abcdef', '#111111', 'Mine', false, null]);
+    assert.equal(asked.length, 2);
   });
 
-  test('a step that fails keeps the others, and only what is left is done again', async () => {
-    fails.add('whom');
+  test('a step that fails keeps the other, and only it is done again', async () => {
+    fails.add('design');
     let b = await go({ website: 'acme.com' });
-    assert.deepEqual(research.view().steps.map((s) => s.state), ['done', 'done', 'failed', 'done', 'done', 'done']);
-    assert.match(research.view().steps[2].note, /No whom/);
-    assert.equal(b.colors.brand, '#00aa00');
+    assert.deepEqual(research.view().steps.map((s) => s.state), ['done', 'failed']);
+    assert.match(research.view().steps[1].note, /No design/);
     fails.clear();
-    asked = [];
+    fails.add('site'); // it is not read again
     b = await go({ id: b.id });
-    assert.deepEqual(asked.map(([k]) => k), ['whom']);
-    assert.equal(b.about, 'Makes rockets');
+    assert.deepEqual([b.about, research.view().steps.map((s) => s.state)], ['Makes rockets', ['done', 'done']]);
   });
 
   test('without the site nothing else is asked', async () => {
@@ -218,11 +180,7 @@ describe('a research', () => {
 
   test('stopped, it goes on later; and a brand can be put back as it was', async () => {
     const b = brands.save({ name: 'Old', website: 'acme.com', about: 'Before' }, none);
-    // a brand from before this was kept has no word of what they set
-    const file = path.join(home, 'brands.json');
-    const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-    delete d.brands[0].edited;
-    fs.writeFileSync(file, JSON.stringify(d));
+    change((d) => delete d.edited); // a brand from before this was kept has no word of what they set
     const run = agent.run;
     agent.run = async (o) => (research.stop(), run(o));
     await go({ id: b.id });
@@ -231,19 +189,36 @@ describe('a research', () => {
     assert.equal((await go({ id: b.id })).about, 'Makes rockets');
     research.undo(b.id);
     const back = brands.get(b.id);
-    assert.deepEqual([back.name, back.about, back.design, back.profile], ['Old', 'Before', null, null]);
+    assert.deepEqual([back.name, back.about, back.design], ['Old', 'Before', null]);
     assert.equal(research.view().undo, false);
   });
 
-  test('their Chrome is used for posts only once that is turned on', async () => {
-    const b = await go({ website: 'acme.com' });
-    assert.deepEqual(chrome, []);
-    brands.watching(b.id, { social: true });
-    await go({ id: b.id });
-    assert.ok(chrome.includes('https://x.com/acme'));
+  test('what LaunchXd Pro and earlier versions keep outlasts all that is done here', async () => {
+    const { id } = brands.save({ name: 'Mine', website: 'acme.com' }, none);
+    const pro = { competitors: [{ id: 'c', name: 'Bolt', links: { site: 'https://bolt.com/', tiktok: 'https://tiktok.com/@bolt' } }], profile: { problem: { text: 'Falling', sources: [] } }, daily: false, social: true, niche: ['rockets'], channels: { x: 'https://x.com/acme' } };
+    change((d) => (Object.assign(d, pro), (d.fonts.body = { kit: 'grotesk', name: 'Sohne', file: null }), d.edited.push('profile.problem', 'fonts.body')));
+    const found = { suggested: [{ name: 'Other' }], dismissed: ['https://no.com/'], posting: { gaps: ['Stories'] } };
+    fs.mkdirSync(brands.folder(id), { recursive: true });
+    fs.writeFileSync(path.join(brands.folder(id), 'research.json'), JSON.stringify({ version: 1, at: 'then', steps: { site: { state: 'done' }, design: { state: 'done' }, customers: { state: 'done' }, ideas: { state: 'done' } }, ...found }));
+    fs.writeFileSync(path.join(brands.folder(id), 'watch.json'), '{"ideas":[1]}');
+
+    brands.save({ ...brands.get(id), notes: 'New' }, none);
+    brands.use(id);
+    await go({ id });
+    brands.picture(id, 'found-picture-1.png', false);
+    research.undo(id);
+    await go({ id });
+
+    const b = JSON.parse(fs.readFileSync(file(), 'utf8')).brands[0];
+    assert.deepEqual(Object.fromEntries(Object.keys(pro).map((k) => [k, b[k]])), pro);
+    assert.deepEqual([b.notes, b.about, b.fonts.body, b.edited.includes('profile.problem')], ['New', 'Makes rockets', { kit: 'grotesk', name: 'Sohne', file: null }, true]);
+    const r = JSON.parse(fs.readFileSync(path.join(brands.folder(id), 'research.json'), 'utf8'));
+    assert.deepEqual([r.suggested, r.dismissed, r.posting, r.steps.customers, r.steps.ideas], [found.suggested, found.dismissed, found.posting, { state: 'done' }, { state: 'done' }]);
+    assert.equal(fs.readFileSync(path.join(brands.folder(id), 'watch.json'), 'utf8'), '{"ideas":[1]}');
+    assert.equal(brands.more(id), true); // so the page can say what a delete takes along
   });
 
-  test('never beside a look at the competitors', async () => {
+  test('two are never at work on one brand', async () => {
     const b = brands.save({ name: 'A', website: 'acme.com' }, none);
     fs.mkdirSync(brands.folder(b.id), { recursive: true });
     fs.writeFileSync(path.join(brands.folder(b.id), 'watch.lock'), 'other');
@@ -251,7 +226,7 @@ describe('a research', () => {
     assert.equal(research.view().busy, false);
   });
 
-  test('a found logo is copied when it is chosen, and a film gets the design, the pictures and whom it is for', async () => {
+  test('a found logo is copied when it is chosen, and a film gets the design and the pictures', async () => {
     let b = await go({ website: 'acme.com' });
     b = brands.save({ ...b, logo: 'found-logo-1.svg' }, none);
     assert.match(b.logo, /^logo/);
@@ -259,16 +234,9 @@ describe('a research', () => {
     const root = temp();
     putBrand(root, brands.snapshot(b.id));
     const words = fs.readFileSync(path.join(root, 'brand/BRAND.md'), 'utf8');
-    for (const has of ['Falling', 'All its colours', 'public/brand/site/found-picture-1.png, 800 x 600: A rocket']) assert.ok(words.includes(has), has);
+    for (const has of ['Makes rockets', 'All its colours', 'public/brand/site/found-picture-1.png, 800 x 600: A rocket']) assert.ok(words.includes(has), has);
     assert.ok(fs.existsSync(path.join(root, 'public/brand/site/found-picture-1.png')));
   });
-});
-
-test('posts are counted: how often, how many views as a rule, and which did better', () => {
-  const p = (day, views, title = 't') => ({ title, at: `2026-12-${day}T00:00:00.000Z`, views });
-  const r = countPosts([p('01', 100), p('08', 120), p('15', 1000, 'hit'), { title: 'page', at: null, views: null, page: true }]);
-  assert.deepEqual([r.posts, r.perWeek, r.usualViews, r.best.map((b) => b.title)], [3, 1, 120, ['hit']]);
-  assert.deepEqual(countPosts([]), { posts: 0, perWeek: null, last: null, usualViews: null, best: [] });
 });
 
 test('two that need Python at once set it up one after the other', async () => {

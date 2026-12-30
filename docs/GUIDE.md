@@ -92,8 +92,6 @@ Talk to your agent the way you would talk to a motion designer.
 > Use $launchxd-color on public/footage/clip.mp4: it looks flat and a little blue. Grade it only if it needs it.
 
 > Use $launchxd-thumbnail to make three thumbnails for out/film.mp4.
->
-> Use $launchxd-posts to make a LinkedIn carousel about our new export.
 
 **Tips**
 
@@ -167,46 +165,24 @@ python skills/launchxd-inspire/scripts/match.py study/x-1234567890/dna.json out/
 
 It needs Python 3.10+, NumPy and FFmpeg. `grab.py` uses yt-dlp, from PATH or through `uvx`. It never gets around a paywall, a private account or DRM.
 
-## Your brand and your competitors
+## Your brand
 
-Brands are saved in `~/.launchxd/brands.json`, with their files in `~/.launchxd/brands/`, on your computer only.
+Your brand is saved in `~/.launchxd/brands.json`, with its files in `~/.launchxd/brands/`, on your computer only. LaunchXd keeps one brand. If an earlier version saved more, all of them still work.
 
-**The research.** *Research my brand* goes through six steps, and can be stopped and continued:
+**Your website.** *Read my website* fills the brand in, in two steps, and can be stopped and continued:
 
 | Step | What it does | With |
 | --- | --- | --- |
 | Your site | Opens up to 8 pages and measures colours, borders, corners, shadows, type, logos, pictures and the share card | A hidden, signed-out browser on your computer |
-| Design | Looks at pictures of the pages and describes the style | Your agent |
-| Customers | Problem, solution, ideal customers, position and voice | Your agent, searching the web |
-| Competitors | Finds up to 6, for you to add or turn down | Your agent, searching the web |
-| Posts | Counts how often each of you posts and what does well | Websites and YouTube. X, LinkedIn and Instagram only when you turned them on |
-| Ideas | Writes what to post next | Your agent, searching the web |
+| Design | Looks at pictures of the pages, describes the style, and says what you make and for whom | Your agent |
 
-It needs Chrome, Brave or Edge, or a film made before, which brings its own browser. The browser starts with an empty profile, never yours. For the web the agent has two tools only, to search and to read public pages. A source it did not really see is taken out, and what it said is marked **Our guess**. With Codex the research goes by your site alone and finds no competitors. *Undo* puts back the kit from before the research.
+It needs Chrome, Brave or Edge, or a film made before, which brings its own browser. The browser starts with an empty profile, never yours. Nothing but your own website is read. The first step costs nothing, the second uses your agent's plan. What you set by hand stays, and *Undo* puts back the kit from before.
 
-**Themes.** Every brand gets up to four, made from its colours and fonts, with words that stay readable on a picture. In a video of your own, a theme sets the colours, the font, size and weight of captions and titles, and a gentle grade. Cuts, zooms, music and whether captions show stay as they are. It is one step to undo, and you can change any value after it.
-
-**Posts.** The *Posts* tab makes carousels and images for LinkedIn, and images for X.
-
-- The first time, the agent designs three styles from your brand: its site, colours, type, pictures and voice. Pick one, and every later post follows it. *Change style* makes others, and keeps the one in use beside them.
-- Say what the post is about, or choose *Make this*, *Post* on an idea. One post is made at a time, on your agent's plan, and you can stop it and continue.
-- Open a post to rewrite its text or ask for a change. What only you know, such as a number, is asked for and never made up.
-- *Open LinkedIn* or *Open X* saves the files in Downloads, copies the text and opens the site. You add the files and post: LaunchXd never posts and never asks for an account. A LinkedIn carousel is a PDF: press **+**, then **Document** there.
-- Each brand's posts are a project of their own in `~/.launchxd/posts/`, on your computer only. A post you remove moves to `removed/` in it.
+**Themes.** Your brand gets up to four, made from its colours and fonts, with words that stay readable on a picture. In a video of your own, a theme sets the colours, the font, size and weight of captions and titles, and a gentle grade. Cuts, zooms, music and whether captions show stay as they are. It is one step to undo, and you can change any value after it.
 
 **In a film.** A film gets a copy of the brand when it is made, so changing the brand later leaves it as it was. `src/films/main/brand.ts` has its colours, fonts and logo, and `brand/BRAND.md` says the rest. A font you upload (WOFF2, WOFF, TTF or OTF) works in films made from a brief. Captions and titles on your own video use the font chosen in the list. Mood pictures are looked at and never shown. Pictures from your site can be shown, except the ones you leave out.
 
-**What is read of a competitor.**
-
-| | How | Sign-in |
-| --- | --- | --- |
-| Website, blog | Its feed, or the posts it links to | No |
-| YouTube | The newest videos and Shorts, with yt-dlp | No |
-| X, LinkedIn, Instagram | The newest posts, in your own Chrome | Yours |
-
-The last three are off until you turn them on for a brand. They need Claude Code with its Chrome extension, open tabs in your Chrome and only read. These sites restrict automated reading and could limit your account, so decide for yourself. A site that turns LaunchXd away is shown as such, and never worked around.
-
-**What it costs.** Reading websites and YouTube costs nothing. Research, reading in Chrome, and writing ideas use your agent's plan. By itself it writes ideas only when there is something new. *Look once a day* can be turned off.
+**LaunchXd Pro.** Posts, carousels, competitor research and ideas for what to post were a preview in earlier versions. They are coming in LaunchXd Pro, a separate app. What you made with them stays in `~/.launchxd/`, and this version leaves it as it is, unless you delete the brand it belongs to.
 
 ## Tech stack
 
@@ -256,7 +232,6 @@ launchxd/
 │   ├── launchxd-inspire/     # films in the style of a linked post: grab, dna, style and match scripts
 │   ├── launchxd-sound/       # sound for any film: SKILL.md, references/, spot, mix and check scripts
 │   ├── launchxd-color/       # correct and grade: SKILL.md, references/, measure and grade scripts
-│   ├── launchxd-posts/       # posts for X and LinkedIn: SKILL.md, references/, check script
 │   ├── launchxd-thumbnail/   # thumbnails: SKILL.md, references/, pick and check scripts
 │   └── launchxd-assets/      # open-licence downloads: SKILL.md, references/, scripts/fetch.py
 ├── cli/                      # the `npx launchxd` command published to npm: installer and editor server

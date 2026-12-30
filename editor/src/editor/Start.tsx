@@ -12,13 +12,12 @@ import { EditVideo } from './EditVideo';
 import { FilmCards } from './FilmCards';
 import { MakeCard } from './MakeCard';
 import { MakeFilm } from './MakeFilm';
-import type { Draft, StartServer } from './types';
+import type { StartServer } from './types';
 
 /** Where work begins: a film from a brief, a video of the person's own, or a film already here. The window stays still; each tab scrolls inside itself. */
 export function Start({ server }: { server: StartServer }) {
   const [tab, setTab] = useState('film');
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
   const video = server.make ? server.make.kind === 'video' : tab === 'video';
   const open = async (path: string) => {
     setBusy(true);
@@ -125,20 +124,14 @@ export function Start({ server }: { server: StartServer }) {
                 </TabsList>
               </div>
               <TabsContent value="film" keepMounted tabIndex={-1} className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-8">
-                <MakeFilm server={server} active={tab === 'film'} draft={draft} />
+                <MakeFilm server={server} active={tab === 'film'} />
               </TabsContent>
               <TabsContent value="video" keepMounted tabIndex={-1} className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-8">
                 <EditVideo server={server} active={tab === 'video'} />
               </TabsContent>
               {/* what is typed in the brand's form outlasts a look at another tab */}
               <TabsContent value="brand" keepMounted tabIndex={-1} className="mt-4 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-2 pb-8">
-                <BrandTab
-                  server={server}
-                  onMake={(d) => {
-                    setDraft({ ...d, n: Date.now() });
-                    setTab('film');
-                  }}
-                />
+                <BrandTab server={server} />
               </TabsContent>
               {server.films.length > 0 && (
                 <TabsContent value="films" tabIndex={-1} className="mt-4 min-h-0 px-5 pt-2 pb-8">

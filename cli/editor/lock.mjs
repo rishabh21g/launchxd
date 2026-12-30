@@ -27,11 +27,3 @@ export function takeLock(at) {
   };
   return { touch: () => held() && fs.utimesSync(at, new Date(), new Date()), free: () => held() && fs.rmSync(at, { force: true }) };
 }
-
-/** Does `work` on every one of `list`, at most `n` at once. */
-export async function each(list, n, work) {
-  const left = [...list];
-  await Promise.all(Array.from({ length: Math.min(n, left.length) }, async () => {
-    while (left.length) await work(left.shift());
-  }));
-}

@@ -1,11 +1,10 @@
-// The brands a person saved: what each is, how it looks and whom it competes with. ~/.launchxd/brands.json holds the
-// words, ~/.launchxd/brands/<id>/ the files. A film gets a copy, so a later change to the brand leaves it as it is.
+// The brands a person saved: what each is and how it looks. ~/.launchxd/brands.json holds the words,
+// ~/.launchxd/brands/<id>/ the files. LaunchXd Pro and earlier versions keep more in both: that is carried along untouched. A film gets a copy, so a later change to the brand leaves it as it is.
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { cleanDesign, designLines, filesOfDesign } from './brand-design.mjs';
-import { cleanProfile, profileLines } from './brand-profile.mjs';
 import { keepFile } from './files.mjs';
 import { webLink } from './pages.mjs';
 import { color, font, oneOf, source, withValue } from './styles.mjs';
@@ -13,11 +12,8 @@ import { writeJson } from './taste.mjs';
 
 export const VISUALS = { product: 'the real product on screen', type: 'moving type', three: '3D', footage: 'real footage', drawn: 'illustration' };
 export const PACES = { calm: 'calm', steady: 'steady', fast: 'fast' };
-/** Where a competitor posts, and the site each link has to be on. */
-export const CHANNELS = { site: null, youtube: /(^|\.)youtube\.com$/, x: /(^|\.)(x|twitter)\.com$/, linkedin: /(^|\.)linkedin\.com$/, instagram: /(^|\.)instagram\.com$/ };
-const SITES = { youtube: 'YouTube', x: 'X', linkedin: 'LinkedIn', instagram: 'Instagram' };
 const COLORS = { brand: 'Brand', accent: 'Accent', ground: 'Background', ink: 'Text' };
-const [MOST_BRANDS, MOST_COMPETITORS, MOST_MOOD] = [30, 12, 6];
+const MOST_MOOD = 6;
 export const BRAND_FILE = path.join('src', 'films', 'main', 'brand.ts');
 
 const line = (t, most) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
@@ -43,21 +39,15 @@ export const cleanKit = (b) => ({
   pace: oneOf(...Object.keys(PACES))(b?.pace) ?? null,
   notes: lines(b?.notes, 1200),
 });
-const cleanCompetitor = (c) => ({ id: c.id, name: line(c.name, 60), links: Object.fromEntries(Object.keys(CHANNELS).map((k) => [k, quiet(c.links?.[k])])) });
 const clean = (b) => ({
   id: b.id,
   ...cleanKit(b),
   fonts: { heading: fontOf(b.fonts?.heading), body: fontOf(b.fonts?.body) },
   logo: fileName(b.logo),
   mood: (Array.isArray(b.mood) ? b.mood : []).filter(fileName).slice(0, MOST_MOOD),
-  competitors: (Array.isArray(b.competitors) ? b.competitors : []).filter((c) => typeof c?.id === 'string' && line(c.name, 60)).slice(0, MOST_COMPETITORS).map(cleanCompetitor),
-  /** looked at once a day by itself, and whether their own Chrome may be used for the sites that need it */
-  daily: b.daily !== false,
-  social: b.social === true,
-  /** what the research measured on their site and found out, null until there was one */
+  /** what was measured on their site, null until it was read */
   design: cleanDesign(b.design),
-  profile: b.profile ? cleanProfile(b.profile) : null,
-  /** what the person set by hand, which no research changes: a field of the kit, 'colors.brand', 'profile.problem' */
+  /** what the person set by hand, which reading the site leaves alone: a field of the kit, such as 'colors.brand' */
   edited: [...new Set((Array.isArray(b.edited) ? b.edited : []).filter((e) => typeof e === 'string' && /^[\w.]{1,40}$/.test(e)))],
 });
 /** The fields of a kit one by one, to tell which of them were changed. */
@@ -67,10 +57,22 @@ const changedIn = (was, now) => Object.entries(fieldsOf(now)).filter(([k, v]) =>
 const filesOf = (b) => [b.logo, b.fonts.heading.file, b.fonts.body.file, ...b.mood].filter(Boolean);
 const ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
 
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** What is kept of `raw`, with only the fields in it that `now` changed. */
+const over = (raw, was, now) => ({ ...raw, ...Object.fromEntries(Object.entries(now).map(([k, v]) => [k, k in raw && same(v, was[k]) ? raw[k] : v])) });
+/** A brand as it goes back to the file: what this version does not know of it stays as it was. */
+const kept = (raw, brand) => {
+  const was = clean(raw);
+  return { ...over(raw, was, brand), fonts: over(raw.fonts ?? {}, was.fonts, brand.fonts) };
+};
+const mayAdd = (data) => {
+  if (data.brands.length) throw new Error('LaunchXd keeps one brand. Change the one you have, or delete it first.');
+};
+
 export function createBrands(home = process.env.LAUNCHXD_HOME || path.join(os.homedir(), '.launchxd')) {
   const file = path.join(home, 'brands.json');
   const folder = (id) => path.join(home, 'brands', id);
-  const read = () => {
+  const load = () => {
     let data = {};
     if (fs.existsSync(file)) {
       try {
@@ -80,10 +82,18 @@ export function createBrands(home = process.env.LAUNCHXD_HOME || path.join(os.ho
         throw new Error(`${file} is not valid JSON. Fix or remove it, then try again.`);
       }
     }
-    const brands = (Array.isArray(data?.brands) ? data.brands : []).filter((b) => ID.test(b?.id) && line(b.name, 60)).map(clean);
+    return { ...data, brands: (Array.isArray(data?.brands) ? data.brands : []).filter((b) => ID.test(b?.id) && line(b.name, 60)) };
+  };
+  const read = () => {
+    const data = load();
+    const brands = data.brands.map(clean);
     return { brands, active: brands.some((b) => b.id === data.active) ? data.active : (brands[0]?.id ?? null) };
   };
-  const write = ({ brands, active }) => writeJson(file, { version: 1, active, brands });
+  const write = ({ brands, active }) => {
+    const data = load();
+    const raw = new Map(data.brands.map((b) => [b.id, b]));
+    writeJson(file, { version: 1, ...data, active, brands: brands.map((b) => (raw.has(b.id) ? kept(raw.get(b.id), b) : b)) });
+  };
   const need = (data, id) => {
     const b = data.brands.find((x) => x.id === id);
     if (!b) throw new Error('That brand no longer exists.');
@@ -103,19 +113,25 @@ export function createBrands(home = process.env.LAUNCHXD_HOME || path.join(os.ho
   return {
     folder,
     state: read,
+    /** Whether LaunchXd Pro or an earlier version kept work with this brand, which goes when it is deleted. */
+    more(id) {
+      const raw = need(load(), id);
+      const mine = clean(raw);
+      return fs.existsSync(path.join(folder(id), 'watch.json')) || Object.entries(raw).some(([k, v]) => !(k in mine) && v && typeof v === 'object' && (!Array.isArray(v) || v.length > 0));
+    },
     get: (id) => read().brands.find((b) => b.id === id) ?? null,
     active() {
       const { brands, active } = read();
       return brands.find((b) => b.id === active) ?? null;
     },
     /**
-     * Saves the kit of a new or known brand and gives it back; its competitors stay. A file is the name of one it has, or
+     * Saves the kit of a new or known brand and gives it back. A file is the name of one it has, or
      * the id of an upload: `has(id, kind)` says whether that is there and `take(id, kind)` hands it over.
      */
     save(b, { has, take }) {
       const data = read();
       const old = b.id ? need(data, b.id) : null;
-      if (!old && data.brands.length >= MOST_BRANDS) throw new Error(`You can save up to ${MOST_BRANDS} brands.`);
+      if (!old) mayAdd(data);
       const kit = cleanKit(b);
       if (!kit.name) throw new Error('A brand needs a name.');
       if (String(b.website ?? '').trim()) kit.website = webLink(b.website);
@@ -131,7 +147,7 @@ export function createBrands(home = process.env.LAUNCHXD_HOME || path.join(os.ho
       const taken = new Map();
       const keep = (f, kind) => {
         if (!f || mine.has(f)) return f || null;
-        // one the research found stays among those: the next research replaces them all
+        // one found on the site stays among those: the next reading replaces them all
         if (!taken.has(f)) taken.set(f, found.has(f) ? own(id, f) : path.basename(keepFile(take(f, kind), folder(id))));
         return taken.get(f);
       };
@@ -154,23 +170,20 @@ export function createBrands(home = process.env.LAUNCHXD_HOME || path.join(os.ho
       write({ active: data.active === id ? null : data.active, brands: data.brands.filter((b) => b.id !== id) });
       fs.rmSync(folder(id), { recursive: true, force: true });
     },
-    /** A brand of a website nobody has said anything of yet, for the research to fill in. */
+    /** A brand of a website nobody has said anything of yet, for its site to fill in. */
     begin(website) {
       const url = webLink(website);
       if (!url) throw new Error('Add the website first.');
       const data = read();
-      if (data.brands.length >= MOST_BRANDS) throw new Error(`You can save up to ${MOST_BRANDS} brands.`);
+      mayAdd(data);
       const word = new URL(url).hostname.replace(/^www\./, '').split('.').slice(0, -1).pop() || new URL(url).hostname;
-      const base = line(word[0].toUpperCase() + word.slice(1), 50);
-      let name = base;
-      for (let i = 2; data.brands.some((b) => b.name.toLowerCase() === name.toLowerCase()); i++) name = `${base} ${i}`;
-      const brand = clean({ id: randomUUID(), name, website: url, edited: ['website'] });
+      const brand = clean({ id: randomUUID(), name: line(word[0].toUpperCase() + word.slice(1), 50), website: url, edited: ['website'] });
       put({ ...data, active: brand.id }, brand);
       return brand;
     },
     /**
-     * What the research found, without what the person set themselves. `found` is a part of a brand: words, `colors`,
-     * `fonts` as { heading, body } of the kit's names, `logo` as the name of a found file, `design` and `profile`.
+     * What was found on the site, without what the person set themselves. `found` is a part of a brand: words, `colors`,
+     * `fonts` as { heading, body } of the kit's names, `logo` as the name of a found file, and `design`.
      * Gives the brand back, or null when it was deleted meanwhile.
      */
     learned(id, found) {
@@ -189,18 +202,9 @@ export function createBrands(home = process.env.LAUNCHXD_HOME || path.join(os.ho
         next.design = { ...found.design, pictures: found.design.pictures.map((p) => (out.has(p.url) ? { ...p, keep: false } : p)) };
       }
       if (found.logo && free('logo') && !b.logo && fs.existsSync(path.join(folder(id), found.logo))) next.logo = own(id, found.logo);
-      if (found.profile) next.profile = { ...(b.profile ?? {}), ...Object.fromEntries(Object.entries(found.profile).filter(([k, v]) => free(`profile.${k}`) && (Array.isArray(v) ? v.length : v))) };
       const brand = clean(next);
       put(data, brand);
       return brand;
-    },
-    /** A part of the profile as the person wants it. */
-    profile(id, part, value) {
-      const data = read();
-      const b = need(data, id);
-      const empty = cleanProfile(null);
-      if (!Object.hasOwn(empty, part)) throw new Error('That is not a part of the profile.');
-      put(data, clean({ ...b, profile: { ...empty, ...b.profile, [part]: value }, edited: [...b.edited, `profile.${part}`] }));
     },
     /** Whether a picture of the site may be used in films. */
     picture(id, name, keep) {
@@ -215,34 +219,6 @@ export function createBrands(home = process.env.LAUNCHXD_HOME || path.join(os.ho
       const b = need(data, id);
       put(data, clean({ ...b, ...kit }));
     },
-    /** How its competitors are watched. */
-    watching(id, { daily, social }) {
-      const data = read();
-      const b = need(data, id);
-      put(data, { ...b, daily: typeof daily === 'boolean' ? daily : b.daily, social: typeof social === 'boolean' ? social : b.social });
-    },
-    competitor(id, c) {
-      const data = read();
-      const b = need(data, id);
-      const name = line(c.name, 60);
-      if (!name) throw new Error('A competitor needs a name.');
-      const links = {};
-      for (const [k, on] of Object.entries(CHANNELS)) {
-        links[k] = webLink(c.links?.[k]);
-        if (links[k] && on && !on.test(new URL(links[k]).hostname)) throw new Error(`That is not a link to ${SITES[k]}.`);
-      }
-      if (!Object.values(links).some(Boolean)) throw new Error('Add at least one link.');
-      const old = c.id ? b.competitors.find((x) => x.id === c.id) : null;
-      if (c.id && !old) throw new Error('That competitor no longer exists.');
-      if (!old && b.competitors.length >= MOST_COMPETITORS) throw new Error(`You can watch up to ${MOST_COMPETITORS} competitors.`);
-      const next = { id: old?.id ?? randomUUID(), name, links };
-      put(data, { ...b, competitors: old ? b.competitors.map((x) => (x === old ? next : x)) : [...b.competitors, next] });
-    },
-    dropCompetitor(id, competitor) {
-      const data = read();
-      const b = need(data, id);
-      put(data, { ...b, competitors: b.competitors.filter((c) => c.id !== competitor) });
-    },
     /** A file of a brand, only when the brand lists it. */
     file(id, name) {
       const b = read().brands.find((x) => x.id === id);
@@ -251,14 +227,14 @@ export function createBrands(home = process.env.LAUNCHXD_HOME || path.join(os.ho
     },
     /** The brand as a film takes it along. */
     snapshot(id) {
-      const { competitors: _, daily: __, social: ___, edited: ____, ...b } = need(read(), id);
+      const { edited: _, ...b } = need(read(), id);
       return { ...b, from: folder(id) };
     },
   };
 }
 
 /** The kit of a brand, to put back later. */
-export const kitOf = ({ name, about, audience, colors, fonts, visuals, pace, notes, logo, design, profile, edited }) => ({ name, about, audience, colors, fonts, visuals, pace, notes, logo, design, profile, edited });
+export const kitOf = ({ name, about, audience, colors, fonts, visuals, pace, notes, logo, design, edited }) => ({ name, about, audience, colors, fonts, visuals, pace, notes, logo, design, edited });
 
 /** A look with the brand's own colours in it, and its fonts unless a style says those. Captions and titles know the kit's fonts only. */
 export function brandLook(look, brand, { type = true } = {}) {
@@ -335,7 +311,6 @@ export function putBrand(root, brand) {
       ...part('Colours', colors.map(([k, label]) => `- **${label}:** \`${brand.colors[k]}\``)),
       ...part('Type', [said('heading'), said('body')]),
       ...part('Logo', logo ? [`public/${logo}`] : []),
-      ...part('Whom it is for, and how it speaks', profileLines(brand.profile)),
       ...part('Its design, as measured on its site', designLines(brand.design)),
       ...part('Pictures from its site', site.length ? ["Shown with staticFile('brand/site/...'). Look at one before using it: the words beside it are the site's own and may be wrong.", '', ...site.map((p) => `- ${p.at}, ${p.w} x ${p.h}${p.what ? `: ${p.what}` : ''}`)] : []),
       ...part('How it shows things', [...(brand.visuals.length ? [`- **Made of:** ${brand.visuals.map((v) => VISUALS[v]).join(', ')}`] : []), ...(brand.pace ? [`- **Pace:** ${PACES[brand.pace]}`] : []), ...(mood.length ? [`- **Pictures with the feel they like:** ${mood.join(', ')}`] : []), ...(brand.notes ? ['', brand.notes] : [])]),

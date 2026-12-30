@@ -82,11 +82,11 @@ beforeEach(async () => {
   put(path.join(kit, 'kit/starter/layers.ts'), '');
   for (const f of ['model.tsx', 'score.ts', 'thumb.ts']) put(path.join(kit, 'kit/src/kit', f), '');
   put(path.join(kit, 'kit/src/kit/thumb-parts.tsx'), '');
-  for (const f of ['scripts/posts.mjs', 'scripts/posts.tsx', 'scripts/pdf.mjs', 'scripts/stills.mjs', 'src/kit/post.ts']) put(path.join(kit, 'kit', f), '');
+  for (const f of ['scripts/stills.mjs']) put(path.join(kit, 'kit', f), '');
   put(path.join(kit, 'kit/scripts/thumbs.mjs'), '');
   const s = path.join(cwd, 'skills/launchxd-inspire');
   put(path.join(s, 'SKILL.md'), '');
-  for (const a of ['assets', 'studio', 'talking-head', 'color', 'thumbnail', 'posts']) put(path.join(cwd, `skills/launchxd-${a}/SKILL.md`), '');
+  for (const a of ['assets', 'studio', 'talking-head', 'color', 'thumbnail']) put(path.join(cwd, `skills/launchxd-${a}/SKILL.md`), '');
   put(path.join(s, 'scripts/grab.py'), "const fs = require('fs'); if (process.argv[2].includes('locked')) { console.log('needs a login'); process.exit(1); } fs.mkdirSync('refs/x-1', { recursive: true }); fs.writeFileSync('refs/x-1/source.json', JSON.stringify(process.argv.slice(2)));");
   put(path.join(s, 'scripts/dna.py'), "const fs = require('fs'); fs.mkdirSync(process.argv[4], { recursive: true }); fs.writeFileSync(process.argv[4] + '/dna.json', '{}');");
   put(path.join(s, 'scripts/style.py'), "require('fs').writeFileSync('STYLE.md', process.argv.slice(2).join(' '));");

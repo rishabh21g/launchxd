@@ -1,4 +1,4 @@
-import { IconAlertTriangle, IconArrowBackUp, IconCircle, IconCircleCheckFilled, IconCircleDotted, IconPlayerStopFilled, IconRefresh, IconTelescope } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowBackUp, IconCircle, IconCircleCheckFilled, IconCircleDotted, IconPlayerStopFilled, IconRefresh, IconWorld } from '@tabler/icons-react';
 import { useState } from 'react';
 import { TextShimmer } from '@/components/wensity/text-shimmer';
 import { Button } from '@/components/wensity/button';
@@ -8,7 +8,7 @@ import type { Brand, Research as Found } from './types';
 
 const day = (t: string) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
-/** The research of a brand: what it is doing, how each step went, and the buttons that start, stop and undo it. */
+/** The reading of a brand's website: what it is doing, how each step went, and the buttons that start, stop and undo it. */
 export function Research({ brand, research: r, canResearch }: { brand: Brand; research: Found | null; canResearch: boolean }) {
   const [asking, setAsking] = useState(false);
   const steps = r?.steps ?? [];
@@ -20,27 +20,27 @@ export function Research({ brand, research: r, canResearch }: { brand: Brand; re
     setAsking(false);
   };
   return (
-    <section aria-label="Research" className="border-b px-5 py-3">
+    <section aria-label="Your website" className="border-b px-5 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
           {r?.running
-            ? 'This takes a few minutes. You can go on with something else.'
+            ? 'This takes a minute or two. You can go on with something else.'
             : whole
-              ? `Researched ${r?.at ? day(r.at) : ''}`
+              ? `Website read ${r?.at ? day(r.at) : ''}`
               : begun
                 ? 'Not finished. What was found is kept.'
                 : brand.website
-                  ? 'Reads your site and the web: design, customers, competitors, posts. A few minutes, on your agent’s plan.'
-                  : 'Add your website below and save, and LaunchXd can research your brand.'}
+                  ? 'Reads your website for its colours, fonts, logo and pictures. A minute or two, on your agent’s plan.'
+                  : 'Add your website below and save, and LaunchXd can fill in the rest.'}
         </p>
-        {r?.undo && <IconAction label="Put back what was here before the research" onClick={() => post('research/undo', { id: brand.id })}><IconArrowBackUp /></IconAction>}
+        {r?.undo && <IconAction label="Put back what was here before" onClick={() => post('research/undo', { id: brand.id })}><IconArrowBackUp /></IconAction>}
         {r?.running ? (
           <Button size="sm" variant="secondary" onClick={() => post('research/stop')}>
             <IconPlayerStopFilled /> Stop
           </Button>
         ) : (
           <Button size="sm" variant={whole ? 'secondary' : 'default'} loading={asking} disabled={!canResearch || !brand.website || Boolean(r?.busy)} onClick={start}>
-            {!asking && (whole ? <IconRefresh /> : <IconTelescope />)} {whole ? 'Research again' : begun ? 'Continue' : 'Research my brand'}
+            {!asking && (whole ? <IconRefresh /> : <IconWorld />)} {whole ? 'Read again' : begun ? 'Continue' : 'Read my website'}
           </Button>
         )}
       </div>

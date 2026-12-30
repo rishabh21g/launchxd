@@ -3,9 +3,8 @@
 //   run({ prompt, cwd, sessionId, readDirs, tools, access, system, options, ask, live, onStep, onSay, onSession, signal }) -> { ok, text, sessionId, touched, error }
 // `onSay` hears what it says between its steps. `live` is an object the run puts `mode(name)` on while it can change what it
 // asks about without being started again.
-// `tools: false` asks for words only. One that `researches` can be given one kind of tool beside that: `only: 'web'` to search
-// and read public pages, `only: 'pictures'` to look at the files in `cwd`. Then `schema` is the shape of its `answer`, and
-// `seen` lists the addresses it really came across.
+// `tools: false` asks for words only. One that `sees` can look at the files in `cwd` beside that, with `only: 'pictures'`. Then
+// `schema` is the shape of its `answer`.
 // `access` ({ run, write, web, helpers }) is what making a film needs beyond editing src/.
 // `full` says that it can run commands and use the web, as in a terminal: then `system` is added to its own instructions,
 // `options` ({ model, effort, mode }) are the person's choices, `ask(request)` puts its questions and permission prompts to
@@ -13,7 +12,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { listAccounts } from './accounts.mjs';
 import { codex } from './codex.mjs';
 import { differing, readSrc } from './files.mjs';
@@ -45,8 +43,7 @@ const launchxdHome = () => process.env.LAUNCHXD_HOME || path.join(os.homedir(), 
 /** The person's PATH, then LaunchXd's own Python, so that its yt-dlp is found where they have none. */
 const withTools = (env = process.env) => [env.PATH ?? env.Path ?? '', path.join(launchxdHome(), 'python', process.platform === 'win32' ? 'Scripts' : 'bin')].join(path.delimiter);
 
-const GUARD = fileURLToPath(new URL('./research-guard.mjs', import.meta.url));
-const ONLY = { web: ['WebSearch', 'WebFetch'], pictures: ['Read'] };
+const ONLY = { pictures: ['Read'] };
 
 /**
  * The arguments of one run. With tools it is Claude Code as in a terminal: every tool, and the person's own settings,
@@ -75,7 +72,6 @@ export function claudeArgs({ tools = true, only, schema, access, readDirs = [], 
     const use = ONLY[only] ?? [];
     args.push('--restricted', '--strict-mcp-config', '--permission-mode', 'dontAsk', '--tools', use.join(','));
     if (use.length) args.push('--allowedTools', ...use);
-    if (only === 'web') args.push('--settings', JSON.stringify({ hooks: { PreToolUse: [{ matcher: '.*', hooks: [{ type: 'command', command: `"${process.execPath}" "${GUARD}"` }] }] } }));
     if (schema) args.push('--json-schema', JSON.stringify(schema));
   }
   if (sessionId) args.push('--resume', sessionId);
@@ -92,8 +88,7 @@ const DROPS = 3; // in a row, before a long conversation is given up for a new o
  * and `onDrop` hears of each. Exported for the tests.
  */
 export function claudeReader({ cwd, onStep, onSay, onSession, onDrop }) {
-  const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null, drops: 0, answer: null, seen: new Set() };
-  const opened = new Map(); // the pages it asked for, until they came
+  const out = { ok: false, text: '', sessionId: null, touched: new Set(), error: null, drops: 0, answer: null };
   return {
     out,
     line(raw) {
@@ -126,16 +121,10 @@ export function claudeReader({ cwd, onStep, onSay, onSession, onDrop }) {
           if (c.name === 'Skill') onStep?.(`Using the ${c.input?.skill ?? ''} skill`);
           if (/^mcp__/.test(c.name)) onStep?.(`Using ${c.name.split('__').slice(1).join(': ').replaceAll('_', ' ')}`);
           if (c.name === 'Agent') onStep?.(`Starting an agent: ${String(c.input?.description ?? 'one scene').slice(0, 60)}`);
-          if (c.name === 'WebFetch') opened.set(c.id, String(c.input?.url ?? ''));
           if (c.name === 'WebFetch') onStep?.('Reading a website');
           if (c.name === 'WebSearch') onStep?.('Searching the web');
           if (STEP[c.name]) onStep?.(file ? `${STEP[c.name]} ${path.basename(file)}` : `${STEP[c.name]} the film`);
         }
-      }
-      if (m.type === 'user' && m.tool_use_result && typeof m.tool_use_result === 'object') {
-        const r = m.tool_use_result;
-        for (const x of Array.isArray(r.results) ? r.results : []) for (const l of Array.isArray(x?.content) ? x.content : []) if (typeof l?.url === 'string') out.seen.add(l.url);
-        for (const c of Array.isArray(m.message?.content) ? m.message.content : []) if (r.code === 200 && opened.has(c.tool_use_id)) out.seen.add(opened.get(c.tool_use_id));
       }
       if (m.type === 'result') {
         out.answer = m.structured_output ?? null;
@@ -266,7 +255,7 @@ export const claude = {
   name: 'Claude Code',
   makes: true,
   full: true,
-  researches: true,
+  sees: true,
   accounts: listAccounts,
   command: claudeCommand,
   /** null when it can work; otherwise what the person has to do first. */
@@ -302,7 +291,7 @@ export const claude = {
     else if (code !== 0 && !out.ok && !out.error) error = err || `Claude Code ended with code ${code}.`;
     const lost = leave.signal.aborted && !signal?.aborted;
     if (!out.ok && !missing && out.drops) error = 'The connection to Claude kept dropping. Check your internet, then send it again.';
-    return { ...out, touched: [...out.touched], seen: [...out.seen], ok: out.ok && !error, error: error ?? out.error, lost };
+    return { ...out, touched: [...out.touched], ok: out.ok && !error, error: error ?? out.error, lost };
   },
   /** Its slash commands, skills included, and the models of this account. Asks Claude Code itself; no model is run. */
   async menu(cwd) {
@@ -408,8 +397,8 @@ export async function chooseAgent({ pick, home = process.env.LAUNCHXD_HOME || pa
     get full() {
       return Boolean(now.full);
     },
-    get researches() {
-      return Boolean(now.researches);
+    get sees() {
+      return Boolean(now.sees);
     },
     get options() {
       return { ...options };

@@ -38,8 +38,8 @@ export function listFilms(cwd) {
   return out.sort((a, b) => b.at - a.at).slice(0, 24).map((f) => ({ ...f, title: titleOf(f.path, f.name), video: Boolean(videoOf(f.path)) }));
 }
 
-/** What a kit new enough for this editor has: scripts that keep to the film's folder, a start for the person's own video, its look and its layers, 3D models, thumbnails and posts. */
-const NEEDS = ['scripts/safe.mjs', 'starter/Video.tsx', 'src/kit/look.ts', 'src/kit/layers.tsx', 'starter/layers.ts', 'src/kit/model.tsx', 'src/kit/score.ts', 'src/kit/thumb.ts', 'src/kit/thumb-parts.tsx', 'scripts/thumbs.mjs', 'scripts/posts.mjs', 'scripts/posts.tsx', 'scripts/pdf.mjs', 'scripts/stills.mjs', 'src/kit/post.ts'];
+/** What a kit new enough for this editor has: scripts that keep to the film's folder, a start for the person's own video, its look and its layers, 3D models and thumbnails. */
+const NEEDS = ['scripts/safe.mjs', 'starter/Video.tsx', 'src/kit/look.ts', 'src/kit/layers.tsx', 'starter/layers.ts', 'src/kit/model.tsx', 'src/kit/score.ts', 'src/kit/thumb.ts', 'src/kit/thumb-parts.tsx', 'scripts/thumbs.mjs', 'scripts/stills.mjs'];
 /** The agents the editor needs are here and new enough. Older ones count as missing, so they are installed again. */
 export const agentsReady = (cwd) => !missingAgents(cwd).length && NEEDS.every((f) => fs.existsSync(path.join(skillDir(cwd, 'launchxd'), 'kit', f)));
 

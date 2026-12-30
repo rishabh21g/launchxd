@@ -23,5 +23,3 @@ export * from './model';
 export * from './quad';
 export * from './library';
 export { fonts } from './fonts';
-export { POST_SHAPES } from './post';
-export type { Post, Posts, PostShape, PostStyles, Slide, SlideProps } from './post';

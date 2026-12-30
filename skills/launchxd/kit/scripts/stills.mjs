@@ -1,4 +1,4 @@
-// stills.mjs: draws single pictures written in React. thumbs.mjs and posts.mjs use it; it is not run by itself.
+// stills.mjs: draws single pictures written in React. thumbs.mjs uses it; it is not run by itself.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';

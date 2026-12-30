@@ -172,8 +172,6 @@ export type StartServer = Agents & { mode: 'start'; online: boolean; make: Make 
 export type KitFont = 'inter' | 'geist' | 'mono' | 'serif' | 'hand';
 export type BrandColors = Record<'brand' | 'accent' | 'ground' | 'ink', string | null>;
 export type Visual = 'product' | 'type' | 'three' | 'footage' | 'drawn';
-export type Channel = 'site' | 'youtube' | 'x' | 'linkedin' | 'instagram';
-export type Competitor = { id: string; name: string; links: Record<Channel, string | null> };
 /** A saved brand (cli/editor/brands.mjs). Files are names, shown from /api/brand/file. */
 export type Brand = {
   id: string;
@@ -189,16 +187,12 @@ export type Brand = {
   notes: string;
   mood: string[];
   themes: Theme[];
-  competitors: Competitor[];
-  /** competitors are looked at once a day by themselves */
-  daily: boolean;
-  /** and on the sites that need their own Chrome */
-  social: boolean;
-  /** what the research measured on the site, and found out; null until there was one */
+  /** what was measured on the site; null until it was read */
   design: Design | null;
-  profile: Profile | null;
-  /** what the person set by hand, such as 'profile.problem' */
+  /** what the person set by hand, such as 'colors.brand' */
   edited: string[];
+  /** LaunchXd Pro or an earlier version kept work with it, which goes when it is deleted */
+  more: boolean;
 };
 export type Shape = { background: string | null; radius: number; border: { width: number; color: string | null } | null; shadow: string | null };
 type Face = { font: string; size: number; weight: number; spacing: number | null };
@@ -215,12 +209,6 @@ export type Design = {
   pictures: { file: string; url: string; what: string; w: number; h: number; keep: boolean }[];
   share: { title: string; about: string; site: string; card: string; file: string | null } | null;
 };
-/** Something the research says. Without sources it is a guess. */
-export type Claim = { text: string; sources: string[] };
-export type Customer = { role: string; company: string; pains: string[]; triggers: string[]; words: string[]; sources: string[] };
-export type Profile = Record<'problem' | 'solution' | 'positioning' | 'voice' | 'posting', Claim | null> & { features: Claim[]; customers: Customer[] };
-/** How one account posts, as counted from its latest posts. */
-export type PostsOf = { name: string; channel: Channel; url: string; own: boolean; problem: string | null; posts: number; perWeek: number | null; last: string | null; usualViews: number | null; best: { title: string; url: string; views: number | null }[] };
 export type Research = {
   running: boolean;
   /** one is going on, of this brand or another */
@@ -229,25 +217,5 @@ export type Research = {
   limited: boolean;
   undo: boolean;
   steps: { id: string; label: string; state: 'done' | 'now' | 'next' | 'failed'; note: string | null }[];
-  suggested: { name: string; why: string; links: Record<Channel, string | null>; sources: string[] }[];
-  posting: { others: { name: string; how: string; works: string }[]; gaps: string[]; sources: PostsOf[] } | null;
 };
-export type Idea = { id: string; title: string; why: string; brief: string; place: string | null; shape: 'wide' | 'vertical' | 'square'; status: 'new' | 'saved'; /** the opening line, what kind of post it is, and the text to post with it */ hook?: string; format?: string; caption?: string; because: { by: string; channel: Channel | 'web'; url: string; title: string }[] };
-export type Watch = { /** what it is doing, null when it is not looking */ running: string | null; checkedAt: string | null; problem: string | null; sources: { competitor: string; channel: Channel; at: string; problem: string | null; found: number; fresh: number }[]; ideas: Idea[] };
-/** A finished post (cli/editor/posts.mjs). Slides are names, shown from /api/posts/file. */
-export type Post = { id: string; about: string; place: 'linkedin' | 'x'; width: number; height: number; slides: string[]; /** it goes to LinkedIn as a document */ pdf: boolean; caption: string; /** what only the person can fill in */ gaps: string[]; at: number };
-export type Posts = {
-  /** one is being made, for this brand or another */
-  busy: boolean;
-  running: { kind: 'styles' | 'make' | 'change'; id: string | null; activity: string } | null;
-  problem: string | null;
-  /** what was stopped or went wrong, and can go on */
-  unfinished: 'styles' | 'make' | 'change' | null;
-  /** the one they picked */
-  style: string | null;
-  styles: { id: string; name: string; about: string; file: string; at: number }[];
-  items: Post[];
-};
-export type Brands = { brands: Brand[]; active: string | null; watch: Watch | null; research: Research | null; posts: Posts | null; /** they have LaunchXd Pro, which everyone does for now */ pro: boolean; problem: string | null };
-/** What an idea fills the form of a new film with. `n` tells one press from the next. */
-export type Draft = { n: number; prompt: string; shape: Idea['shape']; brand: string; /** a video behind the idea, offered as the reference */ video: string | null };
+export type Brands = { brands: Brand[]; active: string | null; research: Research | null; problem: string | null };

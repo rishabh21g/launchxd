@@ -43,7 +43,7 @@ These are quotes and open questions, not legal advice. The pages were read on 20
 The order matters: `npx launchxd` and the app both install the kit from GitHub.
 
 1. [ ] Push `main` to GitHub.
-2. [ ] The first time after layers: add `src/kit/layers.tsx` and `starter/layers.ts` to `NEEDS` in `cli/editor/start.mjs`, then push again. Before the kit is on GitHub this would install the agents again at every start. The same goes for the thumbnail files, `src/kit/thumb.ts` and `scripts/thumbs.mjs`: add them to `NEEDS`, and remove `optional: true` from Colour and Thumbnail in `cli/editor/library.mjs`, only once they are pushed. The files for posts are in `NEEDS` since the commit that added them, so that commit has to be on GitHub before npm or the Mac app is released.
+2. [ ] The first time after layers: add `src/kit/layers.tsx` and `starter/layers.ts` to `NEEDS` in `cli/editor/start.mjs`, then push again. Before the kit is on GitHub this would install the agents again at every start. The same goes for the thumbnail files, `src/kit/thumb.ts` and `scripts/thumbs.mjs`: add them to `NEEDS`, and remove `optional: true` from Colour and Thumbnail in `cli/editor/library.mjs`, only once they are pushed. `scripts/stills.mjs`, which draws the thumbnails, is in `NEEDS` since the commit that added it, so that commit has to be on GitHub before npm or the Mac app is released.
    The same the first time after 3D models: add `src/kit/model.tsx` and `src/kit/score.ts`, so that older agents are brought up to date.
 3. [ ] Publish `launchxd` to npm. The app takes its version from `cli/package.json`.
 4. [ ] `npm ci --prefix editor && npm ci --prefix desktop && npm --prefix cli run build`

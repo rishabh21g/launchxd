@@ -1,4 +1,4 @@
-import { IconDeviceFloppy, IconEye, IconInfoCircle, IconPalette, IconPhotoPlus, IconTrash, IconTypography, IconTelescope, IconUpload, IconWorld, type Icon } from '@tabler/icons-react';
+import { IconDeviceFloppy, IconEye, IconInfoCircle, IconPalette, IconPhotoPlus, IconTrash, IconTypography, IconUpload, IconWorld, type Icon } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/wensity/button';
@@ -75,13 +75,13 @@ const Part = ({ icon: At, title, children }: { icon: Icon; title: string; childr
 );
 
 /** How a brand looks and speaks. Films made for it start from this. */
-export function BrandKit({ brand, canResearch, onSaved, onCancel }: { brand: Brand | null; canResearch: boolean; onSaved: () => void; onCancel?: () => void }) {
+export function BrandKit({ brand, canResearch }: { brand: Brand | null; canResearch: boolean }) {
   const [form, setForm] = useState(() => formOf(brand));
   const [saved, setSaved] = useState(() => JSON.stringify(formOf(brand)));
   const [busy, setBusy] = useState<'save' | 'research' | null>(null);
   const [adding, setAdding] = useState(0);
   const [sure, setSure] = useState(false);
-  // a research fills in the brand while this is open
+  // reading the site fills in the brand while this is open
   const news = JSON.stringify(formOf(brand));
   useEffect(() => {
     if (!brand || news === saved) return;
@@ -104,9 +104,8 @@ export function BrandKit({ brand, canResearch, onSaved, onCancel }: { brand: Bra
   const research = async () => {
     setBusy('research');
     const id = form.name.trim() ? await save() : null;
-    const ok = (id || !form.name.trim()) && (await post('research/start', id ? { id } : { website: form.website }));
+    if (id || !form.name.trim()) await post('research/start', id ? { id } : { website: form.website });
     setBusy(null);
-    if (ok) onSaved();
   };
   const save = async () => {
     setBusy('save');
@@ -144,9 +143,9 @@ export function BrandKit({ brand, canResearch, onSaved, onCancel }: { brand: Bra
         {!brand && (
           <div className="flex flex-wrap items-center gap-3">
             <Button size="sm" loading={busy === 'research'} disabled={!canResearch || Boolean(busy) || !form.website.trim() || !isLink(form.website)} onClick={research}>
-              {busy !== 'research' && <IconTelescope />} Research my brand
+              {busy !== 'research' && <IconWorld />} Read my website
             </Button>
-            <p className="min-w-0 flex-1 text-xs text-muted-foreground">Give your website, and this fills itself in: design, customers, competitors and ideas. A few minutes, on your agent’s plan.</p>
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">Give your website, and this fills itself in: colours, fonts, logo and pictures. A minute or two, on your agent’s plan.</p>
           </div>
         )}
         <Textarea label="What it does" minRows={2} maxRows={6} autoResize resize="none" maxLength={600} value={form.about} onChange={(e) => set({ about: e.target.value })} />
@@ -235,6 +234,7 @@ export function BrandKit({ brand, canResearch, onSaved, onCancel }: { brand: Bra
         {brand &&
           (sure ? (
             <>
+              {brand.more && <p className="text-xs text-muted-foreground">The research and ideas kept with it go too.</p>}
               <Button size="sm" variant="destructive" onClick={() => post('brand/remove', { id: brand.id })}>
                 Delete brand
               </Button>
@@ -247,12 +247,7 @@ export function BrandKit({ brand, canResearch, onSaved, onCancel }: { brand: Bra
               <IconTrash /> Delete
             </Button>
           ))}
-        {onCancel && (
-          <Button size="sm" variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
-        <Button className="ml-auto" loading={busy === 'save'} disabled={!form.name.trim() || !changed || !isLink(form.website) || Boolean(busy) || adding > 0} onClick={async () => (await save()) && onSaved()}>
+        <Button className="ml-auto" loading={busy === 'save'} disabled={!form.name.trim() || !changed || !isLink(form.website) || Boolean(busy) || adding > 0} onClick={save}>
           {busy !== 'save' && <IconDeviceFloppy />} Save brand
         </Button>
       </div>

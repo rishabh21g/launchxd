@@ -39,15 +39,13 @@ function files() {
 }
 const full = (up) => ({ name: ' Acme ', website: 'acme.com', about: 'Rockets', audience: 'pilots', colors: { brand: '#F00', accent: 'red;}', ground: '#0b0b0b' }, fonts: { heading: { kit: 'serif', file: up.add('f', 'Acme.woff2') }, body: { kit: 'nope' } }, logo: up.add('l', 'logo.svg'), visuals: ['type', 'odd'], pace: 'calm', notes: 'Dry humour', mood: [up.add('m', 'mood.png')] });
 
-test('a brand is cleaned, kept with its files, and changed without losing its competitors', () => {
+test('a brand is cleaned, kept with its files, and changed', () => {
   const home = temp();
   const up = files();
   const brands = createBrands(home);
   const b = brands.save(full(up), up);
   assert.deepEqual([b.name, b.website, b.colors, b.visuals, b.fonts], ['Acme', 'https://acme.com/', { brand: '#ff0000', accent: null, ground: '#0b0b0b', ink: null }, ['type'], { heading: { kit: 'serif', file: 'Acme.woff2' }, body: { kit: 'inter', file: null } }]);
-  brands.competitor(b.id, { name: 'Bolt', links: { site: 'bolt.com' } });
-  const next = brands.save({ ...b, logo: up.add('l2', 'new.png'), mood: [] }, up);
-  assert.equal(next.competitors.length, 1);
+  brands.save({ ...b, logo: up.add('l2', 'new.png'), mood: [] }, up);
   assert.deepEqual(fs.readdirSync(brands.folder(b.id)).sort(), ['Acme.woff2', 'new.png']);
   assert.equal(brands.active().id, b.id);
   brands.remove(b.id);
@@ -79,12 +77,35 @@ test('only the files a brand lists are shown', () => {
   for (const [id, n] of [[b.id, 'watch.json'], [b.id, '../../brands.json'], [b.id, null], ['../..', 'logo.svg']]) assert.equal(brands.file(id, n), null);
 });
 
-test('a link has to be on the site it is given for', () => {
-  const brands = createBrands(temp());
-  const b = brands.save({ name: 'A' }, files());
-  assert.throws(() => brands.competitor(b.id, { name: 'B', links: { x: 'https://notx.com/b' } }), /not a link to X/);
-  assert.throws(() => brands.competitor(b.id, { name: 'B', links: {} }), /at least one/);
-  brands.competitor(b.id, { name: 'B', links: { x: 'x.com/b', youtube: 'https://www.youtube.com/@b' } });
+test('there is one brand, and those saved before that can all still be used', () => {
+  const home = temp();
+  const brands = createBrands(home);
+  const a = brands.save({ name: 'A' }, files());
+  assert.throws(() => brands.save({ name: 'B' }, files()), /keeps one brand/);
+  assert.throws(() => brands.begin('b.com'), /keeps one brand/);
+  assert.equal(brands.more(a.id), false);
+  const file = path.join(home, 'brands.json');
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const other = '00000000-0000-4000-8000-000000000000';
+  fs.writeFileSync(file, JSON.stringify({ ...d, brands: [...d.brands, { ...d.brands[0], id: other, name: 'B' }] }));
+  brands.use(other);
+  brands.save({ ...brands.get(other), about: 'Changed' }, files());
+  assert.deepEqual([brands.state().brands.map((b) => b.name), brands.active().about], [['A', 'B'], 'Changed']);
+  brands.remove(other);
+  assert.deepEqual(brands.state().brands.map((b) => b.name), ['A']);
+});
+
+test('nothing of the content studio is left to call', async () => {
+  const cwd = temp();
+  const ed = await startEditor({ cwd, home: path.join(cwd, 'home'), agent: { name: 'Fake' } });
+  try {
+    for (const p of ['posts/make', 'posts/styles', 'watch/check', 'idea/save', 'competitor/save', 'brand/profile', 'brand/watching', 'research/dismiss']) {
+      const r = await fetch(`${ed.origin}/api/${p}`, { method: 'POST', headers: { cookie: ed.cookie, origin: ed.origin, 'content-type': 'application/json' }, body: '{}' });
+      assert.equal(r.status, 404, p);
+    }
+  } finally {
+    await ed.close();
+  }
 });
 
 test('a film gets the brand as it was, and code that uses it', () => {
@@ -92,7 +113,7 @@ test('a film gets the brand as it was, and code that uses it', () => {
   const brands = createBrands(temp());
   const b = brands.save({ ...full(up), name: "Ac'me" }, up);
   const snap = brands.snapshot(b.id);
-  assert.equal('competitors' in snap, false);
+  assert.equal('edited' in snap, false);
   brands.save({ ...b, colors: { brand: '#00ff00' } }, up);
   const root = temp();
   putBrand(root, snap);

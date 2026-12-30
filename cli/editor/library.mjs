@@ -45,7 +45,6 @@ const SKILLS = [
   { name: 'launchxd-sound', title: 'Sound', about: 'Places, mixes and checks the sound of a film.', ask: 'Use $launchxd-sound to work out what the film in this folder should sound like, mix it and check the levels.', optional: true },
   { name: 'launchxd-color', title: 'Colour', about: 'Corrects and grades a video, and leaves good footage alone.', ask: 'Use $launchxd-color to look at the colour of the video in this folder, and grade it only if it needs it.' },
   { name: 'launchxd-thumbnail', title: 'Thumbnail', about: 'Designs thumbnails for a finished video, in every size.', ask: 'Use $launchxd-thumbnail to make three thumbnails for the film in this folder.' },
-  { name: 'launchxd-posts', title: 'Posts', about: 'Designs carousels and images for X and LinkedIn in your brand’s style.', ask: 'Use $launchxd-posts to make a LinkedIn carousel about: <subject>.' },
 ];
 
 /** Where skills can be, nearest first: this folder, those above it, then the person's own. */
