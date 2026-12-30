@@ -1,9 +1,9 @@
 # The LaunchXd mark
 
-A viewfinder: four corner brackets framing a play wedge.
+Cue, the character on the website: a play wedge with eyes, inside the four corner brackets of a viewfinder.
 
-- **The brackets** are the frame a film is made in. They are ink.
-- **The play wedge** is the film starting. It is flare.
+- **The brackets** are the frame a film is made in, and Cue's hands. They are ink.
+- **Cue** is the film starting. The body is flare, the eyes are dark.
 
 ## Files
 
@@ -12,27 +12,31 @@ A viewfinder: four corner brackets framing a play wedge.
 | `mark-light.svg`, `mark-dark.svg` | the mark, for light and dark grounds |
 | `lockup-light.svg`, `lockup-dark.svg` | mark and name; the name is outlined, no font needed |
 | `lockup-light.png`, `lockup-dark.png` | the same, transparent, 193 px high |
-| `mark-16.png`, `mark-32.png` | favicon sizes |
+| `favicon.svg`, `mark-16.png`, `mark-32.png` | Cue without the brackets, for browser tabs |
 | `mark-512.png`, `mark-512-dark.png` | transparent, for light and dark grounds |
 | `avatar.png` | 400 x 400, the dark mark on an ink square, safe to crop round |
 | `x-header.png` | 1500 x 500 |
 
 ## Drawing
 
-On a 100-unit box, which is a 16 px grid of 6.25-unit cells, so the favicon stays sharp:
+On a 120-unit box, the same drawing as `src/components/cue/cue.tsx` on the website, at rest:
 
-- **Brackets.** Four L-shaped corners, 6.25 units in from each edge. Each bracket is 12.5 units thick
-  (2 px at 16 px) with arms 31.25 units long (5 px), so the top-left one runs from (6.25, 6.25) to
-  (37.5, 37.5). The outer corner is rounded by 4 units, the arm ends by 2, the inner corner by 1.5.
-  The other three are mirror images.
-- **Play wedge.** A triangle with points at (36.14, 29.69), (72.71, 50) and (36.14, 70.31), each
-  corner rounded by 4.5 units. It sits slightly right of centre so it looks centred.
+- **Brackets.** Four corners, drawn as a line 7 units thick with round ends. The top-left one runs from (8, 30) to
+  (8, 8) to (30, 8), its corner rounded by 6 units. The other three are mirror images.
+- **Body.** A triangle with points at (40, 37), (85, 60) and (40, 83), with an outline 24 units thick and round
+  corners in the same flare.
+- **Eyes.** Two upright ellipses, 9 units wide and 17 high, centred at (46, 58) and (64, 58).
+
+The favicon leaves the brackets out: at 16 px they are under a pixel thick, and Cue alone fills the tab and
+reads on light and dark ones. `editor/public/mark.svg` is a copy of `mark-dark.svg`, and
+`editor/public/favicon.svg` of `favicon.svg`. The website keeps its own copies.
 
 | Colour | Hex |
 |---|---|
 | Ink (the brackets) | `#0D1012` |
 | Paper (the brackets on dark grounds) | `#FCFDFE` |
-| Flare (the play wedge) | `#FF5B2E` |
+| Flare (the body) | `#FF5B2E` |
+| Eyes | `#141414` |
 
 Violet is no longer part of the mark.
 
@@ -53,6 +57,6 @@ lockup files carry 24 units of clear space on every side.
 
 ## Use
 
-Keep the play wedge flare. Draw the brackets in ink on light grounds and in paper on dark ones. Leave
-clear space of at least one bracket's thickness around the mark. Do not rotate the mark, point the
-wedge anywhere but right, or move the wedge outside the frame.
+Keep the body flare and the eyes dark. Draw the brackets in ink on light grounds and in paper on dark ones. Leave
+clear space of at least one bracket's thickness around the mark. Do not rotate the mark, point Cue
+anywhere but right, or move Cue outside the frame.
