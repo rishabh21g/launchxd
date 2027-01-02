@@ -88,6 +88,7 @@ test('an app that is there stays when the new one is spoiled, is open, or is ano
   body = zipped('1.9.0');
   await assert.rejects(install(), /did not unpack whole/);
   body = zipped('2.0.0');
+  await assert.rejects(install({ product: { name: 'LaunchXd', id: 'com.example.wanted' }, folders: [fs.mkdtempSync(path.join(temp, 'apps-'))] }), /did not unpack whole/);
   await assert.rejects(install({ running: async () => true }), /LaunchXd is open/);
   let looked = 0;
   await assert.rejects(install({ running: async () => looked++ > 0 }), /opened meanwhile/);

@@ -9,8 +9,7 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-const ID = 'io.github.rishabh21g.launchxd';
-const NAME = 'LaunchXd.app';
+const LAUNCHXD = { name: 'LaunchXd', id: 'io.github.rishabh21g.launchxd' };
 const RELEASES = 'https://github.com/rishabh21g/launchxd/releases/download';
 
 const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, { maxBuffer: 1e8 }, (err, out) => resolve({ ok: !err, out: String(out).trim() })));
@@ -24,14 +23,14 @@ export function older(a, b) {
 }
 
 /** What this Mac is. A Node made for Intel says x64 on Apple silicon too, so the Mac itself is asked. */
-async function thisMac() {
+export async function thisMac() {
   const arm = process.arch === 'arm64' || (await run('/usr/sbin/sysctl', ['-n', 'hw.optional.arm64'])).out === '1';
   return { platform: process.platform, arch: arm ? 'arm64' : 'x64', macos: (await run('/usr/bin/sw_vers', ['-productVersion'])).out };
 }
 
 /** The app where it is already, or else the first folder this person may put apps in. */
-function place(folders) {
-  const there = folders.find((d) => fs.existsSync(path.join(d, NAME)));
+function place(folders, file) {
+  const there = folders.find((d) => fs.existsSync(path.join(d, file)));
   if (there) return there;
   for (const d of folders) {
     try {
@@ -79,22 +78,26 @@ async function download(url, file, { sha256, size }, say) {
 /**
  * Installs the app `release` describes: { version, macos, arm64: { sha256, size }, x64 }. Gives back { app, did }, where `did`
  * is installed, updated or kept. The one that is there is only replaced once the new one is checked, and comes back if that fails.
+ * `product` and `link` are for LaunchXd Pro (pro-install.mjs): another app, from an address of its own.
  * `mac`, `folders`, `from` and `running` replace this Mac and GitHub, in tests.
  */
-export async function installApp({ release, say = () => {}, mac, folders = ['/Applications', path.join(os.homedir(), 'Applications')], from = RELEASES, running = isRunning }) {
+export async function installApp({ product = LAUNCHXD, link, release, say = () => {}, mac, folders = ['/Applications', path.join(os.homedir(), 'Applications')], from = RELEASES, running = isRunning }) {
   const { platform, arch, macos } = mac ?? (await thisMac());
-  if (platform !== 'darwin') throw new Error('The app is for Macs. Run npx launchxd to use the editor in your browser.');
+  const { name, id } = product;
+  // the free editor also runs in a browser
+  const instead = product === LAUNCHXD ? ' Run npx launchxd to use the editor in your browser.' : '';
+  if (platform !== 'darwin') throw new Error(`The app is for Macs.${instead}`);
   const file = release?.[arch];
-  if (!file) throw new Error('This version has no Mac app. Run npx launchxd to use the editor in your browser.');
-  if (older(macos, release.macos)) throw new Error(`The app needs macOS ${release.macos} or newer (this is ${macos}). Run npx launchxd to use the editor in your browser.`);
+  if (!file) throw new Error(`This version has no Mac app.${instead}`);
+  if (older(macos, release.macos)) throw new Error(`The app needs macOS ${release.macos} or newer (this is ${macos}).${instead}`);
 
-  const folder = place(folders);
-  const app = path.join(folder, NAME);
+  const folder = place(folders, `${name}.app`);
+  const app = path.join(folder, `${name}.app`);
   const had = fs.existsSync(app);
   if (had) {
-    if ((await plist(app, 'CFBundleIdentifier')) !== ID) throw new Error(`${app} is another app. Move it away first.`);
+    if ((await plist(app, 'CFBundleIdentifier')) !== id) throw new Error(`${app} is another app. Move it away first.`);
     if (!older(await plist(app, 'CFBundleShortVersionString'), release.version)) return { app, did: 'kept' };
-    if (await running(app)) throw new Error('LaunchXd is open. Quit it, then run this again.');
+    if (await running(app)) throw new Error(`${name} is open. Quit it, then run this again.`);
   }
 
   let work;
@@ -110,18 +113,18 @@ export async function installApp({ release, say = () => {}, mac, folders = ['/Ap
   process.once('SIGINT', stopped);
   try {
     const zip = path.join(work, 'app.zip');
-    say(`Downloading LaunchXd ${release.version} (${Math.round(file.size / 1e6)} MB)`);
-    await download(`${from}/v${release.version}/LaunchXd-${release.version}-${arch}.zip`, zip, file, say);
+    say(`Downloading ${name} ${release.version} (${Math.round(file.size / 1e6)} MB)`);
+    await download(link ?? `${from}/v${release.version}/LaunchXd-${release.version}-${arch}.zip`, zip, file, say);
 
     say('Checking it');
-    const fresh = path.join(work, 'new', NAME);
+    const fresh = path.join(work, 'new', `${name}.app`);
     const opened = await run('/usr/bin/ditto', ['-x', '-k', zip, path.dirname(fresh)]);
     const whole = opened.ok && (await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', fresh])).ok;
-    if (!whole || (await plist(fresh, 'CFBundleIdentifier')) !== ID || (await plist(fresh, 'CFBundleShortVersionString')) !== release.version) {
+    if (!whole || (await plist(fresh, 'CFBundleIdentifier')) !== id || (await plist(fresh, 'CFBundleShortVersionString')) !== release.version) {
       throw new Error('The app did not unpack whole, so it was not installed. Check that there is room on the disk, then try again.');
     }
 
-    if (had && (await running(app))) throw new Error('LaunchXd was opened meanwhile. Quit it, then run this again.');
+    if (had && (await running(app))) throw new Error(`${name} was opened meanwhile. Quit it, then run this again.`);
     const old = path.join(work, 'old.app');
     try {
       if (had) fs.renameSync(app, old);
